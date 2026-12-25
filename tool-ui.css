@@ -14,6 +14,11 @@
   background: var(--page);
 }
 
+/* Rows laid out with flex or grid would otherwise ignore the attribute. */
+.tool-page [hidden] {
+  display: none !important;
+}
+
 .tool-page .tool-header {
   height: var(--ui-header-height);
   min-height: var(--ui-header-height);

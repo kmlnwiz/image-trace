@@ -14,6 +14,8 @@ Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材�
 python -m http.server 8000   # → http://localhost:8000/index.html
 ```
 
+例外は保守用の `scripts/make-previews.js`（Node + Playwright）だけで、サイト本体は `previews/` の生成物しか使わない。ツールの見た目を変えたら撮り直すこと。
+
 テスト・リンタ・フォーマッタは未導入。検証はブラウザでの目視確認と DevTools コンソールで行う。
 
 ## 全体構成
@@ -111,7 +113,7 @@ CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Pu
 1. `<tool>.html` + `<tool>.js` を既存ツールのマークアップから起こす（`.transport` と `.export-section` はそのまま流用）。
 2. `tool-ui.js` の `settingsKeys` にエントリを足す。**忘れるとそのページでプリセット UI が一切出ない。**
 3. `tool-nav.js` の `TOOLS` に追加する。忘れると全ページの切替メニューに出てこない。
-4. `index.html` にカードを、`home.css` にそのプレビュー用スタイルを足す。**`home.css` の `order` 一覧にも必ず1行足す。** ホームのグリッドは `order` で並べ替えているので、書き忘れたカードは `order: 0` 扱いになり、最初のカテゴリ見出しより前へ飛び出す。
+4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない（Memory Flip のカードだけ例外）。
 5. スクリプトの読み込み順を守る（`motion-controls.js` はツール本体の後、`motion-popout.js` はその後、`tool-ui.js` は最後）。
 6. 値表示の `<output>` は、対応するスライダーと同じ `<label for="...">` の中に置く。`motion-controls.js` は `#<id>Value` か `label[for=<id>] output` を探し、そこへ数値入力を差し込む。
 7. 全体時間のスライダーは `max="90"`、背景色の既定は `#FFFFFF`、角丸の既定は `0`。

@@ -10,23 +10,37 @@
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="題材と盤面の設定">
         <section class="control-section">
           <div class="section-heading"><h2>題材</h2><span id="sourceMeta" class="meta-value">文字</span></div>
-          <div class="field-row select-row"><label for="sourceMode">種類</label><select id="sourceMode"><option value="text" selected>文字1字</option><option value="image">画像</option></select></div>
+          <div class="field-row select-row"><label for="sourceMode">種類</label><select id="sourceMode"><option value="text" selected>文字1字</option><option value="silhouette">シルエット1つ</option><option value="tiles">マスごとに1つずつ</option><option value="image">画像</option></select></div>
           <div id="textSource">
             <input id="textInput" class="text-input character-input" type="text" value="謎" maxlength="8" autocomplete="off" spellcheck="false" aria-label="盤面にする文字" />
+          </div>
+          <div id="silhouetteSource" hidden>
+            <input id="silhouetteInput" class="text-input character-input" type="text" value="🐈" autocomplete="off" spellcheck="false" aria-label="シルエットにする絵文字" />
+            <p class="field-hint">下の一覧から選ぶか、好きな絵文字を入力します。</p>
+          </div>
+          <div id="tilesSource" hidden>
+            <textarea id="tilesInput" class="text-area" rows="2" autocomplete="off" spellcheck="false" aria-label="各マスに描く文字と絵文字">🐈🐕🐇🐘🦒🐢🦋🐟</textarea>
+            <p class="field-hint">左上のマスから順に1つずつ描きます。足りない分は先頭から繰り返します。下の一覧を押すと末尾に追加します。</p>
+          </div>
+          <div id="silhouettePicker" class="silhouette-picker" aria-label="シルエットの一覧" hidden></div>
+          <div id="fontSource">
             <div class="field-row select-row"><label for="fontStyle">書体</label><select id="fontStyle"><option value="sans" selected>ゴシック</option><option value="serif">明朝</option><option value="mono">等幅</option></select></div>
             <div class="local-font-row"><label class="button button-secondary" for="fontFile">フォントを選択</label><input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden /><span id="fontFileName">端末内のフォント</span><button id="fontClearButton" class="text-button" type="button" hidden>解除</button></div>
-            <div class="field-row color-row"><label for="textColor">文字</label><span class="color-control"><input id="textColor" type="color" value="#17242b" /><output>#17242B</output></span></div>
           </div>
+          <label id="silhouetteToggle" class="check-row" for="asSilhouette" hidden><input id="asSilhouette" type="checkbox" checked /><span>絵文字をシルエットにする</span></label>
           <div id="imageSource" hidden>
             <button id="fileSummary" class="file-summary image-picker" type="button" aria-label="画像を選択、またはここへドロップ"><span class="file-thumbnail" aria-hidden="true"><span>IMG</span></span><span class="file-copy"><strong id="fileName">画像を選択</strong><span id="fileMeta">未選択</span></span><span class="file-arrow" aria-hidden="true">＋</span></button>
             <div class="field-row select-row"><label for="imageFit">配置</label><select id="imageFit"><option value="cover" selected>全面に合わせる</option><option value="contain">全体を入れる</option></select></div>
+            <label class="check-row" for="imageSilhouette"><input id="imageSilhouette" type="checkbox" /><span>画像をシルエットにする</span></label>
+            <p class="field-hint">透過画像は不透明な部分を、それ以外は四隅の色と違う部分を塗りつぶします。</p>
           </div>
+          <div id="inkColorRow" class="field-row color-row"><label for="textColor">文字・シルエット</label><span class="color-control"><input id="textColor" type="color" value="#17242b" /><output>#17242B</output></span></div>
         </section>
 
         <section class="control-section">
-          <div class="section-heading"><h2>マス</h2><output id="gridArea" class="meta-value">4 × 4</output></div>
-          <label class="field-row" for="gridColumns"><span>横</span><output id="gridColumnsValue">4 マス</output></label><input id="gridColumns" class="range" type="range" min="2" max="8" step="1" value="4" />
-          <label class="field-row" for="gridRows"><span>縦</span><output id="gridRowsValue">4 マス</output></label><input id="gridRows" class="range" type="range" min="2" max="8" step="1" value="4" />
+          <div class="section-heading"><h2>マス</h2><output id="gridArea" class="meta-value">3 × 3</output></div>
+          <label class="field-row" for="gridColumns"><span>横</span><output id="gridColumnsValue">3 マス</output></label><input id="gridColumns" class="range" type="range" min="2" max="8" step="1" value="3" />
+          <label class="field-row" for="gridRows"><span>縦</span><output id="gridRowsValue">3 マス</output></label><input id="gridRows" class="range" type="range" min="2" max="8" step="1" value="3" />
           <label class="field-row" for="tileGap"><span>すき間</span><output id="tileGapValue">4 px</output></label><input id="tileGap" class="range" type="range" min="0" max="30" step="1" value="4" />
           <label class="field-row" for="cornerRadius"><span>角丸</span><output id="cornerRadiusValue">0 px</output></label><input id="cornerRadius" class="range" type="range" min="0" max="40" step="1" value="0" />
           <div class="field-row color-row"><label for="backgroundColor">背景</label><span class="color-control"><input id="backgroundColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>

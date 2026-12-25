@@ -412,6 +412,35 @@ body.slide-puzzle { --tool-accent: #a2551f; --tool-accent-soft: #f7ebe0; }
 body.solid-kanji { --tool-accent: #2f5f9e; --tool-accent-soft: #e4edf8; }
 body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
 
+.silhouette-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.silhouette-picker[hidden] {
+  display: none;
+}
+
+/* A transparent glyph with an unblurred shadow shows an emoji as a silhouette. */
+.silhouette-picker button {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: transparent;
+  font-size: 24px;
+  line-height: 1;
+  text-shadow: 0 0 0 var(--ink);
+  background: white;
+  cursor: pointer;
+}
+
+.silhouette-picker button:hover {
+  border-color: var(--tool-accent);
+}
+
 .group-grid {
   max-height: 232px;
   display: grid;
