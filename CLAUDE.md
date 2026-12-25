@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材を作る21種類のツール集。ビルドシステム・パッケージ管理・テスト・依存パッケージは一切なし。素の HTML / CSS / JavaScript（`"use strict"` + IIFE またはトップレベル定数）を Canvas 2D で描画している。
+Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材を作る22種類のツール集。ビルドシステム・パッケージ管理・テスト・依存パッケージは一切なし。素の HTML / CSS / JavaScript（`"use strict"` + IIFE またはトップレベル定数）を Canvas 2D で描画している（Solid Kanji の立体だけは WebGL で描いてから 2D canvas へ転写する）。
 
 ## 実行
 
@@ -27,7 +27,7 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 | `tool-nav.js` | `window.MotionTools`。全ツールのカタログと、ヘッダー右側の共通ツールスイッチャー（`mountToolNav`） |
 | `motion-fonts.js` | `MotionFonts.createFontStore(assetKey)` / `registerFontFile`。ローカルフォントの IndexedDB 保存と `FontFace` 登録 |
 | `motion-order.js` | `MotionOrder.createOrderPicker`。「指定」順モードのピッカーと順位付け |
-| `motion-pattern.js` | `window.MotionPattern`。背景系5ツールだけが使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain` |
+| `motion-pattern.js` | `window.MotionPattern`。背景系5ツールと Solid Kanji（`loopPhase` と `hexToRgb` のみ）が使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain` |
 | `motion-controls.js` | スライダーの値表示を数値入力へ置き換え（`upgradeNumericFields`）、`.color-control` の hex 表示を自動同期（`syncColorOutputs`） |
 | `motion-popout.js` | ヘッダーの「別ウィンドウ」ボタン。プレビュー canvas（`#previewCanvas` / `#kanjiCanvas` / `#dialCanvas` / `#reelCanvas`）を別ウィンドウへ contain 描画し、余白は `#backgroundColor`（無ければ canvas 左上の色）で埋める。操作は元ページの `#playButton` / `#restartButton` / `#timeline` をクリック・`input` 発火で動かすだけなので、ツール側の対応は不要。別ウィンドウが表示中は元ページの `requestAnimationFrame` を別ウィンドウ側で回す（全画面で元ページが隠れても再生が止まらないように） |
 | `tool-ui.js` | 名前付きプリセットの保存・読込・削除、セクション単位の初期化、`tool-shell-compact` レイアウトの右パネル組み立て |
@@ -71,6 +71,18 @@ Grid Pulse / Color Grid / Gradient Loop / Stripe Drift / Noise Plasma の5本は
 
 Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ` の縮小バッファへ `ImageData` を書いてから拡大している。色は `paletteTable` の256段 LUT を引く（ループ内で hex を解析しない）。
 
+### Solid Kanji の立体描画
+
+`solid-glyph.js` が形状と WebGL、`solid-kanji.js` がカメラと UI を持つ。文字を大きく描画 → マーチングスクエアで輪郭を抽出 → 間引き → 輪郭に沿って側面の壁を立てる。表面は三角形分割せず、ステンシルバッファの偶奇塗り（扇形の三角形で反転）で穴を抜く。輪郭抽出は形が変わる操作（`refreshShape`）のときだけ走らせ、毎フレームは回転行列だけを変える。影はシャドウマップ方式で、光源から見た奥行きを先に描いてから側面を塗る（床は描かない）。カメラは `cameraAt(playhead)` が決め、回転量は最高点でちょうど 0 になるので、必ず読める向きで止まる。
+
+### Stroke Assemble のまとまりと配置
+
+動く単位は画ではなく `state.pieces`（`{ strokes, center }`）で、`placements`・順位・順番ピッカーの ID もすべて pieces の添字。`grouping`（1画ずつ / 画数ごと / パーツごと / 手動）が変わったら `rebuildPieces()`、配置だけなら `rebuildPlacement()` を呼ぶ。重なり判定は外接矩形ではなく、画の形を `CELL_SIZE` の粗いビットマップへ描いて行う。置けなければ全体を 0.9 倍ずつ縮め、最後は格子配置に落ちるので、開始時の配置は必ず重ならない。日本語版の画データに部首情報は無いので、`partGroups` は字形のすき間・接触・書き順から切れ目を探す。
+
+### レスポンシブとタッチ
+
+幅 901〜1250px（iPad横画面）では `tool-ui.css` が左右のサイドバーを右1列に重ね、`tool-ui.js` の `buildSidebarTabs` が作るタブで片方だけ表示する。プレビューと `.transport` は常に画面内に固定し、ページ全体はスクロールさせない。タッチ向けの寸法は `@media (pointer: coarse)` にまとめてあり、入力欄は iPadOS の自動ズームを避けるため 16px 以上を保つこと。
+
 ### 設定の永続化（2層）
 
 1. **ツール自身**: 各 `<tool>.js` の先頭で `MOTION-LAB:<tool>-settings:vN` キーを定義し、`saveSettings()` / `restoreSettings()` を持つ。`restoreSettings` は `MotionStorage.restoreControl` を使う（不正値を弾くため直接 `.value =` しない）。値を変えるコントロールには `saveSettings` を繋ぐ（`createPlayer` の `onControlChange` 経由でもよい）。
@@ -78,7 +90,7 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 
 **新規ツールを追加したら `tool-ui.js` の `settingsKeys` にエントリを足すこと。** これを忘れるとプリセット UI がそのページで一切表示されない（`settingsKey` が undefined で早期 return する）。設定キーのスキーマを壊す変更をしたときは `:v1` → `:v2` のようにバージョンを上げる。
 
-ローカルフォント対応ツール（Dial Type / Text Reel / Flip Panels / Word Conveyor / Panel Reveal / Polyomino Type / Slide Puzzle / Memory Flip）は、フォントバイナリだけ IndexedDB へ保存する。各ツールは `MotionFonts.createFontStore(FONT_ASSET_KEY)` で `{ read, write, remove }` を作り、`MotionFonts.registerFontFile(buffer, prefix)` で `FontFace` を登録する。外部送信はしない。
+ローカルフォント対応ツール（Dial Type / Text Reel / Flip Panels / Word Conveyor / Panel Reveal / Polyomino Type / Slide Puzzle / Memory Flip / Solid Kanji）は、フォントバイナリだけ IndexedDB へ保存する。各ツールは `MotionFonts.createFontStore(FONT_ASSET_KEY)` で `{ read, write, remove }` を作り、`MotionFonts.registerFontFile(buffer, prefix)` で `FontFace` を登録する。外部送信はしない。
 
 ### 出力サイズ
 
@@ -92,7 +104,7 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 - `slide-puzzle.*` → 「Slide Puzzle」、`memory-flip.*` → 「Memory Flip」（この2つはファイル名とツール名が一致する）
 - 背景系5本（`grid-pulse.*` / `color-grid.*` / `gradient-loop.*` / `stripe-drift.*` / `noise-plasma.*`）もファイル名とツール名が一致する
 
-CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Puzzle / Pencil Hatch）、`typography-tools.css`（Word Conveyor / Panel Reveal / Memory Flip、`studio-tools.css` を `@import` している）、`background-tools.css`（背景系5ツール、同じく `studio-tools.css` を `@import`）を共有し、残りはツール専用。`text-reel.html` は `text-dial.css` も読む。ツールごとのアクセントは `body.<tool>` の `--tool-accent` / `--tool-accent-soft` で定義する。
+CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Puzzle / Pencil Hatch / Solid Kanji）、`typography-tools.css`（Word Conveyor / Panel Reveal / Memory Flip、`studio-tools.css` を `@import` している）、`background-tools.css`（背景系5ツール、同じく `studio-tools.css` を `@import`）を共有し、残りはツール専用。`text-reel.html` は `text-dial.css` も読む。ツールごとのアクセントは `body.<tool>` の `--tool-accent` / `--tool-accent-soft` で定義する。
 
 ## 新しいツールを足すときのチェックリスト
 

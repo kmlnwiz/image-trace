@@ -85,7 +85,8 @@
     anchor.href = url;
     anchor.download = fileName;
     anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    // Safari on iPad asks before saving and reads the blob only afterwards.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   function loadImageFile(file) {

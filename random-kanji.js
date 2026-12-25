@@ -586,7 +586,7 @@ function exportImage() {
     anchor.href = url;
     anchor.download = `${safeFileCharacter()}-random-kanji-${seconds.toFixed(1)}s.png`;
     anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     showToast(`${elements.imageTimeValue.value}のPNGを書き出しました`);
   }, "image/png");
 }

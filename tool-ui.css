@@ -792,38 +792,95 @@
   gap: 0;
 }
 
-@media (max-width: 1180px) {
-  :root { --ui-sidebar-width: 272px; }
-  .tool-page {
-    overflow-x: hidden;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+.sidebar-tabs {
+  display: none;
+}
+
+/* --- one sidebar at a time: iPad landscape and narrow desktop windows ----- */
+/* The preview and its transport never leave the screen; only the settings
+   column scrolls. */
+
+@media (min-width: 901px) and (max-width: 1250px) {
+  :root {
+    --ui-header-height: 58px;
+    --ui-sidebar-width: 336px;
   }
+
+  .tool-page {
+    min-width: 0;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   .tool-page .tool-shell,
   .tool-page .tool-shell.tool-shell-compact {
-    height: auto;
-    min-height: calc(100vh - var(--ui-header-height));
-    min-height: calc(100dvh - var(--ui-header-height));
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) var(--ui-sidebar-width);
+    grid-template-rows: auto minmax(0, 1fr);
   }
-  .tool-page .tool-shell:not(.tool-shell-compact) {
-    grid-template-columns: var(--ui-sidebar-width) minmax(440px, 1fr);
+
+  .tool-page .tool-stage {
+    grid-column: 1;
+    grid-row: 1 / -1;
   }
-  .tool-page .tool-sidebar {
-    overflow: visible;
+
+  .tool-page .tool-stage .stage-toolbar {
+    min-height: 44px;
   }
-  .tool-page .tool-sidebar-right {
-    grid-column: 1 / -1;
+
+  .tool-page .tool-stage > .canvas-shell {
+    padding: 14px;
+  }
+
+  .tool-page .sidebar-tabs {
+    grid-column: 2;
+    grid-row: 1;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    border-top: 1px solid var(--line);
-    border-left: 0;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+    background: #f4f6f7;
   }
-  .tool-page .tool-sidebar-right > :where(.control-section, .panel-section) {
-    border-right: 1px solid var(--line);
-    border-bottom: 0;
+
+  .tool-page .sidebar-tabs button {
+    min-height: 46px;
+    padding: 0 8px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 750;
+    background: transparent;
+    cursor: pointer;
   }
-  .tool-page .tool-shell.tool-shell-compact { grid-template-columns: 300px minmax(420px, 1fr); }
-  .tool-page :where(.header-nav, .dial-nav, .kanji-nav) > a:not(.home-link) { display: none; }
+
+  .tool-page .sidebar-tabs button[aria-selected="true"] {
+    border-bottom-color: var(--accent);
+    color: var(--ink);
+    background: white;
+  }
+
+  .tool-page .tool-sidebar {
+    grid-column: 2;
+    grid-row: 2;
+    display: block;
+    border-top: 0;
+    border-right: 0;
+    border-left: 1px solid var(--line);
+    overscroll-behavior: contain;
+  }
+
+  .tool-page .tool-sidebar > :where(.control-section, .panel-section) {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tool-page .tool-shell[data-sidebar="left"] > .tool-sidebar-right,
+  .tool-page .tool-shell[data-sidebar="right"] > .tool-sidebar-left {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
@@ -863,4 +920,112 @@
     min-height: 620px;
     order: -1;
   }
+}
+
+/* --- touch: finger-sized targets ------------------------------------------ */
+/* Text fields are 16px because iPadOS zooms the whole page into anything
+   smaller when it takes focus. */
+
+@media (pointer: coarse) {
+  :root { --ui-control-height: 44px; }
+
+  .tool-page :where(button, summary, select, input, label) {
+    touch-action: manipulation;
+  }
+
+  .tool-page .tool-brand p { font-size: 12px; }
+  .tool-page .section-heading h2 { font-size: 15px; }
+  .tool-page .stage-toolbar strong { font-size: 13px; }
+  .tool-page .stage-toolbar span { font-size: 11px; }
+  .tool-page .field-row,
+  .tool-page .field-row :where(label, span),
+  .tool-page .check-row { font-size: 13px; }
+  .tool-page .field-row { min-height: 36px; }
+  .tool-page .check-row { min-height: 44px; }
+  .tool-page :where(.meta-value, .section-heading output, .field-hint, .section-help, .dataset-note, .data-credit, .field-block small, .data-status, .value-input-unit, .local-font-row > span) { font-size: 12px; }
+
+  .tool-page :where(select, textarea, input[type="text"], input[type="number"], .text-input, .text-area, .number-input, .value-input, .time-input):not(.character-input),
+  .tool-preset-panel :where(select, input[type="text"]) { font-size: 16px; }
+
+  .tool-page .value-input { width: 70px; min-height: 36px; }
+  .tool-page .time-input { width: 78px; min-height: 32px; }
+  .tool-page .time-labels output { font-size: 13px; }
+  .tool-page .local-font-row { grid-template-columns: 124px minmax(0, 1fr) auto; }
+  .tool-page :where(.column-remove, .column-string-input, .compare-button) { min-width: 44px; min-height: 44px; }
+
+  .tool-page .button,
+  .tool-page .popout-button,
+  .tool-page .tool-switcher > summary,
+  .tool-page .tool-preset-menu > summary,
+  .tool-page .tool-preset-panel button,
+  .tool-page .tool-preset-panel :where(select, input[type="text"]),
+  .tool-page :where(.segmented button, .timing-actions button, .order-picker-actions button, .text-button) {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .tool-page .header-actions > .home-link,
+  .tool-page .icon-button { width: 44px; height: 44px; flex-basis: 44px; }
+  .tool-page .play-button { width: 48px; height: 48px; flex-basis: 48px; }
+  .tool-page .order-picker-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tool-page .order-picker-grid button { min-height: 46px; }
+  .tool-page .order-picker-grid button small { font-size: 9px; }
+  .tool-page .stroke-picker button { width: 44px; height: 44px; font-size: 13px; }
+  .tool-page .tool-switcher-item { padding: 10px; }
+  .tool-page .tool-switcher-item strong { font-size: 13px; }
+  .tool-page .tool-switcher-item small,
+  .tool-switcher-group,
+  .tool-preset-heading,
+  .tool-preset-empty { font-size: 11px; }
+  .tool-preset-name { font-size: 13px; }
+  .tool-preset-panel { width: 290px; }
+
+  .tool-page input[type="checkbox"] { width: 24px; height: 24px; flex: 0 0 24px; }
+  .tool-page input[type="color"] { width: 52px; height: 36px; }
+
+  /* Dragging sideways moves the slider, dragging vertically scrolls the panel. */
+  .tool-page .range:not(.timeline) {
+    height: 34px;
+    margin: 0 0 8px;
+    background: transparent;
+    touch-action: pan-y;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .tool-page .range:not(.timeline)::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #d7dee2;
+  }
+
+  .tool-page .range:not(.timeline)::-webkit-slider-thumb {
+    width: 26px;
+    height: 26px;
+    margin-top: -10px;
+    border: 2px solid white;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 1px 4px rgba(20, 30, 40, 0.32);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .tool-page .range:disabled { opacity: 0.45; }
+
+  .tool-page .timeline { height: 36px; touch-action: none; }
+  .tool-page .timeline::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; }
+
+  .tool-page :where(.output-summary, .export-summary) { grid-template-columns: 1fr; }
+  .tool-page :where(.output-summary, .export-summary) > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 12px;
+    min-height: 44px;
+  }
+  .tool-page :where(.output-summary, .export-summary) dt { margin: 0; font-size: 12px; }
+  .tool-page :where(.output-summary, .export-summary) dd { font-size: 14px; }
+  .tool-page :where(.output-summary, .export-summary) .output-size-select { min-height: 36px; font-size: 16px; }
 }

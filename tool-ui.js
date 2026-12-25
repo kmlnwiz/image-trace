@@ -17,6 +17,7 @@
     "flip-panels": "motion-lab:flip-panels-settings:v1",
     "stroke-assemble": "motion-lab:stroke-assemble-settings:v1",
     "radical-highlight": "motion-lab:radical-highlight-settings:v1",
+    "solid-kanji": "motion-lab:solid-kanji-settings:v1",
     "word-conveyor": "motion-lab:word-conveyor-settings:v4",
     "panel-reveal": "motion-lab:panel-reveal-settings:v2",
     "polyomino-motion": "motion-lab:polyomino-motion-settings:v1",
@@ -44,7 +45,40 @@
     shell.classList.remove("tool-shell-compact");
   }
 
+  // Between phone and desktop widths, iPad landscape above all, two sidebars
+  // leave the preview too small. The stylesheet then shows one at a time beside
+  // the preview, and these tabs choose which. They stay hidden elsewhere.
+  function buildSidebarTabs() {
+    const shell = document.querySelector(".tool-shell");
+    const left = shell?.querySelector(":scope > .tool-sidebar-left");
+    const right = shell?.querySelector(":scope > .tool-sidebar-right");
+    if (!left || !right) return;
+    const tabs = document.createElement("div");
+    tabs.className = "sidebar-tabs";
+    tabs.setAttribute("role", "tablist");
+    const moves = right.querySelector("#duration");
+    const buttons = [["left", "素材・見た目", left], ["right", moves ? "動き・出力" : "調整・出力", right]].map(([side, label, panel]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.setAttribute("role", "tab");
+      panel.id ||= `sidebar-${side}`;
+      button.setAttribute("aria-controls", panel.id);
+      button.addEventListener("click", () => select(side));
+      button.dataset.side = side;
+      return button;
+    });
+    function select(side) {
+      shell.dataset.sidebar = side;
+      buttons.forEach((button) => button.setAttribute("aria-selected", String(button.dataset.side === side)));
+    }
+    tabs.append(...buttons);
+    shell.prepend(tabs);
+    select("left");
+  }
+
   buildSharedPanelLayout();
+  buildSidebarTabs();
   window.MotionTools?.mountToolNav();
 
   function showToast(message) {

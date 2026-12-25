@@ -627,7 +627,7 @@ function downloadBlob(blob, fileName) {
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1200);
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function canvasToBlob(canvas) {

@@ -179,12 +179,13 @@ a {
 .random-card { order: 17; }
 .assemble-card { order: 18; }
 .radical-card { order: 19; }
-.background-category-heading { order: 20; }
-.gridpulse-card { order: 21; }
-.colorgrid-card { order: 22; }
-.gradient-card { order: 23; }
-.stripe-card { order: 24; }
-.plasma-card { order: 25; }
+.solid-card { order: 20; }
+.background-category-heading { order: 21; }
+.gridpulse-card { order: 22; }
+.colorgrid-card { order: 23; }
+.gradient-card { order: 24; }
+.stripe-card { order: 25; }
+.plasma-card { order: 26; }
 
 .tool-card {
   min-width: 0;
@@ -953,6 +954,18 @@ a {
 .radical-home-stage { display: grid; place-items: center; background: #f5f1e9; }
 .radical-home-stage span { position: absolute; color: rgba(39, 52, 58, .24); }
 .radical-home-stage strong { z-index: 1; color: #df573e; clip-path: inset(0 48% 0 0); }
+
+.solid-home-stage { display: grid; place-items: center; background: #f3f0e9; perspective: 520px; }
+.solid-home-stage span {
+  color: #e0041d;
+  font-size: clamp(100px, 12vw, 150px);
+  font-weight: 850;
+  line-height: 1;
+  text-shadow: 0 1px 0 #b8604f, 0 2px 0 #b8604f, 0 3px 0 #b8604f, 0 4px 0 #b8604f, 0 5px 0 #b8604f, 0 6px 0 #b8604f, 0 7px 0 #b8604f, 0 8px 0 #b8604f, 0 9px 0 #b8604f, 0 10px 0 #b8604f, 0 11px 0 #b8604f, 0 12px 0 #b8604f, 0 13px 0 #b8604f, 0 14px 0 #b8604f, 0 15px 0 #b8604f, 0 16px 0 #b8604f, 0 17px 0 #b8604f, 0 18px 0 #b8604f;
+  transform: translateY(-8px) rotateX(38deg) rotateZ(-14deg);
+}
+.solid-line i { width: 50%; background: #2f5f9e; }
+
 .tool-copy {
   min-height: 128px;
   display: grid;
@@ -1109,6 +1122,12 @@ a {
   .tool-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* iPad landscape: three across, so a category fits without much scrolling. */
+@media (min-width: 1000px) and (max-width: 1400px) and (pointer: coarse) {
+  .tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tool-preview { height: 230px; }
 }
 
 @media (max-width: 420px) {
