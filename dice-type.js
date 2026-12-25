@@ -192,7 +192,7 @@ function solidAt(time, copy) {
   const closing = closingTime();
   const middle = number("duration");
   let open = 0;
-  if (time < opening) open = 1 - Math.max(0, time) / opening;
+  if (opening && time < opening) open = 1 - Math.max(0, time) / opening;
   else if (closing && time > opening + middle) open = Math.min(1, (time - opening - middle) / closing);
   const overlap = elements.foldOrder.value === "steps" ? 0.7 : 0;
   const span = 1 + (tree.deepest - 1) * overlap;
