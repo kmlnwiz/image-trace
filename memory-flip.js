@@ -609,6 +609,12 @@ function drawBackPattern(width, height, scaleX, radius) {
   context.restore();
 }
 
+// The frame is drawn straight onto the background, so it has to contrast with it.
+function isLightBackground() {
+  const value = Number.parseInt(elements.backgroundColor.value.slice(1), 16);
+  return (value >> 16 & 255) * 0.299 + (value >> 8 & 255) * 0.587 + (value & 255) * 0.114 > 150;
+}
+
 function drawCollectionFrame(layout) {
   if (!state.panels.length) return;
   const radius = Number(elements.cornerRadius.value) + 8;
@@ -625,10 +631,11 @@ function drawCollectionFrame(layout) {
     frameHeight,
     radius,
   );
-  context.fillStyle = "rgba(255, 255, 255, 0.06)";
+  const light = isLightBackground();
+  context.fillStyle = light ? "rgba(12, 24, 30, 0.05)" : "rgba(255, 255, 255, 0.06)";
   context.fill();
   context.shadowColor = "transparent";
-  context.strokeStyle = "rgba(255, 255, 255, 0.9)";
+  context.strokeStyle = light ? "rgba(12, 24, 30, 0.55)" : "rgba(255, 255, 255, 0.9)";
   context.lineWidth = 6;
   context.stroke();
   context.restore();
