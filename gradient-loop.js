@@ -3,7 +3,7 @@
 const GRADIENT_LOOP_SETTINGS_KEY = "motion-lab:gradient-loop-settings:v1";
 const elements = {
   canvas: document.querySelector("#previewCanvas"),
-  blobCount: document.querySelector("#blobCount"), blobCountValue: document.querySelector("#blobCountValue"), blobSummary: document.querySelector("#blobSummary"),
+  blobCount: document.querySelector("#blobCount"), blobCountValue: document.querySelector("#blobCountValue"),
   blobSize: document.querySelector("#blobSize"), blobSizeValue: document.querySelector("#blobSizeValue"),
   softness: document.querySelector("#softness"), softnessValue: document.querySelector("#softnessValue"),
   density: document.querySelector("#density"), densityValue: document.querySelector("#densityValue"),
@@ -16,7 +16,7 @@ const elements = {
   duration: document.querySelector("#duration"), durationValue: document.querySelector("#durationValue"),
   seed: document.querySelector("#seedButton"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const colorInputs = [1, 2, 3, 4, 5].map((index) => document.querySelector(`#color${index}`));
 const context = elements.canvas.getContext("2d");
@@ -132,9 +132,6 @@ function updateLabels() {
   elements.grainValue.value = `${elements.grain.value}%`;
   elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   MotionPattern.syncPaletteRows(colorInputs.map((input) => input.parentElement), elements.colorCount.value);
-  elements.blobSummary.value = `${elements.blobCount.value}個`;
-  const orbits = { circle: "円軌道", figure8: "8の字", vertical: "上下", horizontal: "左右" };
-  elements.stageStatus.textContent = `${elements.blobCount.value}個 · ${orbits[elements.orbit.value]}`;
 }
 
 player = MotionToolkit.createPlayer({

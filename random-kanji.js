@@ -503,12 +503,8 @@ function updateUI() {
   } else {
     const active = activeGroupIndex();
     const group = state.groups[active];
-    const numbers = group.strokes
-      .map((strokeIndex) => `第${state.strokes[strokeIndex].number}画`)
-      .join("・");
     const finishing = contentSeconds(state.playhead) >= Number(elements.duration.value);
-    const prefix = `${group.cycle + 1}巡目`;
-    elements.stageStatus.textContent = finishing ? "仕上げ" : `${prefix} · ${group.position + 1}/${group.cycleLength}セット · ${numbers}`;
+    elements.stageStatus.textContent = finishing ? "仕上げ" : `${group.cycle + 1}巡目`;
   }
   updateSequenceProgress();
 }

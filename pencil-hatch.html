@@ -14,9 +14,9 @@
           <div class="field-row select-row"><label for="imageFit">配置</label><select id="imageFit"><option value="cover" selected>全面に合わせる</option><option value="contain">全体を入れる</option></select></div>
         </section>
         <section class="control-section">
-          <div class="section-heading"><h2>塗り</h2><output id="strokeCount" class="meta-value">—</output></div>
-          <label class="field-row" for="roughness"><span>荒さ</span><output id="roughnessValue">30% · 残り70%を塗り重ね</output></label><input id="roughness" class="range" type="range" min="0" max="100" step="1" value="30" />
-          <label class="field-row" for="density"><span>塗りの密度</span><output id="densityValue">85% · 間隔 2.4 px</output></label><input id="density" class="range" type="range" min="10" max="100" step="1" value="85" />
+          <div class="section-heading"><h2>塗り</h2></div>
+          <label class="field-row" for="roughness"><span>荒さ</span><output id="roughnessValue">30%</output></label><input id="roughness" class="range" type="range" min="0" max="100" step="1" value="30" />
+          <label class="field-row" for="density"><span>塗りの密度</span><output id="densityValue">85%</output></label><input id="density" class="range" type="range" min="10" max="100" step="1" value="85" />
           <label class="field-row" for="pressure"><span>筆圧</span><output id="pressureValue">50%</output></label><input id="pressure" class="range" type="range" min="5" max="100" step="1" value="50" />
           <label class="field-row" for="jitter"><span>手の揺らぎ</span><output id="jitterValue">50%</output></label><input id="jitter" class="range" type="range" min="0" max="150" step="1" value="50" />
           <label class="field-row" for="overflow"><span>面からのはみ出し</span><output id="overflowValue">40%</output></label><input id="overflow" class="range" type="range" min="0" max="100" step="1" value="40" />
@@ -53,7 +53,7 @@
           <p id="finishSummary" class="field-hint"></p>
         </section>
 
-        <section class="control-section export-section"><div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
+        <section class="control-section export-section"><div class="section-heading"><h2>出力</h2></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
           <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">4.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="8" step="0.1" value="4" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
       </aside>

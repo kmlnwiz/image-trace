@@ -95,7 +95,7 @@ const SCRATCH_CORE = 0.34;
 const elements = {
   canvas: document.querySelector("#previewCanvas"), fileInput: document.querySelector("#fileInput"), sample: document.querySelector("#sampleButton"),
   fileName: document.querySelector("#fileName"), fileMeta: document.querySelector("#fileMeta"), fileSummary: document.querySelector("#fileSummary"), imageDimensions: document.querySelector("#imageDimensions"),
-  imageFit: document.querySelector("#imageFit"), strokeCount: document.querySelector("#strokeCount"),
+  imageFit: document.querySelector("#imageFit"),
   roughness: document.querySelector("#roughness"), roughnessValue: document.querySelector("#roughnessValue"),
   density: document.querySelector("#density"), densityValue: document.querySelector("#densityValue"),
   pressure: document.querySelector("#pressure"), pressureValue: document.querySelector("#pressureValue"),
@@ -1355,10 +1355,8 @@ function updateLabels(progress = player?.state.playhead || 0) {
   // Roughness is a share of the patches, so the label says what it leaves alone
   // rather than a number that means nothing on its own.
   const leave = Number(elements.roughness.value);
-  elements.roughnessValue.value = leave >= 100 ? "下塗りのみ" : `${leave}% · 残り${100 - leave}%を塗り重ね`;
-  // The spacing in pixels follows from the pencil, so it is shown rather than set.
-  const spacing = LINE_WIDTH / (Math.max(10, Number(elements.density.value)) / 100);
-  elements.densityValue.value = `${elements.density.value}% · 間隔 ${spacing.toFixed(1)} px`;
+  elements.roughnessValue.value = leave >= 100 ? "下塗りのみ" : `${leave}%`;
+  elements.densityValue.value = `${elements.density.value}%`;
   elements.pressureValue.value = `${elements.pressure.value}%`;
   elements.jitterValue.value = `${elements.jitter.value}%`;
   elements.overflowValue.value = `${elements.overflow.value}%`;
@@ -1368,25 +1366,10 @@ function updateLabels(progress = player?.state.playhead || 0) {
   elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   elements.baseAngle.disabled = elements.angleMode.value === "gradient";
   const count = state.strokes.length;
-  // Strokes no longer all take the same time, so the label reports what the
-  // block-in averages rather than what its first stroke happens to be.
-  let coarse = 0;
-  if (count) {
-    let strokes = 0;
-    for (const stroke of state.strokes) {
-      if (stroke.layer !== state.strokes[0].layer) break;
-      coarse += stroke.span;
-      strokes += 1;
-    }
-    coarse /= Math.max(1, strokes);
-  }
-  elements.simultaneousValue.value = `${elements.simultaneous.value}本 · 平均${coarse.toFixed(2)}秒`;
-  // The palette, the areas and the number of layers are all read off the picture,
-  // so they are reported instead of being asked for.
-  elements.strokeCount.value = count ? `${state.paletteCount}色 / ${state.regionCount}面 / ${count}本` : "—";
+  elements.simultaneousValue.value = `${elements.simultaneous.value}本`;
   const drawn = count ? completedAt(progress * totalDuration()) : 0;
   elements.stageStatus.textContent = count
-    ? `${drawn} / ${count}本 · ${state.paletteCount}色 · ${state.regionCount}面 · ${state.layerCount}層 · 誤差 ${state.fidelity.toFixed(1)}`
+    ? `${drawn} / ${count}本`
     : "画像を読み込み中";
 }
 

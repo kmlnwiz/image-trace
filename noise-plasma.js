@@ -7,7 +7,7 @@ const elements = {
   scale: document.querySelector("#scale"), scaleValue: document.querySelector("#scaleValue"),
   warp: document.querySelector("#warp"), warpValue: document.querySelector("#warpValue"),
   contrast: document.querySelector("#contrast"), contrastValue: document.querySelector("#contrastValue"),
-  resolution: document.querySelector("#resolution"), resolutionValue: document.querySelector("#resolutionValue"), resolutionSummary: document.querySelector("#resolutionSummary"),
+  resolution: document.querySelector("#resolution"), resolutionValue: document.querySelector("#resolutionValue"),
   colorCount: document.querySelector("#colorCount"), blend: document.querySelector("#blend"),
   repeat: document.querySelector("#repeat"), repeatValue: document.querySelector("#repeatValue"),
   cycles: document.querySelector("#cycles"), cyclesValue: document.querySelector("#cyclesValue"),
@@ -15,7 +15,7 @@ const elements = {
   duration: document.querySelector("#duration"), durationValue: document.querySelector("#durationValue"),
   seed: document.querySelector("#seedButton"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const colorInputs = [1, 2, 3, 4, 5].map((index) => document.querySelector(`#color${index}`));
 const context = elements.canvas.getContext("2d");
@@ -147,8 +147,6 @@ function updateLabels() {
   elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   MotionPattern.syncPaletteRows(colorInputs.map((input) => input.parentElement), elements.colorCount.value);
   const step = Number(elements.resolution.value);
-  elements.resolutionSummary.value = `${Math.max(2, Math.round(elements.canvas.width / step))} × ${Math.max(2, Math.round(elements.canvas.height / step))}`;
-  elements.stageStatus.textContent = `${elements.layers.value}波 · ${elements.colorCount.value}色`;
 }
 
 player = MotionToolkit.createPlayer({

@@ -4,7 +4,7 @@ const STRIPE_DRIFT_SETTINGS_KEY = "motion-lab:stripe-drift-settings:v1";
 const elements = {
   canvas: document.querySelector("#previewCanvas"),
   patternButtons: [...document.querySelectorAll("[data-pattern]")],
-  count: document.querySelector("#count"), countValue: document.querySelector("#countValue"), patternSummary: document.querySelector("#patternSummary"),
+  count: document.querySelector("#count"), countValue: document.querySelector("#countValue"),
   duty: document.querySelector("#duty"), dutyValue: document.querySelector("#dutyValue"),
   angle: document.querySelector("#angle"), angleValue: document.querySelector("#angleValue"), angleControl: document.querySelector("#angleControl"),
   emboss: document.querySelector("#emboss"), embossValue: document.querySelector("#embossValue"),
@@ -16,9 +16,8 @@ const elements = {
   direction: document.querySelector("#direction"),
   cycles: document.querySelector("#cycles"), cyclesValue: document.querySelector("#cyclesValue"),
   duration: document.querySelector("#duration"), durationValue: document.querySelector("#durationValue"),
-  travelSummary: document.querySelector("#travelSummary"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const colorInputs = [1, 2, 3, 4].map((index) => document.querySelector(`#color${index}`));
 const context = elements.canvas.getContext("2d");
@@ -248,10 +247,6 @@ function updateLabels() {
   elements.angleControl.hidden = state.pattern !== "stripe";
   elements.lineShiftControl.hidden = state.pattern !== "wave";
   MotionPattern.syncPaletteRows(colorInputs.map((input) => input.parentElement), elements.colorCount.value);
-  const names = { stripe: "ストライプ", rings: "同心円", wave: "波線" };
-  elements.patternSummary.value = `${elements.count.value}本`;
-  elements.travelSummary.value = state.pattern === "wave" ? "1周でうねり1つぶん" : `1周で${colorSpan()}本ぶん`;
-  elements.stageStatus.textContent = `${elements.count.value}本 · ${names[state.pattern]}`;
 }
 
 player = MotionToolkit.createPlayer({

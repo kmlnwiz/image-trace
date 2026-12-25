@@ -25,7 +25,6 @@ const elements = {
   durationValue: document.querySelector("#durationValue"),
   previewSpeed: document.querySelector("#previewSpeed"),
   imageTime: document.querySelector("#imageTime"),
-  stageStatus: document.querySelector("#stageStatus"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
 };
@@ -295,11 +294,9 @@ function updateLabels() {
   elements.characterCount.value = `${count} / 60`;
   elements.sentenceGapValue.value = `${elements.sentenceGap.value} px`;
   elements.fontSizeValue.value = `${elements.fontSize.value} px`;
-  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒 / 周`;
+  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   [elements.textColor, elements.cardColor, elements.beltColor, elements.backgroundColor]
     .forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });
-  const directionLabel = elements.direction.value === "right" ? "左から右" : "右から左";
-  elements.stageStatus.textContent = `${directionLabel}へループ · 開始 ${Math.round(state.startOffset * 100)}%`;
 }
 
 function resetAndRender() {

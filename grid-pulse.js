@@ -7,7 +7,6 @@ const elements = {
   columns: document.querySelector("#columns"), columnsValue: document.querySelector("#columnsValue"),
   rows: document.querySelector("#rows"), rowsValue: document.querySelector("#rowsValue"),
   cellSize: document.querySelector("#cellSize"), cellSizeValue: document.querySelector("#cellSizeValue"),
-  cellCount: document.querySelector("#cellCount"),
   shape: document.querySelector("#shape"),
   cornerRadius: document.querySelector("#cornerRadius"), cornerRadiusValue: document.querySelector("#cornerRadiusValue"), cornerRadiusControl: document.querySelector("#cornerRadiusControl"),
   thickness: document.querySelector("#thickness"), thicknessValue: document.querySelector("#thicknessValue"), thicknessControl: document.querySelector("#thicknessControl"),
@@ -29,7 +28,7 @@ const elements = {
   linkColor: document.querySelector("#linkColor"),
   seed: document.querySelector("#seedButton"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const context = elements.canvas.getContext("2d");
 const state = { layout: "square", seed: 20260814, cells: [] };
@@ -249,9 +248,6 @@ function updateLabels() {
   elements.opacityMin.disabled = !elements.linkOpacity.checked;
   elements.rotationAmount.disabled = !elements.linkRotation.checked;
   elements.waveAngle.disabled = !["linear"].includes(elements.waveMode.value);
-  elements.cellCount.value = `${Number(elements.columns.value) * Number(elements.rows.value)}個`;
-  const modes = { linear: "直線波", radial: "同心円", spiral: "渦", random: "ランダム", uniform: "一斉" };
-  elements.stageStatus.textContent = `${elements.columns.value} × ${elements.rows.value} · ${modes[elements.waveMode.value]}`;
 }
 
 player = MotionToolkit.createPlayer({

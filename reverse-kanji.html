@@ -26,8 +26,7 @@
             <h2>漢字</h2>
             <output>1文字</output>
           </div>
-          <input id="characterInput" class="character-input" type="text" value="逆" maxlength="2" autocomplete="off" spellcheck="false" aria-describedby="characterHint" />
-          <p id="characterHint" class="field-hint">日本式の書き順データがある漢字に対応します。</p>
+          <input id="characterInput" class="character-input" type="text" value="逆" maxlength="2" autocomplete="off" spellcheck="false" />
           <div id="dataStatus" class="data-status" role="status" aria-live="polite">
             <span class="status-dot"></span>
             <span>書き順を読み込み中</span>
@@ -68,7 +67,6 @@
             <output id="strokeIntervalValue">0.08 秒</output>
           </label>
           <input id="strokeInterval" class="range" type="range" min="0" max="10" step="0.01" value="0.08" />
-          <p class="field-hint">各画を0秒、設定秒、設定秒×2…に書き始めます。</p>
           <div class="field-row select-row">
             <label for="easing">緩急</label>
             <select id="easing">
@@ -109,7 +107,7 @@
         </section>
 
         <section class="control-section export-section tool-panel-right">
-          <div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
+          <div class="section-heading"><h2>出力</h2></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800" selected>800 × 800</option><option value="400">400 × 400</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
           <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
           <label class="field-row" for="imageTime">

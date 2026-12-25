@@ -24,9 +24,7 @@ const elements = {
   dummyCharacterCount: document.querySelector("#dummyCharacterCount"),
   dummyPairCount: document.querySelector("#dummyPairCount"),
   dummyPairCountValue: document.querySelector("#dummyPairCountValue"),
-  dummyLimitHint: document.querySelector("#dummyLimitHint"),
   shuffle: document.querySelector("#shuffleButton"),
-  boardSummary: document.querySelector("#boardSummary"),
   panelGap: document.querySelector("#panelGap"),
   panelGapValue: document.querySelector("#panelGapValue"),
   cornerRadius: document.querySelector("#cornerRadius"),
@@ -774,27 +772,21 @@ function updateStatus(seconds) {
 }
 
 function updateLabels() {
-  const maximum = maximumDummyPairs();
-  const totalCards = state.panels.length;
   elements.characterCount.value = `${state.survivorCount}文字`;
   elements.dummyCharacterCount.value = `${dummyCharacters().length}文字`;
-  elements.dummyPairCountValue.value = `${state.pairCount} 組 / ${state.pairCount * 2}枚`;
-  elements.dummyLimitHint.textContent = `入力候補と残す文字を合わせて最大14枚です。現在は最大${maximum}組まで追加できます。`;
-  elements.boardSummary.value = totalCards
-    ? `${state.rows}行 × ${state.columns}列 · ${totalCards}枚`
-    : "0枚";
+  elements.dummyPairCountValue.value = `${state.pairCount} 組`;
   elements.panelGapValue.value = `${elements.panelGap.value} px`;
   elements.cornerRadiusValue.value = `${elements.cornerRadius.value} px`;
   elements.finishDurationControl.hidden = finish.mode() === "together";
-  elements.turnIntervalValue.value = `${turnInterval().toFixed(2)} 秒 / ${Math.round(turnInterval() * 60)}f`;
+  elements.turnIntervalValue.value = `${turnInterval().toFixed(2)} 秒`;
   elements.openLimitValue.value = `${openLimit()} 枚`;
   elements.matchTurnIntervalValue.value = `${matchTurnInterval()} ターンごと`;
   const chosenPairs = Number(elements.matchPairCount.value);
   elements.matchPairCountValue.value = `${chosenPairs} 組${matchedPairCount() < chosenPairs ? ` · 実際${matchedPairCount()}組` : ""}`;
   elements.revealTurnValue.value = `${revealTurn()} ターン目`;
-  elements.flipDurationValue.value = `${flipTime().toFixed(2)} 秒 / ${Math.round(flipTime() * 60)}f`;
-  elements.holdDurationValue.value = `${holdTime().toFixed(2)} 秒 / ${Math.round(holdTime() * 60)}f`;
-  elements.removeDurationValue.value = `${removeTime().toFixed(2)} 秒 / ${Math.round(removeTime() * 60)}f`;
+  elements.flipDurationValue.value = `${flipTime().toFixed(2)} 秒`;
+  elements.holdDurationValue.value = `${holdTime().toFixed(2)} 秒`;
+  elements.removeDurationValue.value = `${removeTime().toFixed(2)} 秒`;
   [elements.panelColor, elements.textColor, elements.backColor, elements.patternColor,
   elements.settledColor, elements.backgroundColor]
     .forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });

@@ -25,7 +25,6 @@ const elements = {
   settledColor: document.querySelector("#settledColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   orderMode: document.querySelector("#orderMode"),
-  orderHint: document.querySelector("#orderHint"),
   specifiedEditor: document.querySelector("#specifiedOrderEditor"),
   specifiedGrid: document.querySelector("#specifiedOrderGrid"),
   specifiedCount: document.querySelector("#specifiedCount"),
@@ -71,7 +70,6 @@ const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
 
 const finish = MotionFinish.createFinish({
   getPieces: () => ({ ranks: state.panels.length ? ranksForCurrentMode() : [], interval: Number(elements.startInterval.value), moveTime: panelFlipTime() }),
-  unit: "枚",
   onChange: () => resetAndRender(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
@@ -407,12 +405,6 @@ function updateOrderUI() {
   const mode = elements.orderMode.value;
   elements.specifiedEditor.hidden = mode !== "specified";
   elements.shuffle.hidden = mode !== "random";
-  const hints = {
-    type: "文章に最初に現れた文字種から、同じ文字種のパネルをまとめて戻します。",
-    specified: "パネルをクリックした順に戻します。未指定のパネルは、その後に左から戻ります。",
-    random: "すべてのパネルをランダムな順番で1枚ずつ戻します。",
-  };
-  elements.orderHint.textContent = hints[mode];
 }
 
 function updateLabels(progress = player?.state.playhead || 0) {
@@ -424,7 +416,7 @@ function updateLabels(progress = player?.state.playhead || 0) {
   elements.fontSizeValue.value = `${elements.fontSize.value} px`;
   elements.flipDurationValue.value = `${Number(elements.flipDuration.value).toFixed(1)} 秒`;
   const interval = Number(elements.startInterval.value);
-  elements.startIntervalValue.value = `${interval.toFixed(2)} 秒 / ${Math.round(interval * 60)}f`;
+  elements.startIntervalValue.value = `${interval.toFixed(2)} 秒`;
   [elements.panelColor, elements.textColor, elements.settledColor, elements.backgroundColor]
     .forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });
   updateOrderUI();

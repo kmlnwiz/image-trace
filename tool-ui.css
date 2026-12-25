@@ -368,14 +368,14 @@
   margin: 0;
 }
 
-.tool-page .tool-sidebar :is(.field-hint, .field-help, .section-help, .data-credit, .pick-hint, .privacy-note, .field-block small, .data-status, .status-row, .loop-note, .local-font-row > span) {
+.tool-page .tool-sidebar :is(.field-hint, .field-help, .section-help, .data-credit, .pick-hint, .field-block small, .data-status, .status-row, .loop-note, .local-font-row > span) {
   color: var(--muted);
   font-size: var(--ui-note);
   line-height: 1.6;
   text-wrap: pretty;
 }
 
-.tool-page .tool-sidebar :is(.range-pair, .grid-size-controls, .column-setting, .column-auto-timing, .direction-summary span, .sequence-block > span, .loop-note strong, .family-button output, .stop-toggle, .file-copy > span) {
+.tool-page .tool-sidebar :is(.range-pair, .grid-size-controls, .column-setting, .direction-summary span, .sequence-block > span, .loop-note strong, .family-button output, .stop-toggle, .file-copy > span) {
   font-size: var(--ui-note);
 }
 
@@ -396,18 +396,6 @@
   font-weight: 700;
   background: transparent;
   cursor: pointer;
-}
-
-.tool-page .format-badge {
-  padding: 3px 7px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
-  background: #f8fafb;
 }
 
 .tool-page .value-input-unit:empty {

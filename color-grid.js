@@ -10,7 +10,6 @@ const elements = {
   cornerRadius: document.querySelector("#cornerRadius"), cornerRadiusValue: document.querySelector("#cornerRadiusValue"),
   emboss: document.querySelector("#emboss"), embossValue: document.querySelector("#embossValue"),
   embossAngle: document.querySelector("#embossAngle"), embossAngleValue: document.querySelector("#embossAngleValue"),
-  cellCount: document.querySelector("#cellCount"),
   colorCount: document.querySelector("#colorCount"), backgroundColor: document.querySelector("#backgroundColor"),
   orderMode: document.querySelector("#orderMode"), blend: document.querySelector("#blend"),
   angle: document.querySelector("#angle"), angleValue: document.querySelector("#angleValue"),
@@ -19,7 +18,7 @@ const elements = {
   duration: document.querySelector("#duration"), durationValue: document.querySelector("#durationValue"),
   seed: document.querySelector("#seedButton"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const colorInputs = [1, 2, 3, 4, 5, 6].map((index) => document.querySelector(`#color${index}`));
 const context = elements.canvas.getContext("2d");
@@ -149,8 +148,6 @@ function updateLabels() {
   elements.angle.disabled = elements.orderMode.value !== "linear";
   elements.spread.disabled = elements.orderMode.value === "uniform";
   MotionPattern.syncPaletteRows(colorInputs.map((input) => input.parentElement), elements.colorCount.value);
-  elements.cellCount.value = `${Number(elements.columns.value) * Number(elements.rows.value)}個`;
-  elements.stageStatus.textContent = `${elements.columns.value} × ${elements.rows.value} · ${elements.colorCount.value}色`;
 }
 
 player = MotionToolkit.createPlayer({

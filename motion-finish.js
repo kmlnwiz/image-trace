@@ -79,7 +79,6 @@
       return {
         end: (together ? first : last) * interval + moveTime,
         finishStart: first * interval,
-        count: ranks.filter((rank) => rank >= first).length,
         delay: (rank) => interval * (together ? Math.min(rank, first) : rank),
       };
     }
@@ -136,16 +135,15 @@
       return continues ? content : Math.min(content, end);
     }
 
-    function describe({ ending, finishStart, finish, hold }) {
-      if (ending === "loop") return `1周 ${seconds(finishStart)}。末尾と先頭がつながります。`;
-      return `途中 ${seconds(finishStart)} → 仕上げ ${seconds(finish + hold)}（うち停止 ${seconds(hold)}）`;
+    function describe({ finishStart, finish, hold }) {
+      return `途中 ${seconds(finishStart)} → 仕上げ ${seconds(finish + hold)}`;
     }
 
     function update() {
       const next = plan();
-      if (outputs.at) outputs.at.value = `${controls.finishAt.value}% · ${next.count ? `残り${next.count}${options.unit || "個"}` : seconds(next.finishStart)}`;
+      if (outputs.at) outputs.at.value = `${controls.finishAt.value}%`;
       if (outputs.atControl) outputs.atControl.hidden = next.ending === "loop";
-      if (outputs.speed) outputs.speed.value = `${controls.finishSpeed.value}% · ${seconds(next.finish)}`;
+      if (outputs.speed) outputs.speed.value = `${controls.finishSpeed.value}%`;
       if (outputs.duration) outputs.duration.value = seconds(number("finishDuration", 0));
       if (outputs.length) outputs.length.value = seconds(number("finishLength", 0));
       if (outputs.ending) outputs.ending.hidden = !next.ending;
@@ -153,6 +151,7 @@
       if (outputs.lengthControl) outputs.lengthControl.hidden = next.ending === "loop";
       if (outputs.colorControl) outputs.colorControl.hidden = next.ending !== "fade";
       if (outputs.preview) outputs.preview.hidden = next.ending === "loop";
+      if (outputs.summary) outputs.summary.hidden = next.ending === "loop";
       const text = describe(next);
       if (outputs.summary && outputs.summary.textContent !== text) outputs.summary.textContent = text;
       return next;

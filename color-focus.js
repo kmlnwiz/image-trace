@@ -36,7 +36,6 @@ const elements = {
   selectedSwatch: document.querySelector("#selectedSwatch"),
   selectedName: document.querySelector("#selectedName"),
   outputModeButtons: [...document.querySelectorAll(".mode-button")],
-  outputModeSummary: document.querySelector("#outputModeSummary"),
   otherLegendMark: document.querySelector("#otherLegendMark"),
   otherLegendLabel: document.querySelector("#otherLegendLabel"),
   saturationThreshold: document.querySelector("#saturationThreshold"),
@@ -165,7 +164,6 @@ function updateOutputModeUI() {
     button.setAttribute("aria-checked", String(isActive));
     button.tabIndex = isActive ? 0 : -1;
   });
-  elements.outputModeSummary.textContent = isTransparent ? "完全透過" : "モノクロ";
   elements.otherLegendLabel.textContent = isTransparent ? "透明部分" : "その他";
   elements.otherLegendMark.className = isTransparent ? "legend-transparent" : "legend-gray";
   updateSelectedFamilyUI();

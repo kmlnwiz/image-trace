@@ -15,7 +15,6 @@ const elements = {
   canvas: document.querySelector("#previewCanvas"),
   canvasMessage: document.querySelector("#canvasMessage"),
   sourceMode: document.querySelector("#sourceMode"),
-  sourceMeta: document.querySelector("#sourceMeta"),
   textSource: document.querySelector("#textSource"),
   imageSource: document.querySelector("#imageSource"),
   textInput: document.querySelector("#textInput"),
@@ -43,7 +42,6 @@ const elements = {
   gridColumnsValue: document.querySelector("#gridColumnsValue"),
   gridRows: document.querySelector("#gridRows"),
   gridRowsValue: document.querySelector("#gridRowsValue"),
-  gridArea: document.querySelector("#gridArea"),
   tileGap: document.querySelector("#tileGap"),
   tileGapValue: document.querySelector("#tileGapValue"),
   cornerRadius: document.querySelector("#cornerRadius"),
@@ -52,7 +50,6 @@ const elements = {
   holeColor: document.querySelector("#holeColor"),
   showNumbers: document.querySelector("#showNumbers"),
   holePicker: document.querySelector("#holePicker"),
-  holeLabel: document.querySelector("#holeLabel"),
   moveCount: document.querySelector("#moveCount"),
   moveCountValue: document.querySelector("#moveCountValue"),
   moveDuration: document.querySelector("#moveDuration"),
@@ -91,7 +88,6 @@ const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true }
 
 const finish = MotionFinish.createFinish({
   getPieces: () => ({ ranks: state.moves.map((_, index) => index), interval: moveInterval(), moveTime: moveTime() }),
-  unit: "手",
   onChange: () => resetAndRender(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
@@ -490,7 +486,7 @@ function render(playhead = 0) {
 function updateStatus(seconds) {
   const done = completedMoves(seconds);
   elements.stageStatus.textContent = done >= state.moves.length && state.moves.length
-    ? `完成 · ${columns()} × ${rows()} · ${state.moves.length} 手`
+    ? `完成`
     : `${done} / ${state.moves.length} 手`;
 }
 
@@ -517,19 +513,16 @@ function renderHolePicker() {
     });
     elements.holePicker.append(button);
   }
-  elements.holeLabel.value = holeName(holeIndex());
 }
 
 function updateLabels() {
   elements.gridColumnsValue.value = `${columns()} マス`;
   elements.gridRowsValue.value = `${rows()} マス`;
-  elements.gridArea.value = `${columns()} × ${rows()}`;
   elements.tileGapValue.value = `${elements.tileGap.value} px`;
   elements.cornerRadiusValue.value = `${elements.cornerRadius.value} px`;
   elements.moveCountValue.value = `${state.moves.length} 手`;
-  elements.moveDurationValue.value = `${moveTime().toFixed(2)} 秒 / ${Math.round(moveTime() * 60)}f`;
-  elements.moveIntervalValue.value = `${moveInterval().toFixed(2)} 秒 / ${Math.round(moveInterval() * 60)}f`;
-  elements.sourceMeta.textContent = { text: "文字", silhouette: "シルエット", tiles: "マスごと", image: "画像" }[elements.sourceMode.value];
+  elements.moveDurationValue.value = `${moveTime().toFixed(2)} 秒`;
+  elements.moveIntervalValue.value = `${moveInterval().toFixed(2)} 秒`;
   elements.inkColorRow.hidden = elements.sourceMode.value === "image" && !elements.imageSilhouette.checked;
   [elements.textColor, elements.backgroundColor, elements.holeColor]
     .forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });

@@ -5,7 +5,7 @@ const elements = {
   canvas: document.querySelector("#previewCanvas"), fileInput: document.querySelector("#fileInput"), sample: document.querySelector("#sampleButton"),
   fileName: document.querySelector("#fileName"), fileMeta: document.querySelector("#fileMeta"), fileSummary: document.querySelector("#fileSummary"), imageDimensions: document.querySelector("#imageDimensions"),
   imageFit: document.querySelector("#imageFit"), layoutButtons: [...document.querySelectorAll("[data-layout]")], columns: document.querySelector("#columns"), columnsLabel: document.querySelector("#columnsLabel"), columnsValue: document.querySelector("#columnsValue"),
-  rows: document.querySelector("#rows"), rowsValue: document.querySelector("#rowsValue"), rowsControl: document.querySelector("#rowsControl"), pieceCount: document.querySelector("#pieceCount"),
+  rows: document.querySelector("#rows"), rowsValue: document.querySelector("#rowsValue"), rowsControl: document.querySelector("#rowsControl"),
   gap: document.querySelector("#gap"), gapValue: document.querySelector("#gapValue"), backgroundColor: document.querySelector("#backgroundColor"), fade: document.querySelector("#fade"),
   direction: document.querySelector("#direction"), order: document.querySelector("#order"), distance: document.querySelector("#distance"), distanceValue: document.querySelector("#distanceValue"),
   startInterval: document.querySelector("#startInterval"), startIntervalValue: document.querySelector("#startIntervalValue"),
@@ -19,7 +19,6 @@ let player = null;
 
 const finish = MotionFinish.createFinish({
   getPieces: () => ({ ranks: state.pieces.map(rankFor), interval: sliceStartInterval(), moveTime: sliceMoveTime() }),
-  unit: "枚",
   onChange() {
     player.reset();
     saveSettings();
@@ -179,13 +178,12 @@ function updateLabels(progress = player?.state.playhead || 0) {
   elements.columnsValue.value = elements.columns.value; elements.rowsValue.value = elements.rows.value; elements.gapValue.value = `${elements.gap.value} px`;
   elements.distanceValue.value = `${elements.distance.value}%`;
   const moveTime = sliceMoveTime(); const interval = sliceStartInterval();
-  elements.moveDurationValue.value = `${moveTime.toFixed(1)} 秒 / ${Math.round(moveTime * 60)}f`;
-  elements.startIntervalValue.value = elements.order.value === "simultaneous" ? "同時" : `${interval.toFixed(2)} 秒 / ${Math.round(interval * 60)}f`;
+  elements.moveDurationValue.value = `${moveTime.toFixed(1)} 秒`;
+  elements.startIntervalValue.value = elements.order.value === "simultaneous" ? "同時" : `${interval.toFixed(2)} 秒`;
   elements.startInterval.disabled = elements.order.value === "simultaneous";
-  elements.pieceCount.value = `${state.pieces.length}枚`; elements.backgroundColor.nextElementSibling.value = elements.backgroundColor.value.toUpperCase();
-  const names = { vertical: "縦分割", horizontal: "横分割", grid: "グリッド" };
+  elements.backgroundColor.nextElementSibling.value = elements.backgroundColor.value.toUpperCase();
   const fixed = state.pieces.filter((piece) => amountFor(piece, progress) >= 0.999).length;
-  elements.stageStatus.textContent = `${fixed} / ${state.pieces.length}枚 確定 · ${names[state.layout]}`;
+  elements.stageStatus.textContent = `${fixed} / ${state.pieces.length}枚 確定`;
 }
 
 player = MotionToolkit.createPlayer({ canvas: elements.canvas, getDuration: () => finish.end(), finish, isReady: () => Boolean(state.image), render, onUpdate: updateLabels, onControlChange: saveSettings, getFileBase: () => `${state.imageName.replace(/\.[^.]+$/, "")}-slice-motion` });

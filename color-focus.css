@@ -715,19 +715,6 @@ a {
   border-bottom: 0;
 }
 
-.privacy-note {
-  margin: 12px 0 0;
-  color: #7b878e;
-  text-align: center;
-  font-size: 8px;
-}
-
-.privacy-note span {
-  margin-right: 4px;
-  color: var(--accent);
-  font-size: 6px;
-}
-
 .toast {
   position: fixed;
   z-index: 20;

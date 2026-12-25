@@ -32,7 +32,6 @@ const elements = {
   partCount: document.querySelector("#partCount"),
   partCountValue: document.querySelector("#partCountValue"),
   partCountControl: document.querySelector("#partCountControl"),
-  pieceCount: document.querySelector("#pieceCount"),
   groupGrid: document.querySelector("#groupGrid"),
   groupJoin: document.querySelector("#groupJoinButton"),
   groupSplit: document.querySelector("#groupSplitButton"),
@@ -440,7 +439,6 @@ function renderGroupEditor() {
     });
     return button;
   }));
-  elements.pieceCount.value = state.pieces.length ? `${state.pieces.length} 個` : "—";
   elements.groupJoin.disabled = state.selectedStrokes.size < 2;
   elements.groupSplit.disabled = state.selectedStrokes.size < 1;
 }
@@ -578,10 +576,10 @@ function updateLabels(progress = player?.state.playhead || 0) {
   if (Number(elements.moveDuration.value) > Number(elements.moveDuration.max)) elements.moveDuration.value = elements.moveDuration.max;
   syncStrokeStartIntervalLimit();
   const moveTime = strokeMoveTime();
-  elements.moveDurationValue.value = `${moveTime.toFixed(moveTime < 0.1 ? 2 : 1)} 秒 / ${Math.round(moveTime * 60)}f`;
+  elements.moveDurationValue.value = `${moveTime.toFixed(moveTime < 0.1 ? 2 : 1)} 秒`;
   const interval = strokeStartInterval();
   if (elements.returnOrder.value === "simultaneous") elements.staggerValue.value = "同時";
-  else elements.staggerValue.value = `${interval.toFixed(2)}秒 / ${Math.round(interval * 60)}f`;
+  else elements.staggerValue.value = `${interval.toFixed(2)}秒`;
   elements.stagger.disabled = elements.returnOrder.value === "simultaneous";
   elements.overlapTimingControls.hidden = false;
   document.querySelectorAll('.color-control input[type="color"]').forEach((input) => { input.nextElementSibling.value = input.value.toUpperCase(); });

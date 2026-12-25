@@ -9,7 +9,7 @@
     <main class="workspace tool-workspace tool-shell">
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="模様と色の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>模様</h2><output id="patternSummary" class="meta-value">14本</output></div>
+          <div class="section-heading"><h2>模様</h2></div>
           <div class="segmented" role="group" aria-label="模様の種類"><button type="button" data-pattern="stripe" class="is-active">ストライプ</button><button type="button" data-pattern="rings">同心円</button><button type="button" data-pattern="wave">波線</button></div>
           <label class="field-row" for="count"><span>本数</span><output id="countValue">14</output></label><input id="count" class="range" type="range" min="1" max="80" step="1" value="14" />
           <label class="field-row" for="duty"><span>太さの比率</span><output id="dutyValue">50%</output></label><input id="duty" class="range" type="range" min="2" max="98" step="1" value="50" />
@@ -37,13 +37,13 @@
         </section>
       </aside>
       <section class="stage-panel tool-stage pattern-stage" aria-label="縞模様のプレビュー">
-        <div class="stage-toolbar"><div><strong>プレビュー</strong><span id="stageDimensions">16:10 · 1600 × 1000</span></div><span id="stageStatus" class="stage-status">14本 · ストライプ</span></div>
+        <div class="stage-toolbar"><div><strong>プレビュー</strong><span id="stageDimensions">16:10 · 1600 × 1000</span></div></div>
         <div class="canvas-shell"><canvas id="previewCanvas" width="1600" height="1000" aria-label="縞や同心円が流れる背景アニメーション"></canvas></div>
         <div class="transport"><button id="restartButton" class="icon-button transport-button" type="button" aria-label="先頭に戻る">↺</button><button id="playButton" class="play-button" type="button" aria-label="再生">▶</button><div class="timeline-block"><input id="timeline" class="range timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" /><div class="time-labels"><input id="currentTime" class="time-input" type="text" inputmode="decimal" aria-label="再生位置（分:秒）" value="0:00.0" /><output id="totalTime">0:06.0</output></div></div><label class="speed-control" for="previewSpeed"><span>速度</span><select id="previewSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div>
       </section>
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>途中</h2><output id="travelSummary" class="meta-value">1周で2本ぶん</output></div>
+          <div class="section-heading"><h2>途中</h2></div>
           <div class="field-row select-row"><label for="direction">向き</label><select id="direction"><option value="forward" selected>正方向</option><option value="reverse">逆方向</option></select></div>
           <label class="field-row" for="cycles"><span>周回数</span><output id="cyclesValue">1周</output></label><input id="cycles" class="range" type="range" min="1" max="8" step="1" value="1" />
           <label class="field-row" for="duration"><span>1周の時間</span><output id="durationValue">6.0 秒</output></label><input id="duration" class="range" type="range" min="0.5" max="90" step="0.5" value="6" />
@@ -60,7 +60,7 @@
           <p id="finishSummary" class="field-hint"></p>
         </section>
 
-        <section class="control-section export-section"><div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
+        <section class="control-section export-section"><div class="section-heading"><h2>出力</h2></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
           <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">3.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="6" step="0.1" value="3" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
       </aside>

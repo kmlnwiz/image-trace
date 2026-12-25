@@ -342,9 +342,7 @@ function rebuildColumnControls() {
       createSetting("確定時刻", timeControl),
       createSetting("停止動作", motionSelect),
     );
-    const autoTiming = document.createElement("p");
-    autoTiming.className = "column-auto-timing";
-    wrapper.append(head, settings, autoTiming);
+    wrapper.append(head, settings);
     elements.columnOptions.append(wrapper);
 
     const stopControls = [targetSelect, timeInput, motionSelect];
@@ -352,18 +350,9 @@ function rebuildColumnControls() {
       stopControls.forEach((control) => {
         control.disabled = !state.settleColumns[index];
       });
-      autoTiming.hidden = !state.settleColumns[index];
       toggleText.textContent = state.settleColumns[index] ? "停止" : "ループ";
     };
-    const updateTimingText = () => {
-      const plan = motionPlan(index);
-      const directionText = state.columnDirections[index] === "random"
-        ? `ランダム（${directionForIndex(index) > 0 ? "上" : "下"}）`
-        : state.columnDirections[index] === "up" ? "上" : "下";
-      autoTiming.textContent = `実方向 ${directionText} · 回転開始 ${plan.startTime.toFixed(2)}秒${plan.slowDuration ? ` · 減速 ${plan.slowDuration.toFixed(2)}秒` : ""}`;
-    };
     updateDisabled();
-    updateTimingText();
 
     reelInput.addEventListener("change", () => {
       const characters = splitReelCharacters(reelInput.value);
@@ -383,40 +372,34 @@ function rebuildColumnControls() {
       state.settleColumns[index] = checkbox.checked;
       ensureStartReachable(index);
       updateDisabled();
-      updateTimingText();
       resetColumnPlayback();
     });
     directionSelect.addEventListener("change", () => {
       state.columnDirections[index] = directionSelect.value;
       if (directionSelect.value === "random") state.randomDirections[index] = randomDirection();
       ensureStartReachable(index);
-      updateTimingText();
       resetColumnPlayback();
     });
     speedInput.addEventListener("change", () => {
       state.columnSpeeds[index] = clamp(Number(speedInput.value) || 0.5, 0.5, 15);
       speedInput.value = state.columnSpeeds[index].toFixed(1);
       ensureStartReachable(index);
-      updateTimingText();
       resetColumnPlayback();
     });
     targetSelect.addEventListener("change", () => {
       state.targetRows[index] = Number(targetSelect.value);
       ensureStartReachable(index);
-      updateTimingText();
       resetColumnPlayback();
     });
     timeInput.addEventListener("change", () => {
       state.stopTimes[index] = clamp(Number(timeInput.value) || 0.1, 0.1, MAX_STOP_SECONDS);
       timeInput.value = state.stopTimes[index].toFixed(1);
       ensureStartReachable(index);
-      updateTimingText();
       resetColumnPlayback();
     });
     motionSelect.addEventListener("change", () => {
       state.stopMotions[index] = motionSelect.value;
       ensureStartReachable(index);
-      updateTimingText();
       resetColumnPlayback();
     });
     removeButton.addEventListener("click", () => removeColumn(index));
@@ -802,7 +785,7 @@ function updateUI() {
   if (stops.length) elements.spinDuration.value = String(Math.min(...stops));
   elements.spinDurationValue.value = `${Number(elements.spinDuration.value).toFixed(1)} 秒`;
   elements.stopIntervalValue.value = `${Number(elements.stopInterval.value).toFixed(2)} 秒`;
-  elements.stageStatus.textContent = `${state.columns.length}列 · ${settledCount}列停止 · 列別速度`;
+  elements.stageStatus.textContent = `${settledCount} / ${state.columns.length}列 停止`;
   elements.timeline.value = String(Math.round(state.playhead * 1000));
   elements.currentTime.value = formatTime(state.playhead * duration);
   elements.totalTime.value = formatTime(duration);

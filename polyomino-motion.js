@@ -35,10 +35,7 @@ const elements = {
   gridColumns: document.querySelector("#gridColumns"),
   gridRows: document.querySelector("#gridRows"),
   hexSide: document.querySelector("#hexSide"),
-  gridArea: document.querySelector("#gridArea"),
-  gridHint: document.querySelector("#gridHint"),
   minoSize: document.querySelector("#minoSize"),
-  minoSummary: document.querySelector("#minoSummary"),
   shuffle: document.querySelector("#shuffleButton"),
   palette: document.querySelector("#palette"),
   colorOrder: document.querySelector("#colorOrder"),
@@ -69,7 +66,6 @@ const elements = {
   fixedPieceCount: document.querySelector("#fixedPieceCount"),
   clearFixedPieces: document.querySelector("#clearFixedPiecesButton"),
   selectAllFixedPieces: document.querySelector("#selectAllFixedPiecesButton"),
-  rotationNote: document.querySelector("#rotationNote"),
 };
 
 const context = elements.canvas.getContext("2d");
@@ -103,7 +99,6 @@ const finish = MotionFinish.createFinish({
     interval: pieceStartInterval(),
     moveTime: pieceMoveTime(),
   }),
-  unit: "ミノ",
   onChange: () => resetAndRender(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
@@ -293,12 +288,6 @@ function boardArea() {
   return currentBoardModel().cells.length;
 }
 
-function boardDescription() {
-  const board = currentBoardModel();
-  if (board.type === "triangleHex") return `△六角形 · 一辺${board.side} · ${board.cells.length} △`;
-  return `${board.columns} × ${board.rows}`;
-}
-
 function boardFilePart() {
   const board = currentBoardModel();
   return board.type === "triangleHex" ? `triangle-hex-${board.side}side` : `${board.columns}x${board.rows}`;
@@ -308,10 +297,6 @@ function syncGridControls() {
   const triangular = boardType() === "triangleHex";
   elements.rectangleGridControls.hidden = triangular;
   elements.triangleGridControls.hidden = !triangular;
-  elements.rotationNote.textContent = triangular ? "60°単位でランダム回転" : "90°単位でランダム回転";
-  elements.gridHint.textContent = triangular
-    ? "正三角形を六角形に敷き詰めます。各ミノは辺でつながった同じ△数の形です。"
-    : "盤面を割り切れるセル数だけ選べます。各ミノは辺でつながった同じセル数の形です。";
 }
 
 function minoSize() {
@@ -1027,25 +1012,19 @@ function updateLabels(progress = player?.state.playhead || 0) {
   const pieceCount = area / size;
   const characterCount = boardCharacters().length;
   const triangular = currentBoardModel().type === "triangleHex";
-  elements.gridArea.value = triangular ? `${area} △` : `${area} マス`;
   elements.characterCount.value = `${Math.min(characterCount, area)} / ${area}`;
-  if (characterCount > area) elements.textHint.textContent = `先頭から${area}文字を配置します。残り${characterCount - area}文字は盤面には表示されません。`;
-  else if (characterCount < area) elements.textHint.textContent = `完成すると左上から右へ読めます。残り${area - characterCount}セルは空白になります。`;
-  else elements.textHint.textContent = "完成すると、左上から右へ正しい順番で読めます。改行は詰めて配置します。";
-  const summaryValues = elements.minoSummary.querySelectorAll("b");
-  summaryValues[0].textContent = size;
-  summaryValues[1].textContent = pieceCount;
-  summaryValues[2].textContent = area;
+  elements.textHint.hidden = characterCount <= area;
+  elements.textHint.textContent = `${characterCount - area}文字が盤面に入りません。`;
   elements.fixedPieceCount.value = `${state.fixedPieceIds.size} / ${pieceCount} 固定`;
   syncStartIntervalLimit();
   const moveTime = Number(elements.moveDuration.value);
-  elements.moveDurationValue.value = `${moveTime.toFixed(1)} 秒 / ${Math.round(moveTime * 60)}f`;
+  elements.moveDurationValue.value = `${moveTime.toFixed(1)} 秒`;
   const interval = pieceStartInterval();
-  elements.staggerValue.value = elements.returnOrder.value === "simultaneous" ? "同時" : `${interval.toFixed(2)}秒 / ${Math.round(interval * 60)}f`;
+  elements.staggerValue.value = elements.returnOrder.value === "simultaneous" ? "同時" : `${interval.toFixed(2)}秒`;
   elements.stagger.disabled = elements.returnOrder.value === "simultaneous";
   [elements.textColor, elements.backgroundColor].forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });
   const settled = state.pieces.filter((piece) => pieceLocalProgress(piece, progress) >= 0.999).length;
-  if (settled === state.pieces.length && state.pieces.length) elements.stageStatus.textContent = `完成 · ${boardDescription()} · ${pieceCount} ミノ`;
+  if (settled === state.pieces.length && state.pieces.length) elements.stageStatus.textContent = `完成`;
   else elements.stageStatus.textContent = `${settled} / ${pieceCount} ミノ 確定`;
 }
 

@@ -79,7 +79,6 @@ const state = {
 
 const finish = MotionFinish.createFinish({
   getPieces: () => ({ ranks: animatedStrokes().map((_, index) => index), interval: Number(elements.strokeInterval.value), moveTime: Math.max(0.01, Number(elements.strokeDuration.value)) }),
-  unit: "画",
   onChange() {
     saveSettings();
     updateUI();
@@ -531,13 +530,6 @@ function render(progress = state.playhead) {
   context.restore();
 }
 
-function activeStrokeNumber() {
-  const amounts = strokeAmounts(state.playhead).slice(0, strokeLimit());
-  const activeIndex = amounts.findIndex((amount) => amount < 1);
-  if (activeIndex < 0) return null;
-  return state.strokes[activeIndex]?.number || null;
-}
-
 function syncTimeLimits() {
   const duration = finish.total();
   elements.imageTime.max = String(duration);
@@ -599,16 +591,7 @@ function updateUI() {
   } else if (!hasData) {
     elements.stageStatus.textContent = "画データなし";
   } else {
-    const active = activeStrokeNumber();
-    if (!active) {
-      elements.stageStatus.textContent = `${animatedCount}/${state.strokes.length}画 · 完成後待機`;
-    } else if (mode === "reverse") {
-      elements.stageStatus.textContent = `${animatedCount}/${state.strokes.length}画 · 第${active}画を終点から描画`;
-    } else if (mode === "random") {
-      elements.stageStatus.textContent = `${animatedCount}/${state.strokes.length}画 · ランダム順で第${active}画を描画`;
-    } else {
-      elements.stageStatus.textContent = `${animatedCount}/${state.strokes.length}画 · 第${active}画を通常順で描画`;
-    }
+    elements.stageStatus.textContent = `${animatedCount} / ${state.strokes.length}画`;
   }
 }
 

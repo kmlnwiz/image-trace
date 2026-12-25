@@ -38,7 +38,6 @@ const elements = {
   dialColor: document.querySelector("#dialColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
-  stageStatus: document.querySelector("#stageStatus"),
   restartButton: document.querySelector("#restartButton"),
   playButton: document.querySelector("#playButton"),
   timeline: document.querySelector("#timeline"),
@@ -79,7 +78,6 @@ const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
 
 const finish = MotionFinish.createFinish({
   getPieces: () => ({ ranks: animatedIndices().map(returnRank), interval: Number(elements.stagger.value), moveTime: Number(elements.duration.value) }),
-  unit: "文字",
   onChange() {
     saveDialSettings();
     updateUI();
@@ -604,18 +602,15 @@ function updateUI() {
   const count = state.characters.length;
   const animatedCount = state.animated.filter(Boolean).length;
   const totalDuration = getTotalDuration();
-  const directionLabels = { before: "1つ前", alternate: "前後", after: "1つ後" };
-  const orderLabels = { left: "左から", right: "右から", together: "同時", random: "ランダム" };
   elements.characterCount.value = `${count} / ${MAX_CHARACTERS}`;
   elements.toggleAllButton.textContent = animatedCount ? "すべて固定" : "すべて動かす";
   const moveTime = Number(elements.duration.value);
   const startInterval = elements.returnOrder.value === "together" ? 0 : Number(elements.stagger.value);
-  elements.durationValue.value = `${moveTime.toFixed(1)} 秒 / ${Math.round(moveTime * 60)}f`;
-  elements.staggerValue.value = elements.returnOrder.value === "together" ? "同時" : `${startInterval.toFixed(2)} 秒 / ${Math.round(startInterval * 60)}f`;
+  elements.durationValue.value = `${moveTime.toFixed(1)} 秒`;
+  elements.staggerValue.value = elements.returnOrder.value === "together" ? "同時" : `${startInterval.toFixed(2)} 秒`;
   elements.stagger.disabled = elements.returnOrder.value === "together";
   elements.shiftAmountValue.value = `${elements.shiftAmount.value} 文字`;
   elements.visibleNeighborsValue.value = `${elements.visibleNeighbors.value} 文字`;
-  elements.stageStatus.textContent = `${count}文字 · ${directionLabels[currentDirection()]} · ${orderLabels[elements.returnOrder.value]}`;
   elements.timeline.value = String(Math.round(state.playhead * 1000));
   elements.currentTime.value = formatTime(state.playhead * totalDuration);
   elements.totalTime.value = formatTime(totalDuration);
