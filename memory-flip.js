@@ -170,21 +170,18 @@ function revealTurn() {
 }
 
 function syncMatchPairLimit() {
-  const maximum = Math.min(
-    dummyPairs(),
-    Math.floor((revealTurn() - 1) / matchTurnInterval()),
-  );
+  const maximum = dummyPairs();
   elements.matchPairCount.max = String(maximum);
-  if (Number(elements.matchPairCount.value) > maximum) {
-    elements.matchPairCount.value = String(maximum);
-  }
+  if (Number(elements.matchPairCount.value) > maximum) elements.matchPairCount.value = String(maximum);
 }
 
+// Finishing early leaves room for fewer pairs. The chosen number is kept, so it
+// comes back when the finish is moved later again.
 function matchedPairCount() {
   return MotionToolkit.clamp(
     Number(elements.matchPairCount.value) || 0,
     0,
-    Number(elements.matchPairCount.max),
+    Math.min(dummyPairs(), Math.floor((revealTurn() - 1) / matchTurnInterval())),
   );
 }
 
@@ -792,7 +789,8 @@ function updateLabels() {
   elements.turnIntervalValue.value = `${turnInterval().toFixed(2)} 秒 / ${Math.round(turnInterval() * 60)}f`;
   elements.openLimitValue.value = `${openLimit()} 枚`;
   elements.matchTurnIntervalValue.value = `${matchTurnInterval()} ターンごと`;
-  elements.matchPairCountValue.value = `${matchedPairCount()} 組`;
+  const chosenPairs = Number(elements.matchPairCount.value);
+  elements.matchPairCountValue.value = `${chosenPairs} 組${matchedPairCount() < chosenPairs ? ` · 実際${matchedPairCount()}組` : ""}`;
   elements.revealTurnValue.value = `${revealTurn()} ターン目`;
   elements.flipDurationValue.value = `${flipTime().toFixed(2)} 秒 / ${Math.round(flipTime() * 60)}f`;
   elements.holdDurationValue.value = `${holdTime().toFixed(2)} 秒 / ${Math.round(holdTime() * 60)}f`;

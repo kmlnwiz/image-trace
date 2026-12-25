@@ -26,21 +26,29 @@ const SETTING_CONTROLS = ["layout", "letterGap", "fontStyle", "bold", "pose", "d
   "backgroundColor", "cameraMode", "startElevation", "endElevation", "turns", "direction", "heading", "duration", "hold", "previewSpeed", "imageTime", "outputSize"];
 
 const finish = MotionFinish.createFinish({
-  getLoop() {
+  getLoop(startShare) {
     const length = Number(elements.duration.value);
     const mode = elements.cameraMode.value;
-    // The bouncing camera lands at the top, half a loop further on.
-    const landing = mode === "loop" ? MotionPattern.secondsPastLoop(elements.pauseSpin.checked ? climbShare() : 0.5, length) : undefined;
-    return { length, landing };
+    return { length, landing: mode === "loop" ? secondsToTop(startShare, length) : undefined };
   },
-  // The one-way camera already ends at the top, so its finish is the rest there.
+  // The one-way camera ends at the top by itself; leaving early only hurries it.
   getPlan() {
     const end = Number(elements.duration.value);
-    return elements.cameraMode.value === "once" ? { end, finishStart: end } : null;
+    return elements.cameraMode.value === "once" ? { end, fit: true } : null;
   },
   onChange: () => refresh(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
+
+// The bouncing camera stops at the next top it comes to.
+function secondsToTop(startShare, length) {
+  const top = elements.pauseSpin.checked ? climbShare() : 0.5;
+  const position = MotionPattern.loopPhase(startShare, length);
+  if (elements.pauseSpin.checked && position >= top && position <= 1 - top) return 0.001;
+  const start = startShare * length;
+  const [here, next] = [0, 1].map((loops) => MotionPattern.secondsAtPhase(loops + top, length) - start);
+  return here > 0.01 ? here : next;
+}
 
 function holdSeconds() {
   return Math.min(Number(elements.hold.value), Number(elements.duration.value) * MAX_HOLD_RATIO);

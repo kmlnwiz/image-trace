@@ -67,6 +67,7 @@
           <label class="field-row" for="heading"><span>正面の向き</span><output id="headingValue">0°</output></label><input id="heading" class="range" type="range" min="-180" max="180" step="1" value="0" />
           <p class="field-hint">終わりの角度に着いたとき、漢字がこの向きになります。</p>
           <div id="finishEndingControl" class="field-row select-row"><label for="finishEnding">終わり方</label><select id="finishEnding"><option value="slow" selected>正面で止まる</option><option value="fade">色で消える</option><option value="loop">ループ</option></select></div>
+          <div id="finishAtControl"><label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" /></div>
           <div id="finishLoopDetails">
             <label class="field-row" for="finishDuration"><span>止まる・消えるまで</span><output id="finishDurationValue">3.0 秒</output></label><input id="finishDuration" class="range" type="range" min="0.5" max="30" step="0.1" value="3" />
             <div id="finishColorControl" class="field-row color-row" hidden><label for="finishColor">消えたあとの色</label><span class="color-control"><input id="finishColor" type="color" value="#ffffff" /><output>#FFFFFF</output></span></div>

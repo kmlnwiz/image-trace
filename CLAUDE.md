@@ -55,10 +55,10 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 動画ツールの時間設定は「途中」と「仕上げ」の2セクションに分ける。ツールの `render` は自分の内容の秒数だけで描き、仕上げの加速・減速・静止は `createFinish` が `contentAt(動画の秒数)` で変換する。内容の渡し方は3つ：
 
 - `getPieces()` → `{ ranks, interval, moveTime }`：1つずつそろうもの。描画側の開始時刻は `interval * rank` ではなく **`finish.delay(rank)`** を使う（「残りを一度に」がここで効く）。`updateLabels` の先頭で `finish.update()` を呼んで順位を測り直す
-- `getLoop()` → `{ length, landing? }`：ループもの。`render` の最後で `finish.paint(context, 内容の秒数)` を呼ぶと「色で消える」が効く。`landing` は止まる位置までの内容の秒数
-- `getPlan()` → `{ end, finishStart?, continues? }`：それ以外。`finishStart` を省くと `#finishShare` の割合で決まる
+- `getLoop(抜ける割合)` → `{ length, landing? }`：ループもの。`render` の最後で `finish.paint(context, 内容の秒数)` を呼ぶと「色で消える」が効く。`landing` は止まる位置までの内容の秒数
+- `getPlan()` → `{ end, finishStart?, continues? }`：それ以外。`finishStart` を省くと `#finishAt` の割合で決まり、`fit: true` なら残りを `#finishLength` に収まる速さへ早める
 
-動画の全長は `finish.total()`（途中 + 仕上げ）で、`#finishLength`（既定5秒。背景系5本と Word Conveyor は終わり方の既定が「ループ」なので0秒）が仕上げの動きより短ければ動きに合わせて延びる。`createPlayer` には `finish` と `getDuration`（内容の長さ。pieces なら `finish.end()`）を渡す。このとき `state.position` が動画の位置、`state.playhead` は内容の位置（読み取り専用。動かすのは `player.seek(秒)`）。`createPlayer` を使わない5ツールは `state.playhead` が動画の位置のままなので、描画の入口で `finish.contentAt(playhead * finish.total())` を通す。
+動画の全長は `finish.total()`（途中 + 仕上げ）で、`#finishLength`（既定5秒。背景系5本と Word Conveyor は終わり方の既定が「ループ」なので0秒）に収まらない動きは、`#finishSpeed` のあるツールなら自動で速まり、無いツールと0秒のときは延びる。`#finishAt`（中間点、0〜100%）はどこに置いても最後の状態まで着くこと。`createPlayer` には `finish` と `getDuration`（内容の長さ。pieces なら `finish.end()`）を渡す。このとき `state.position` が動画の位置、`state.playhead` は内容の位置（読み取り専用。動かすのは `player.seek(秒)`）。`createPlayer` を使わない5ツールは `state.playhead` が動画の位置のままなので、描画の入口で `finish.contentAt(playhead * finish.total())` を通す。
 
 設定は `saveSettings` に `finish: finish.values()`、`restoreSettings` に `finish.restore(settings, 旧全体時間)` を足す。`false` が返ったら仕上げ導入前の設定なので、ループものは `loop` に戻すなど元の見た目を保つ。
 
