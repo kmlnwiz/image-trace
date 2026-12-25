@@ -232,6 +232,8 @@
   min-width: 0;
   min-height: 0;
   display: grid;
+  /* Without a set column, the transport's own width would stretch the stage. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   background: #e9edef;
 }
@@ -1210,11 +1212,22 @@
   .tool-page .tool-brand p,
   .tool-page .popout-button { display: none; }
 
+  .tool-page .tool-stage > .transport { gap: 8px; padding-inline: 12px; }
+  .tool-page .transport .speed-control select { width: 84px; min-width: 0; padding-inline: 10px 4px; }
+
   .tool-page .header-actions { justify-content: flex-start; }
   .tool-page .header-actions > * { flex: 0 0 auto; white-space: nowrap; }
   .tool-page .header-actions > .tool-switcher { min-width: 0; flex: 1 1 0; }
   .tool-page .tool-switcher > summary { justify-content: space-between; }
   .tool-page .tool-switcher > summary > span { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* The narrowest phones: a header with a third button takes a second row. */
+@media (max-width: 340px) {
+  .tool-page .header-actions { flex-wrap: wrap; }
+  .tool-page .transport .time-input { width: 52px; padding-inline: 0; font-size: 16px; }
+  .tool-page .transport .timeline-block { min-width: 0; }
+  .tool-page .header-actions > .tool-switcher { flex-basis: 96px; }
 }
 
 /* --- touch: finger-sized targets ------------------------------------------ */
