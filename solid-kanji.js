@@ -10,7 +10,7 @@ const element = (id) => document.querySelector(`#${id}`);
 const elements = Object.fromEntries([
   "textInput", "characterCount", "layout", "letterGap", "letterGapValue", "fontStyle", "fontFile", "fontFileName", "fontClearButton",
   "bold", "boldValue", "pose", "depth", "depthValue", "size", "sizeValue", "perspective", "perspectiveValue", "shade", "shadeValue",
-  "shadow", "shadowValue", "shadowBlur", "shadowBlurValue", "lightAngle", "lightAngleValue",
+  "shadow", "shadowValue", "shadowBlur", "shadowBlurValue", "lightAngle", "lightAngleValue", "glow", "glowValue",
   "faceColor", "sideColor", "backgroundColor", "cameraMode", "startElevation", "startElevationValue", "startElevationControl",
   "middleElevation", "middleElevationValue", "middleElevationLabel",
   "endElevation", "endElevationValue", "endElevationControl", "finalMove", "finalMoveValue", "finalMoveControl", "turns", "turnsValue", "direction", "heading", "headingValue",
@@ -23,7 +23,7 @@ const renderer = SolidGlyph.createRenderer();
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
 const state = { mesh: null, localFontFamily: "", localFontName: "", lastFontStyle: "sans" };
 
-const SETTING_CONTROLS = ["layout", "letterGap", "fontStyle", "bold", "pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "faceColor", "sideColor",
+const SETTING_CONTROLS = ["layout", "letterGap", "fontStyle", "bold", "pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "glow", "faceColor", "sideColor",
   "backgroundColor", "cameraMode", "startElevation", "middleElevation", "endElevation", "finalMove", "turns", "direction", "heading", "duration", "hold", "previewSpeed", "imageTime", "outputSize"];
 
 const finish = MotionFinish.createFinish({
@@ -193,7 +193,7 @@ function draw(playhead) {
     blur: Number(elements.shadowBlur.value) / 100,
     lightAngle: Number(elements.lightAngle.value),
   });
-  if (solid) context.drawImage(solid, 0, 0);
+  if (solid) MotionPattern.drawWithGlow(context, solid, Number(elements.glow.value) / 100);
   elements.stageStatus.textContent = state.mesh ? `カメラの角度 ${Math.round(camera.elevation)}°` : "";
 }
 
@@ -209,6 +209,7 @@ function updateLabels() {
   elements.shadowValue.value = `${elements.shadow.value}%`;
   elements.shadowBlurValue.value = `${elements.shadowBlur.value}%`;
   elements.lightAngleValue.value = `${elements.lightAngle.value}°`;
+  elements.glowValue.value = `${elements.glow.value}%`;
   elements.startElevationValue.value = `${elements.startElevation.value}°`;
   elements.middleElevationValue.value = `${elements.middleElevation.value}°`;
   elements.finalMoveValue.value = `${Number(elements.finalMove.value).toFixed(1)} 秒`;
@@ -316,7 +317,7 @@ function commitText() {
 elements.textInput.addEventListener("input", (event) => { if (!event.isComposing) commitText(); });
 elements.textInput.addEventListener("compositionend", commitText);
 [elements.layout, elements.letterGap, elements.bold].forEach((control) => control.addEventListener("input", refreshShape));
-["pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "faceColor", "sideColor", "backgroundColor", "cameraMode", "startElevation", "middleElevation", "endElevation", "finalMove",
+["pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "glow", "faceColor", "sideColor", "backgroundColor", "cameraMode", "startElevation", "middleElevation", "endElevation", "finalMove",
   "turns", "direction", "heading", "duration", "hold", "pauseSpin"].forEach((name) => elements[name].addEventListener("input", refresh));
 elements.fontStyle.addEventListener("change", async () => {
   if (elements.fontStyle.value !== state.lastFontStyle && state.localFontName) await clearLocalFont(false);

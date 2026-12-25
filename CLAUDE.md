@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材を作る23種類のツール集。ビルドシステム・パッケージ管理・テスト・依存パッケージは一切なし。素の HTML / CSS / JavaScript（`"use strict"` + IIFE またはトップレベル定数）を Canvas 2D で描画している（Solid Kanji の立体だけは WebGL で描いてから 2D canvas へ転写する）。
+Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材を作る25種類のツール集。ビルドシステム・パッケージ管理・テスト・依存パッケージは一切なし。素の HTML / CSS / JavaScript（`"use strict"` + IIFE またはトップレベル定数）を Canvas 2D で描画している（Solid Kanji・Dice Type・Twist Cube の立体だけは WebGL で描いてから 2D canvas へ転写する）。
 
 ## 実行
 
@@ -29,7 +29,8 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 | `tool-nav.js` | `window.MotionTools`。全ツールのカタログと、ヘッダー右側の共通ツールスイッチャー（`mountToolNav`） |
 | `motion-fonts.js` | `MotionFonts.createFontStore(assetKey)` / `registerFontFile`。ローカルフォントの IndexedDB 保存と `FontFace` 登録 |
 | `motion-order.js` | `MotionOrder.createOrderPicker`。「指定」順モードのピッカーと順位付け。項目に `draw()` を渡すと番号の代わりに図を出す（パーツは図で選ばせる。Slice Motion だけは断片が60個を超えると番号に切り替える） |
-| `motion-pattern.js` | `window.MotionPattern`。背景系5ツールと Solid Kanji（`loopPhase` と `hexToRgb` のみ）が使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain` |
+| `motion-pattern.js` | `window.MotionPattern`。背景系5ツールと 立体系3ツールが使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain`、立体のまわりの黒い光彩 `drawWithGlow` |
+| `solid-mesh.js` | `window.SolidMesh`。Dice Type と Twist Cube が使う平らな面の立体。多面体・角柱の生成、展開図の木と開閉、面のアトラス描画、WebGL2 の描画、面を選ぶ展開図 `renderNet` |
 | `motion-finish.js` | `MotionFinish.createFinish`。「仕上げ」欄の部品（`#finish*`）と、動画の時刻 → 描画内容の時刻の変換 |
 | `motion-controls.js` | スライダーの値表示を数値入力へ置き換え（`upgradeNumericFields`）、`.color-control` の hex 表示を自動同期（`syncColorOutputs`） |
 | `motion-popout.js` | ヘッダーの「別ウィンドウ」ボタン。プレビュー canvas（`#previewCanvas` / `#kanjiCanvas` / `#dialCanvas` / `#reelCanvas`）を別ウィンドウへ contain 描画し、余白は `#backgroundColor`（無ければ canvas 左上の色）で埋める。操作は元ページの `#playButton` / `#restartButton` / `#timeline` をクリック・`input` 発火で動かすだけなので、ツール側の対応は不要。別ウィンドウが表示中は元ページの `requestAnimationFrame` を別ウィンドウ側で回す（全画面で元ページが隠れても再生が止まらないように） |
@@ -92,6 +93,14 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 
 `solid-glyph.js` が形状と WebGL、`solid-kanji.js` がカメラと UI を持つ。文字を大きく描画 → マーチングスクエアで輪郭を抽出 → 間引き → 輪郭に沿って側面の壁を立てる。表面は三角形分割せず、ステンシルバッファの偶奇塗り（扇形の三角形で反転）で穴を抜く。輪郭抽出は形が変わる操作（`refreshShape`）のときだけ走らせ、毎フレームは回転行列だけを変える。影はシャドウマップ方式で、光源から見た奥行きを先に描いてから側面を塗る（床は描かない）。カメラは `cameraAt(playhead)` が決め、回転量は最高点でちょうど 0 になるので、必ず読める向きで止まる。
 
+### Dice Type / Twist Cube の立体
+
+`solid-mesh.js` は頂点の一覧だけから面を見つける（3頂点を通り、残りがすべて片側に来る平面）。展開は `netTree` が決めた蝶番の木を根（正面の面）からたどり、親の位置に「共有する辺のまわりの回転」を重ねる。面の絵は2D canvasのアトラスに描き、内容が変わったときだけ `version` を上げてテクスチャを送り直す。面ごとの色・文字・正面は隠し入力 `#faceSettings` に JSON で持つので、プリセットと初期化がそのまま効く。選択中の面を映すだけの入力には `data-view-only` を付け、プリセットの対象から外す。
+
+Twist Cube は完成状態から seed で崩した途中経過を `state.stages` に全部残し、動画はそれを後ろから再生する。解法は計算しない。
+
+立体系ツールは `MotionPattern.drawWithGlow` で転写し、「黒い光彩」（`#glow`、既定30%）を付ける。
+
 ### Transition の覆う領域
 
 `transition.js` の `regionPath(settings, width, height, progress)` が「0で空、1で全面」になる領域を `Path2D` で返す。覆う色も、抜けて現れる次の場面も、この同じ領域で切り抜いて描くので、覆い方を足すときは `KINDS` と `regionPath` に1つ書くだけでよい（一覧の絵も同じ関数が描く）。途中の値が1の直前でも画面を覆い切る大きさにすること。
@@ -135,7 +144,7 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 - `slide-puzzle.*` → 「Slide Puzzle」、`memory-flip.*` → 「Memory Flip」（この2つはファイル名とツール名が一致する）
 - 背景系5本（`grid-pulse.*` / `color-grid.*` / `gradient-loop.*` / `stripe-drift.*` / `noise-plasma.*`）もファイル名とツール名が一致する
 
-CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Puzzle / Pencil Hatch / Solid Kanji / Transition）、`typography-tools.css`（Word Conveyor / Panel Reveal / Memory Flip、`studio-tools.css` を `@import` している）、`background-tools.css`（背景系5ツール、同じく `studio-tools.css` を `@import`）を共有し、残りはツール専用。`text-reel.html` は `text-dial.css` も読む。ツールごとのアクセントは `body.<tool>` の `--tool-accent` / `--tool-accent-soft` で定義する。
+CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Puzzle / Pencil Hatch / Solid Kanji / Dice Type / Twist Cube / Transition）、`typography-tools.css`（Word Conveyor / Panel Reveal / Memory Flip、`studio-tools.css` を `@import` している）、`background-tools.css`（背景系5ツール、同じく `studio-tools.css` を `@import`）を共有し、残りはツール専用。`text-reel.html` は `text-dial.css` も読む。ツールごとのアクセントは `body.<tool>` の `--tool-accent` / `--tool-accent-soft` で定義する。
 
 ## 新しいツールを足すときのチェックリスト
 
