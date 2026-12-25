@@ -7,7 +7,6 @@ const elements = {
   columns: document.querySelector("#columns"), columnsValue: document.querySelector("#columnsValue"),
   rows: document.querySelector("#rows"), rowsValue: document.querySelector("#rowsValue"),
   cellSize: document.querySelector("#cellSize"), cellSizeValue: document.querySelector("#cellSizeValue"),
-  cellCount: document.querySelector("#cellCount"),
   shape: document.querySelector("#shape"),
   cornerRadius: document.querySelector("#cornerRadius"), cornerRadiusValue: document.querySelector("#cornerRadiusValue"), cornerRadiusControl: document.querySelector("#cornerRadiusControl"),
   thickness: document.querySelector("#thickness"), thicknessValue: document.querySelector("#thicknessValue"), thicknessControl: document.querySelector("#thicknessControl"),
@@ -29,7 +28,7 @@ const elements = {
   linkColor: document.querySelector("#linkColor"),
   seed: document.querySelector("#seedButton"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const context = elements.canvas.getContext("2d");
 const state = { layout: "square", seed: 20260814, cells: [] };
@@ -38,16 +37,24 @@ let player = null;
 const SETTING_CONTROLS = ["columns", "rows", "cellSize", "shape", "fillMode", "cornerRadius", "thickness", "tilt", "emboss", "embossAngle", "backgroundColor", "shapeColor", "outlineColor", "shapeColorAlt", "waveMode", "waveShape", "waveAngle", "wavelength", "cycles", "jitter", "duration", "sizeMin", "opacityMin", "rotationAmount", "previewSpeed", "imageTime", "outputSize"];
 const SETTING_CHECKS = ["linkSize", "linkOpacity", "linkRotation", "linkColor"];
 
+const finish = MotionFinish.createFinish({
+  getLoop: () => ({ length: Number(elements.duration.value) }),
+  onChange: () => refresh(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
   const settings = { layout: state.layout, seed: state.seed };
   SETTING_CONTROLS.forEach((name) => { settings[name] = elements[name]?.value; });
   SETTING_CHECKS.forEach((name) => { settings[name] = elements[name]?.checked; });
+  settings.finish = finish.values();
   MotionStorage.write(GRID_PULSE_SETTINGS_KEY, settings);
 }
 
 function restoreSettings() {
   const settings = MotionStorage.read(GRID_PULSE_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
+  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
   if (["square", "stagger", "diagonal"].includes(settings.layout)) state.layout = settings.layout;
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   SETTING_CONTROLS.forEach((name) => { if (elements[name]) MotionStorage.restoreControl(elements[name], settings[name]); });
@@ -139,6 +146,11 @@ function shapeFill(size, weight, shape, outlined) {
 }
 
 function render(playhead = player?.state.playhead || 0) {
+  draw(playhead);
+  finish.paint(context, playhead * Number(elements.duration.value));
+}
+
+function draw(playhead) {
   const width = elements.canvas.width;
   const height = elements.canvas.height;
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -236,9 +248,6 @@ function updateLabels() {
   elements.opacityMin.disabled = !elements.linkOpacity.checked;
   elements.rotationAmount.disabled = !elements.linkRotation.checked;
   elements.waveAngle.disabled = !["linear"].includes(elements.waveMode.value);
-  elements.cellCount.value = `${Number(elements.columns.value) * Number(elements.rows.value)}個`;
-  const modes = { linear: "直線波", radial: "同心円", spiral: "渦", random: "ランダム", uniform: "一斉" };
-  elements.stageStatus.textContent = `${elements.columns.value} × ${elements.rows.value} · ${modes[elements.waveMode.value]}`;
 }
 
 player = MotionToolkit.createPlayer({
@@ -247,8 +256,9 @@ player = MotionToolkit.createPlayer({
   render,
   onUpdate: updateLabels,
   onControlChange: saveSettings,
+  finish,
   getFileBase: () => "grid-pulse",
-  loop: true,
+  get loop() { return finish.isLoop(); },
 });
 
 function refresh({ rebuild = false } = {}) {
@@ -272,5 +282,5 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   rebuildCells();
   updateLabels();
   // The stored still frame time is only meaningful once the grid exists.
-  player.setProgress(Number(elements.imageTime.value) / Math.max(0.1, Number(elements.duration.value)));
+  player.seek(Number(elements.imageTime.value));
 })();

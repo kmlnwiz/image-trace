@@ -95,7 +95,7 @@ const SCRATCH_CORE = 0.34;
 const elements = {
   canvas: document.querySelector("#previewCanvas"), fileInput: document.querySelector("#fileInput"), sample: document.querySelector("#sampleButton"),
   fileName: document.querySelector("#fileName"), fileMeta: document.querySelector("#fileMeta"), fileSummary: document.querySelector("#fileSummary"), imageDimensions: document.querySelector("#imageDimensions"),
-  imageFit: document.querySelector("#imageFit"), strokeCount: document.querySelector("#strokeCount"),
+  imageFit: document.querySelector("#imageFit"),
   roughness: document.querySelector("#roughness"), roughnessValue: document.querySelector("#roughnessValue"),
   density: document.querySelector("#density"), densityValue: document.querySelector("#densityValue"),
   pressure: document.querySelector("#pressure"), pressureValue: document.querySelector("#pressureValue"),
@@ -132,6 +132,15 @@ const plans = new Map();
 const state = { image: null, imageToken: 0, imageName: "sample-pencil.png", imageBytes: 0, imageUrl: "", seed: Date.now(), strokes: [], bakedCount: 0, layerCount: 0, regionCount: 0, paletteCount: 0, fidelity: 0 };
 let player = null;
 
+const finish = MotionFinish.createFinish({
+  getPlan: () => ({ end: totalDuration() }),
+  onChange() {
+    player.reset();
+    refresh();
+  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
   MotionStorage.write(PENCIL_HATCH_SETTINGS_KEY, {
     seed: state.seed, imageFit: elements.imageFit.value,
@@ -141,7 +150,7 @@ function saveSettings() {
     paperColor: elements.paperColor.value, overlay: elements.overlay.value, order: elements.order.value,
     allocation: elements.allocation.value, duration: elements.duration.value,
     simultaneous: elements.simultaneous.value, easing: elements.easing.value, previewSpeed: elements.previewSpeed.value,
-    imageTime: elements.imageTime.value, outputSize: elements.outputSize.value,
+    imageTime: elements.imageTime.value, outputSize: elements.outputSize.value, finish: finish.values(),
   });
 }
 
@@ -151,6 +160,7 @@ function restoreSettings() {
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   ["imageFit", "roughness", "density", "pressure", "jitter", "overflow", "scratch", "blendMode", "angleMode", "baseAngle", "paperColor", "overlay", "order", "allocation", "duration", "simultaneous", "easing", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
+  finish.restore(settings, settings.duration);
 }
 
 function imageRect() {
@@ -1345,10 +1355,8 @@ function updateLabels(progress = player?.state.playhead || 0) {
   // Roughness is a share of the patches, so the label says what it leaves alone
   // rather than a number that means nothing on its own.
   const leave = Number(elements.roughness.value);
-  elements.roughnessValue.value = leave >= 100 ? "下塗りのみ" : `${leave}% · 残り${100 - leave}%を塗り重ね`;
-  // The spacing in pixels follows from the pencil, so it is shown rather than set.
-  const spacing = LINE_WIDTH / (Math.max(10, Number(elements.density.value)) / 100);
-  elements.densityValue.value = `${elements.density.value}% · 間隔 ${spacing.toFixed(1)} px`;
+  elements.roughnessValue.value = leave >= 100 ? "下塗りのみ" : `${leave}%`;
+  elements.densityValue.value = `${elements.density.value}%`;
   elements.pressureValue.value = `${elements.pressure.value}%`;
   elements.jitterValue.value = `${elements.jitter.value}%`;
   elements.overflowValue.value = `${elements.overflow.value}%`;
@@ -1358,31 +1366,17 @@ function updateLabels(progress = player?.state.playhead || 0) {
   elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   elements.baseAngle.disabled = elements.angleMode.value === "gradient";
   const count = state.strokes.length;
-  // Strokes no longer all take the same time, so the label reports what the
-  // block-in averages rather than what its first stroke happens to be.
-  let coarse = 0;
-  if (count) {
-    let strokes = 0;
-    for (const stroke of state.strokes) {
-      if (stroke.layer !== state.strokes[0].layer) break;
-      coarse += stroke.span;
-      strokes += 1;
-    }
-    coarse /= Math.max(1, strokes);
-  }
-  elements.simultaneousValue.value = `${elements.simultaneous.value}本 · 1層目 平均${coarse.toFixed(2)}秒 / ${Math.round(coarse * 60)}f`;
-  // The palette, the areas and the number of layers are all read off the picture,
-  // so they are reported instead of being asked for.
-  elements.strokeCount.value = count ? `${state.paletteCount}色 / ${state.regionCount}面 / ${count}本` : "—";
+  elements.simultaneousValue.value = `${elements.simultaneous.value}本`;
   const drawn = count ? completedAt(progress * totalDuration()) : 0;
   elements.stageStatus.textContent = count
-    ? `${drawn} / ${count}本 · ${state.paletteCount}色 · ${state.regionCount}面 · ${state.layerCount}層 · 誤差 ${state.fidelity.toFixed(1)}`
+    ? `${drawn} / ${count}本`
     : "画像を読み込み中";
 }
 
 player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
   getDuration: () => elements.duration.value,
+  finish,
   isReady: () => Boolean(state.image),
   render,
   onUpdate: updateLabels,
@@ -1539,7 +1533,7 @@ elements.easing.addEventListener("change", refresh);
 elements.overlay.addEventListener("input", refresh);
 elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
-  rebuildAndRender("手ブレと順番を再抽選しました");
+  rebuildAndRender("手ブレと順番をシャッフルしました");
 });
 elements.outputSize.addEventListener("change", () => {
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);

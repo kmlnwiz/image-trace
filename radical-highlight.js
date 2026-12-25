@@ -7,7 +7,7 @@ const elements = {
   canvas: document.querySelector("#previewCanvas"), character: document.querySelector("#characterInput"),
   strokeCount: document.querySelector("#strokeCount"), dataStatus: document.querySelector("#dataStatus"),
   canvasMessage: document.querySelector("#canvasMessage"), strokePicker: document.querySelector("#strokePicker"),
-  radicalHint: document.querySelector("#radicalHint"), autoSelect: document.querySelector("#autoSelectButton"),
+  autoSelect: document.querySelector("#autoSelectButton"),
   selectAll: document.querySelector("#selectAllButton"), clear: document.querySelector("#clearButton"),
   baseColor: document.querySelector("#baseColor"), baseOpacity: document.querySelector("#baseOpacity"),
   baseOpacityValue: document.querySelector("#baseOpacityValue"), highlightColor: document.querySelector("#highlightColor"),
@@ -133,7 +133,7 @@ function exportImage() {
     anchor.href = url;
     anchor.download = `${MotionToolkit.safeFileName(`${state.character}-radical-highlight`, "radical-highlight")}.png`;
     anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     showToast("PNGを書き出しました");
   }, "image/png");
 }
@@ -142,9 +142,6 @@ function applyAutoSelection() {
   if (!state.strokes.length) return;
   const indices = state.radicalIndices.length ? state.radicalIndices : [0];
   state.selected = new Set(indices);
-  elements.radicalHint.textContent = state.radicalIndices.length
-    ? `登録された部首の${state.radicalIndices.length}画を選択中です。各番号を押して手動調整できます。`
-    : "部首情報がないため第1画を選択しました。画番号で手動調整してください。";
   renderPicker();
   updateLabels();
   saveSettings();

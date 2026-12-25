@@ -4,7 +4,7 @@ const STRIPE_DRIFT_SETTINGS_KEY = "motion-lab:stripe-drift-settings:v1";
 const elements = {
   canvas: document.querySelector("#previewCanvas"),
   patternButtons: [...document.querySelectorAll("[data-pattern]")],
-  count: document.querySelector("#count"), countValue: document.querySelector("#countValue"), patternSummary: document.querySelector("#patternSummary"),
+  count: document.querySelector("#count"), countValue: document.querySelector("#countValue"),
   duty: document.querySelector("#duty"), dutyValue: document.querySelector("#dutyValue"),
   angle: document.querySelector("#angle"), angleValue: document.querySelector("#angleValue"), angleControl: document.querySelector("#angleControl"),
   emboss: document.querySelector("#emboss"), embossValue: document.querySelector("#embossValue"),
@@ -16,9 +16,8 @@ const elements = {
   direction: document.querySelector("#direction"),
   cycles: document.querySelector("#cycles"), cyclesValue: document.querySelector("#cyclesValue"),
   duration: document.querySelector("#duration"), durationValue: document.querySelector("#durationValue"),
-  travelSummary: document.querySelector("#travelSummary"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const colorInputs = [1, 2, 3, 4].map((index) => document.querySelector(`#color${index}`));
 const context = elements.canvas.getContext("2d");
@@ -27,15 +26,23 @@ let player = null;
 
 const SETTING_CONTROLS = ["count", "duty", "angle", "emboss", "embossAngle", "amplitude", "waveCount", "lineShift", "colorCount", "arrangement", "backgroundColor", "direction", "cycles", "duration", "previewSpeed", "imageTime", "outputSize"];
 
+const finish = MotionFinish.createFinish({
+  getLoop: () => ({ length: Number(elements.duration.value) }),
+  onChange: () => refresh(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
   const settings = { pattern: state.pattern, colors: colorInputs.map((input) => input.value) };
   SETTING_CONTROLS.forEach((name) => { settings[name] = elements[name].value; });
+  settings.finish = finish.values();
   MotionStorage.write(STRIPE_DRIFT_SETTINGS_KEY, settings);
 }
 
 function restoreSettings() {
   const settings = MotionStorage.read(STRIPE_DRIFT_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
+  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
   if (["stripe", "rings", "wave"].includes(settings.pattern)) state.pattern = settings.pattern;
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -203,6 +210,11 @@ function renderWaveLines(width, height, travel, colors) {
 }
 
 function render(playhead = player?.state.playhead || 0) {
+  draw(playhead);
+  finish.paint(context, playhead * Number(elements.duration.value));
+}
+
+function draw(playhead) {
   const width = elements.canvas.width;
   const height = elements.canvas.height;
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -235,10 +247,6 @@ function updateLabels() {
   elements.angleControl.hidden = state.pattern !== "stripe";
   elements.lineShiftControl.hidden = state.pattern !== "wave";
   MotionPattern.syncPaletteRows(colorInputs.map((input) => input.parentElement), elements.colorCount.value);
-  const names = { stripe: "ストライプ", rings: "同心円", wave: "波線" };
-  elements.patternSummary.value = `${elements.count.value}本`;
-  elements.travelSummary.value = state.pattern === "wave" ? "1周でうねり1つぶん" : `1周で${colorSpan()}本ぶん`;
-  elements.stageStatus.textContent = `${elements.count.value}本 · ${names[state.pattern]}`;
 }
 
 player = MotionToolkit.createPlayer({
@@ -247,8 +255,9 @@ player = MotionToolkit.createPlayer({
   render,
   onUpdate: updateLabels,
   onControlChange: saveSettings,
+  finish,
   getFileBase: () => "stripe-drift",
-  loop: true,
+  get loop() { return finish.isLoop(); },
 });
 
 function refresh() {
@@ -267,5 +276,5 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   restoreSettings();
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
   updateLabels();
-  player.setProgress(Number(elements.imageTime.value) / Math.max(0.1, Number(elements.duration.value)));
+  player.seek(Number(elements.imageTime.value));
 })();

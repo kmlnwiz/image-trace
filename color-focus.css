@@ -9,6 +9,7 @@
   --soft-line: #e6eaec;
   --panel: #ffffff;
   --accent: #0a8677;
+  --accent-soft: #e2f3f0; --surface: white;
   --accent-dark: #076d62;
 }
 
@@ -198,7 +199,7 @@ a {
 .side-panel {
   min-width: 0;
   overflow: auto;
-  background: var(--panel);
+  background: white;
 }
 
 .color-panel {
@@ -225,15 +226,6 @@ a {
   margin: 0;
   font-size: 13px;
   line-height: 1.3;
-}
-
-.eyebrow {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--accent);
-  font-size: 8px;
-  font-weight: 900;
-  letter-spacing: 0.11em;
 }
 
 .meta-value {
@@ -665,11 +657,8 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 18px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--soft-line);
-  font-size: 10px;
-  font-weight: 700;
+  color: var(--muted);
+  font-size: var(--ui-text);
 }
 
 .mode-switch {
@@ -706,40 +695,6 @@ a {
   background: var(--ink);
 }
 
-.field-block {
-  display: block;
-  margin-top: 21px;
-}
-
-.field-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.field-row output {
-  min-width: 42px;
-  padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  color: #4b5961;
-  text-align: center;
-  font-size: 9px;
-  background: #f7f9fa;
-}
-
-.field-block small {
-  display: block;
-  margin-top: 8px;
-  color: #8a959b;
-  font-size: 8px;
-  line-height: 1.45;
-}
-
 .field-block.is-disabled {
   opacity: 0.42;
 }
@@ -758,50 +713,6 @@ a {
 
 .output-section {
   border-bottom: 0;
-}
-
-.format-badge {
-  padding: 4px 6px;
-  border: 1px solid #c7d9d5;
-  border-radius: 3px;
-  color: var(--accent-dark);
-  font-size: 8px;
-  font-weight: 900;
-  background: #f0f7f5;
-}
-
-.export-summary {
-  margin: 16px 0;
-}
-
-.export-summary div {
-  display: flex;
-  justify-content: space-between;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--soft-line);
-  font-size: 9px;
-}
-
-.export-summary dt {
-  color: var(--muted);
-}
-
-.export-summary dd {
-  margin: 0;
-  font-weight: 700;
-}
-
-.privacy-note {
-  margin: 12px 0 0;
-  color: #7b878e;
-  text-align: center;
-  font-size: 8px;
-}
-
-.privacy-note span {
-  margin-right: 4px;
-  color: var(--accent);
-  font-size: 6px;
 }
 
 .toast {

@@ -156,10 +156,6 @@ body {
   background: color-mix(in srgb, var(--tool-accent) 84%, black);
 }
 
-.radical-highlight #imageExportButton {
-  margin-top: 16px;
-}
-
 .export-progress > div {
   background: var(--tool-accent);
 }
@@ -409,7 +405,89 @@ body.radical-highlight { --tool-accent: #c24e39; --tool-accent-soft: #fae8e4; }
 body.slice-motion { --tool-accent: #147a9b; --tool-accent-soft: #e0f1f6; }
 body.flip-panels { --tool-accent: #ca6a21; --tool-accent-soft: #faebdf; }
 body.slide-puzzle { --tool-accent: #a2551f; --tool-accent-soft: #f7ebe0; }
+body.solid-kanji { --tool-accent: #2f5f9e; --tool-accent-soft: #e4edf8; }
 body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
+
+.silhouette-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.silhouette-picker[hidden] {
+  display: none;
+}
+
+/* A transparent glyph with an unblurred shadow shows an emoji as a silhouette. */
+.silhouette-picker button {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: transparent;
+  font-size: 24px;
+  line-height: 1;
+  text-shadow: 0 0 0 var(--ink);
+  background: white;
+  cursor: pointer;
+}
+
+.silhouette-picker button:hover {
+  border-color: var(--tool-accent);
+}
+
+.group-grid {
+  max-height: 232px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 5px;
+  margin-top: 12px;
+  overflow-y: auto;
+}
+
+.group-grid button {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--piece-color);
+  border-radius: 5px;
+  background: white;
+  cursor: pointer;
+}
+
+.group-grid button.is-selected {
+  outline: 2px solid var(--piece-color);
+  outline-offset: -1px;
+  background: var(--tool-accent-soft);
+}
+
+.group-grid svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.group-grid path { fill: #dde2e6; }
+.group-grid path.is-own { fill: var(--piece-color); }
+
+.group-grid small {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: var(--piece-color);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.group-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
 
 .fixed-color-control {
   display: inline-flex;

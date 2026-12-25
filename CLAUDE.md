@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材を作る21種類のツール集。ビルドシステム・パッケージ管理・テスト・依存パッケージは一切なし。素の HTML / CSS / JavaScript（`"use strict"` + IIFE またはトップレベル定数）を Canvas 2D で描画している。
+Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材を作る22種類のツール集。ビルドシステム・パッケージ管理・テスト・依存パッケージは一切なし。素の HTML / CSS / JavaScript（`"use strict"` + IIFE またはトップレベル定数）を Canvas 2D で描画している（Solid Kanji の立体だけは WebGL で描いてから 2D canvas へ転写する）。
 
 ## 実行
 
@@ -13,6 +13,8 @@ Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材�
 ```bash
 python -m http.server 8000   # → http://localhost:8000/index.html
 ```
+
+例外は保守用の `scripts/make-previews.js`（Node + Playwright）だけで、サイト本体は `previews/` の生成物しか使わない。ツールの見た目を変えたら撮り直すこと。
 
 テスト・リンタ・フォーマッタは未導入。検証はブラウザでの目視確認と DevTools コンソールで行う。
 
@@ -27,7 +29,8 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 | `tool-nav.js` | `window.MotionTools`。全ツールのカタログと、ヘッダー右側の共通ツールスイッチャー（`mountToolNav`） |
 | `motion-fonts.js` | `MotionFonts.createFontStore(assetKey)` / `registerFontFile`。ローカルフォントの IndexedDB 保存と `FontFace` 登録 |
 | `motion-order.js` | `MotionOrder.createOrderPicker`。「指定」順モードのピッカーと順位付け |
-| `motion-pattern.js` | `window.MotionPattern`。背景系5ツールだけが使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain` |
+| `motion-pattern.js` | `window.MotionPattern`。背景系5ツールと Solid Kanji（`loopPhase` と `hexToRgb` のみ）が使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain` |
+| `motion-finish.js` | `MotionFinish.createFinish`。「仕上げ」欄の部品（`#finish*`）と、動画の時刻 → 描画内容の時刻の変換 |
 | `motion-controls.js` | スライダーの値表示を数値入力へ置き換え（`upgradeNumericFields`）、`.color-control` の hex 表示を自動同期（`syncColorOutputs`） |
 | `motion-popout.js` | ヘッダーの「別ウィンドウ」ボタン。プレビュー canvas（`#previewCanvas` / `#kanjiCanvas` / `#dialCanvas` / `#reelCanvas`）を別ウィンドウへ contain 描画し、余白は `#backgroundColor`（無ければ canvas 左上の色）で埋める。操作は元ページの `#playButton` / `#restartButton` / `#timeline` をクリック・`input` 発火で動かすだけなので、ツール側の対応は不要。別ウィンドウが表示中は元ページの `requestAnimationFrame` を別ウィンドウ側で回す（全画面で元ページが隠れても再生が止まらないように） |
 | `tool-ui.js` | 名前付きプリセットの保存・読込・削除、セクション単位の初期化、`tool-shell-compact` レイアウトの右パネル組み立て |
@@ -35,7 +38,7 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 
 `kanji-data.js` は漢字系ツール用の Hanzi Writer Japanese Data 取得・localStorage キャッシュ（最大24文字）。
 
-読み込み順は固定：`motion-storage.js` → `tool-nav.js` → `motion-toolkit.js` →（必要なら `motion-fonts.js` / `motion-order.js` / `motion-pattern.js` / `kanji-data.js`）→ `<tool>.js` → `motion-controls.js` → `motion-popout.js` → `tool-ui.js`。**`motion-controls.js` はツール本体の後、`tool-ui.js` は必ず最後。**
+読み込み順は固定：`motion-storage.js` → `tool-nav.js` → `motion-toolkit.js` → `motion-finish.js`（動画ツールのみ）→（必要なら `motion-fonts.js` / `motion-order.js` / `motion-pattern.js` / `kanji-data.js`）→ `<tool>.js` → `motion-controls.js` → `motion-popout.js` → `tool-ui.js`。**`motion-controls.js` はツール本体の後、`tool-ui.js` は必ず最後。**
 
 ### createPlayer の契約
 
@@ -46,6 +49,18 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 `#currentTime` は `<output>` ではなく `<input class="time-input">` にする（`分:秒` か秒数を打つとその位置へシークする）。`#timeline` はドラッグ中 `state.isScrubbing` が立ち、再生位置による書き換えが止まる。再生中に掴んだ場合は離した時点で再生を再開する。
 
 ツール側が実装するのは `render(playhead)` のみ（`playhead` は 0〜1 の正規化値）。書き出しは後述の `renderWebm` に委譲する。**描画は playhead から完全に決定的でなければならない**（フレーム間で乱数を引かない。ランダム性は `seededRandom(state.seed)` で固定する）。
+
+### 途中と仕上げ（motion-finish.js）
+
+動画ツールの時間設定は「途中」と「仕上げ」の2セクションに分ける。ツールの `render` は自分の内容の秒数だけで描き、仕上げの加速・減速・静止は `createFinish` が `contentAt(動画の秒数)` で変換する。内容の渡し方は3つ：
+
+- `getPieces()` → `{ ranks, interval, moveTime }`：1つずつそろうもの。描画側の開始時刻は `interval * rank` ではなく **`finish.delay(rank)`** を使う（「残りを一度に」がここで効く）。`updateLabels` の先頭で `finish.update()` を呼んで順位を測り直す
+- `getLoop(抜ける割合)` → `{ length, landing? }`：ループもの。`render` の最後で `finish.paint(context, 内容の秒数)` を呼ぶと「色で消える」が効く。`landing` は止まる位置までの内容の秒数
+- `getPlan()` → `{ end, finishStart?, continues? }`：それ以外。`finishStart` を省くと `#finishAt` の割合で決まり、`fit: true` なら残りを `#finishLength` に収まる速さへ早める
+
+動画の全長は `finish.total()`（途中 + 仕上げ）で、`#finishLength`（既定5秒。背景系5本と Word Conveyor は終わり方の既定が「ループ」なので0秒）に収まらない動きは、`#finishSpeed` のあるツールなら自動で速まり、無いツールと0秒のときは延びる。`#finishAt`（中間点、0〜100%）はどこに置いても最後の状態まで着くこと。`createPlayer` には `finish` と `getDuration`（内容の長さ。pieces なら `finish.end()`）を渡す。このとき `state.position` が動画の位置、`state.playhead` は内容の位置（読み取り専用。動かすのは `player.seek(秒)`）。`createPlayer` を使わない5ツールは `state.playhead` が動画の位置のままなので、描画の入口で `finish.contentAt(playhead * finish.total())` を通す。
+
+設定は `saveSettings` に `finish: finish.values()`、`restoreSettings` に `finish.restore(settings, 旧全体時間)` を足す。`false` が返ったら仕上げ導入前の設定なので、ループものは `loop` に戻すなど元の見た目を保つ。
 
 ### 動画書き出し（renderWebm）
 
@@ -71,6 +86,26 @@ Grid Pulse / Color Grid / Gradient Loop / Stripe Drift / Noise Plasma の5本は
 
 Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ` の縮小バッファへ `ImageData` を書いてから拡大している。色は `paletteTable` の256段 LUT を引く（ループ内で hex を解析しない）。
 
+### Solid Kanji の立体描画
+
+`solid-glyph.js` が形状と WebGL、`solid-kanji.js` がカメラと UI を持つ。文字を大きく描画 → マーチングスクエアで輪郭を抽出 → 間引き → 輪郭に沿って側面の壁を立てる。表面は三角形分割せず、ステンシルバッファの偶奇塗り（扇形の三角形で反転）で穴を抜く。輪郭抽出は形が変わる操作（`refreshShape`）のときだけ走らせ、毎フレームは回転行列だけを変える。影はシャドウマップ方式で、光源から見た奥行きを先に描いてから側面を塗る（床は描かない）。カメラは `cameraAt(playhead)` が決め、回転量は最高点でちょうど 0 になるので、必ず読める向きで止まる。
+
+### Stroke Assemble のまとまりと配置
+
+動く単位は画ではなく `state.pieces`（`{ strokes, center }`）で、`placements`・順位・順番ピッカーの ID もすべて pieces の添字。`grouping`（1画ずつ / 画数ごと / パーツごと / 手動）が変わったら `rebuildPieces()`、配置だけなら `rebuildPlacement()` を呼ぶ。重なり判定は外接矩形ではなく、画の形を `CELL_SIZE` の粗いビットマップへ描いて行う。置けなければ全体を 0.9 倍ずつ縮め、最後は格子配置に落ちるので、開始時の配置は必ず重ならない。日本語版の画データに部首情報は無いので、`partGroups` は字形のすき間・接触・書き順から切れ目を探す。
+
+### 設定欄の余白と見た目
+
+設定欄の余白・文字サイズ・行の高さは `tool-ui.css` の「settings panel layout」だけで決める。各セクションは縦の flex で、部品の間隔は `--ui-gap` の1つ（説明文・スライダー・連続する色やボタンだけは負の margin で寄せる）。**ツール専用 CSS や `style` 属性でセクション直下の部品に外側の margin を付けないこと。** まとめて表示を切り替える `<div>` はクラスを付けず ID だけにすると `display: contents` になり、間隔が崩れない。表示の切り替えは `hidden` 属性を使う。寸法は `--ui-row-height` / `--ui-text` / `--ui-note` で、タッチ端末ではこの変数だけが大きくなる。
+
+用語も統一する：時間の欄は「途中」と「仕上げ」に分けて「全体時間」は置かない、イージングは「緩急」、引き直しは「〜をシャッフル」、色と書体の欄は「見た目」、背景の色は「背景」。出力欄は「サイズ」「形式」「画像の時刻」、PNG、動画の順。
+
+画面の文字は最小限にする。値の横は単位だけ（フレーム換算や残り個数を足さない）、セクション見出しの右は上限のある入力の「今 / 上限」やボタンだけ、プレビュー右上は進み具合だけ（設定の繰り返しは書かない）。説明文は、見ただけでは分からない操作・入力の上限・データの出典に限って短く1行で書く。
+
+### レスポンシブとタッチ
+
+幅 901〜1250px（iPad横画面）では `tool-ui.css` が左右のサイドバーを右1列に重ね、`tool-ui.js` の `buildSidebarTabs` が作るタブで片方だけ表示する。プレビューと `.transport` は常に画面内に固定し、ページ全体はスクロールさせない。タッチ向けの寸法は `@media (pointer: coarse)` にまとめてあり、入力欄は iPadOS の自動ズームを避けるため 16px 以上を保つこと。
+
 ### 設定の永続化（2層）
 
 1. **ツール自身**: 各 `<tool>.js` の先頭で `MOTION-LAB:<tool>-settings:vN` キーを定義し、`saveSettings()` / `restoreSettings()` を持つ。`restoreSettings` は `MotionStorage.restoreControl` を使う（不正値を弾くため直接 `.value =` しない）。値を変えるコントロールには `saveSettings` を繋ぐ（`createPlayer` の `onControlChange` 経由でもよい）。
@@ -78,7 +113,7 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 
 **新規ツールを追加したら `tool-ui.js` の `settingsKeys` にエントリを足すこと。** これを忘れるとプリセット UI がそのページで一切表示されない（`settingsKey` が undefined で早期 return する）。設定キーのスキーマを壊す変更をしたときは `:v1` → `:v2` のようにバージョンを上げる。
 
-ローカルフォント対応ツール（Dial Type / Text Reel / Flip Panels / Word Conveyor / Panel Reveal / Polyomino Type / Slide Puzzle / Memory Flip）は、フォントバイナリだけ IndexedDB へ保存する。各ツールは `MotionFonts.createFontStore(FONT_ASSET_KEY)` で `{ read, write, remove }` を作り、`MotionFonts.registerFontFile(buffer, prefix)` で `FontFace` を登録する。外部送信はしない。
+ローカルフォント対応ツール（Dial Type / Text Reel / Flip Panels / Word Conveyor / Panel Reveal / Polyomino Type / Slide Puzzle / Memory Flip / Solid Kanji）は、フォントバイナリだけ IndexedDB へ保存する。各ツールは `MotionFonts.createFontStore(FONT_ASSET_KEY)` で `{ read, write, remove }` を作り、`MotionFonts.registerFontFile(buffer, prefix)` で `FontFace` を登録する。外部送信はしない。
 
 ### 出力サイズ
 
@@ -92,17 +127,17 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 - `slide-puzzle.*` → 「Slide Puzzle」、`memory-flip.*` → 「Memory Flip」（この2つはファイル名とツール名が一致する）
 - 背景系5本（`grid-pulse.*` / `color-grid.*` / `gradient-loop.*` / `stripe-drift.*` / `noise-plasma.*`）もファイル名とツール名が一致する
 
-CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Puzzle / Pencil Hatch）、`typography-tools.css`（Word Conveyor / Panel Reveal / Memory Flip、`studio-tools.css` を `@import` している）、`background-tools.css`（背景系5ツール、同じく `studio-tools.css` を `@import`）を共有し、残りはツール専用。`text-reel.html` は `text-dial.css` も読む。ツールごとのアクセントは `body.<tool>` の `--tool-accent` / `--tool-accent-soft` で定義する。
+CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Puzzle / Pencil Hatch / Solid Kanji）、`typography-tools.css`（Word Conveyor / Panel Reveal / Memory Flip、`studio-tools.css` を `@import` している）、`background-tools.css`（背景系5ツール、同じく `studio-tools.css` を `@import`）を共有し、残りはツール専用。`text-reel.html` は `text-dial.css` も読む。ツールごとのアクセントは `body.<tool>` の `--tool-accent` / `--tool-accent-soft` で定義する。
 
 ## 新しいツールを足すときのチェックリスト
 
 1. `<tool>.html` + `<tool>.js` を既存ツールのマークアップから起こす（`.transport` と `.export-section` はそのまま流用）。
 2. `tool-ui.js` の `settingsKeys` にエントリを足す。**忘れるとそのページでプリセット UI が一切出ない。**
 3. `tool-nav.js` の `TOOLS` に追加する。忘れると全ページの切替メニューに出てこない。
-4. `index.html` にカードを、`home.css` にそのプレビュー用スタイルを足す。**`home.css` の `order` 一覧にも必ず1行足す。** ホームのグリッドは `order` で並べ替えているので、書き忘れたカードは `order: 0` 扱いになり、最初のカテゴリ見出しより前へ飛び出す。
+4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない（Memory Flip のカードだけ例外）。
 5. スクリプトの読み込み順を守る（`motion-controls.js` はツール本体の後、`motion-popout.js` はその後、`tool-ui.js` は最後）。
 6. 値表示の `<output>` は、対応するスライダーと同じ `<label for="...">` の中に置く。`motion-controls.js` は `#<id>Value` か `label[for=<id>] output` を探し、そこへ数値入力を差し込む。
-7. 全体時間のスライダーは `max="90"`、背景色の既定は `#FFFFFF`、角丸の既定は `0`。
+7. 「途中」と「仕上げ」のセクションを作り、`createFinish` をつなぐ（`finish-section` クラスが無いと右タブの名前が「調整・出力」になる）。尺のスライダーは `max="90"`、`#finishLength` の既定は `5`（ループが既定のツールは `0`）、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。
 8. `README.md` に節を足す。
 
 ## コードスタイル

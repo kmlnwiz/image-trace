@@ -20,6 +20,12 @@
     return frac(Number(playhead) * (frames - 1) / frames);
   }
 
+  // The other way round from loopPhase: when a phase is reached. Whole loops add up.
+  function secondsAtPhase(phase, duration) {
+    const frames = Math.max(2, Math.round(Math.max(0.1, Number(duration) || 0.1) * EXPORT_FPS));
+    return phase * frames / (frames - 1) * duration;
+  }
+
   // Every shape starts at 0 for a phase of 0 so switching between them never
   // jumps the animation.
   function wave01(shape, value) {
@@ -203,6 +209,7 @@
   window.MotionPattern = {
     frac,
     loopPhase,
+    secondsAtPhase,
     wave01,
     hexToRgb,
     mixRgb,

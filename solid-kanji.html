@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f6f7" />
+    <title>Solid Kanji</title>
+    <link rel="stylesheet" href="studio-tools.css" />
+    <link rel="stylesheet" href="tool-ui.css" />
+  </head>
+  <body class="tool-page solid-kanji" data-tool-key="solid-kanji">
+    <header class="app-header tool-header">
+      <a class="brand-block tool-brand" href="./index.html" aria-label="ホームへ戻る"><span class="brand-mark tool-mark" aria-hidden="true">立</span><div><h1>Solid Kanji</h1><p>漢字を厚みのある立体にして回す</p></div></a>
+    </header>
+
+    <main class="workspace tool-workspace tool-shell">
+      <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="漢字と立体の設定">
+        <section class="control-section">
+          <div class="section-heading"><h2>漢字</h2><output id="characterCount" class="meta-value">2 / 2文字</output></div>
+          <input id="textInput" class="text-input character-input" type="text" value="立体" autocomplete="off" spellcheck="false" aria-label="立体にする漢字" />
+          <div class="field-row select-row"><label for="layout">文字の並び</label><select id="layout"><option value="horizontal" selected>横</option><option value="vertical">縦</option></select></div>
+          <label class="field-row" for="letterGap"><span>文字の間隔</span><output id="letterGapValue">0%</output></label><input id="letterGap" class="range" type="range" min="-20" max="60" step="1" value="0" />
+          <div class="field-row select-row"><label for="fontStyle">書体</label><select id="fontStyle"><option value="sans" selected>ゴシック</option><option value="serif">明朝</option></select></div>
+          <div class="local-font-row"><label class="button button-secondary" for="fontFile">フォントを選択</label><input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden /><span id="fontFileName">端末内のフォント</span><button id="fontClearButton" class="text-button" type="button" hidden>解除</button></div>
+          <label class="field-row" for="bold"><span>線を太らせる</span><output id="boldValue">0%</output></label><input id="bold" class="range" type="range" min="0" max="12" step="0.5" value="0" />
+        </section>
+
+        <section class="control-section">
+          <div class="section-heading"><h2>立体</h2></div>
+          <div class="field-row select-row"><label for="pose">置き方</label><select id="pose"><option value="lying" selected>寝かせる</option><option value="standing">立てる</option></select></div>
+          <label class="field-row" for="depth"><span>厚み</span><output id="depthValue">45%</output></label><input id="depth" class="range" type="range" min="2" max="200" step="1" value="45" />
+          <label class="field-row" for="size"><span>大きさ</span><output id="sizeValue">100%</output></label><input id="size" class="range" type="range" min="30" max="200" step="1" value="100" />
+          <label class="field-row" for="perspective"><span>遠近感</span><output id="perspectiveValue">28°</output></label><input id="perspective" class="range" type="range" min="1" max="70" step="1" value="28" />
+          <label class="field-row" for="shade"><span>側面の陰影</span><output id="shadeValue">65%</output></label><input id="shade" class="range" type="range" min="0" max="100" step="1" value="65" />
+          <label class="field-row" for="shadow"><span>影の濃さ</span><output id="shadowValue">80%</output></label><input id="shadow" class="range" type="range" min="0" max="100" step="1" value="80" />
+          <label class="field-row" for="shadowBlur"><span>影のぼかし</span><output id="shadowBlurValue">25%</output></label><input id="shadowBlur" class="range" type="range" min="0" max="100" step="1" value="25" />
+          <label class="field-row" for="lightAngle"><span>光の向き</span><output id="lightAngleValue">205°</output></label><input id="lightAngle" class="range" type="range" min="0" max="360" step="5" value="205" />
+          <div class="field-row color-row"><label for="faceColor">表面</label><span class="color-control"><input id="faceColor" type="color" value="#E0041D" /><output>#E0041D</output></span></div>
+          <div class="field-row color-row"><label for="sideColor">側面</label><span class="color-control"><input id="sideColor" type="color" value="#F0A08A" /><output>#F0A08A</output></span></div>
+          <div class="field-row color-row"><label for="backgroundColor">背景</label><span class="color-control"><input id="backgroundColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
+        </section>
+      </aside>
+
+      <section class="stage-panel tool-stage" aria-label="立体漢字のプレビュー">
+        <div class="stage-toolbar"><div><strong>プレビュー</strong><span id="stageDimensions">16:10 · 1600 × 1000</span></div><span id="stageStatus" class="stage-status"></span></div>
+        <div class="canvas-shell"><canvas id="previewCanvas" width="1600" height="1000" aria-label="厚みのある漢字が回転し、カメラが真横から真上へ上がるアニメーション"></canvas><p id="canvasMessage" class="canvas-message" hidden></p></div>
+        <div class="transport"><button id="restartButton" class="icon-button transport-button" type="button" aria-label="先頭に戻る">↺</button><button id="playButton" class="play-button" type="button" aria-label="再生">▶</button><div class="timeline-block"><input id="timeline" class="range timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" /><div class="time-labels"><input id="currentTime" class="time-input" type="text" inputmode="decimal" aria-label="再生位置（分:秒）" value="0:00.0" /><output id="totalTime">0:10.0</output></div></div><label class="speed-control" for="previewSpeed"><span>速度</span><select id="previewSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div>
+      </section>
+
+      <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="カメラと出力の設定">
+        <section class="control-section">
+          <div class="section-heading"><h2>途中</h2></div>
+          <div class="field-row select-row"><label for="cameraMode">動き</label><select id="cameraMode"><option value="once" selected>真上で止まる</option><option value="loop">往復ループ</option><option value="spin">回転だけループ</option></select></div>
+          <div id="startElevationControl"><label class="field-row" for="startElevation"><span>始まりの角度</span><output id="startElevationValue">0°</output></label><input id="startElevation" class="range" type="range" min="0" max="90" step="1" value="0" /></div>
+          <p class="field-hint">0°が真横、90°が真上</p>
+          <label class="field-row" for="duration"><span>途中の時間</span><output id="durationValue">10.0 秒</output></label><input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="10" />
+          <label class="field-row" for="turns"><span>回転数</span><output id="turnsValue">2 周</output></label><input id="turns" class="range" type="range" min="0" max="12" step="1" value="2" />
+          <div class="field-row select-row"><label for="direction">回転の向き</label><select id="direction"><option value="1" selected>反時計回り</option><option value="-1">時計回り</option></select></div>
+        </section>
+
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <label class="field-row" for="endElevation"><span id="endElevationLabel">終わりの角度</span><output id="endElevationValue">90°</output></label><input id="endElevation" class="range" type="range" min="0" max="90" step="1" value="90" />
+          <div id="holdControl"><label class="field-row" for="hold"><span>終わりの角度で保持</span><output id="holdValue">1.0 秒</output></label><input id="hold" class="range" type="range" min="0" max="10" step="0.1" value="1" /><label class="check-row" for="pauseSpin"><input id="pauseSpin" type="checkbox" checked /><span>保持中は回転も止める</span></label></div>
+          <label class="field-row" for="heading"><span>正面の向き</span><output id="headingValue">0°</output></label><input id="heading" class="range" type="range" min="-180" max="180" step="1" value="0" />
+          <div id="finishEndingControl" class="field-row select-row"><label for="finishEnding">終わり方</label><select id="finishEnding"><option value="slow" selected>正面で止まる</option><option value="fade">色で消える</option><option value="loop">ループ</option></select></div>
+          <div id="finishAtControl"><label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" /></div>
+          <div id="finishLoopDetails">
+            <label class="field-row" for="finishDuration"><span>止まる・消えるまで</span><output id="finishDurationValue">3.0 秒</output></label><input id="finishDuration" class="range" type="range" min="0.5" max="30" step="0.1" value="3" />
+            <div id="finishColorControl" class="field-row color-row" hidden><label for="finishColor">消えたあとの色</label><span class="color-control"><input id="finishColor" type="color" value="#ffffff" /><output>#FFFFFF</output></span></div>
+          </div>
+          <div id="finishLengthControl"><label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" /></div>
+          <p id="finishSummary" class="field-hint"></p>
+        </section>
+
+        <section class="control-section export-section">
+          <div class="section-heading"><h2>出力</h2></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
+          <label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">5.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="10" step="0.1" value="5" />
+          <button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div>
+        </section>
+      </aside>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="motion-storage.js"></script><script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-fonts.js"></script><script src="motion-pattern.js"></script><script src="solid-glyph.js"></script><script src="solid-kanji.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+  </body>
+</html>

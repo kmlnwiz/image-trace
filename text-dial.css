@@ -367,27 +367,6 @@ input[type="color"] {
   border-bottom: 0;
 }
 
-.output-summary {
-  margin: 0 0 13px;
-}
-
-.output-summary div {
-  display: flex;
-  justify-content: space-between;
-  padding: 5px 0;
-  border-bottom: 1px solid #edf0f1;
-  font-size: 10px;
-}
-
-.output-summary dt {
-  color: var(--muted);
-}
-
-.output-summary dd {
-  margin: 0;
-  font-weight: 800;
-}
-
 .button {
   width: 100%;
   min-height: 42px;

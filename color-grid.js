@@ -10,7 +10,6 @@ const elements = {
   cornerRadius: document.querySelector("#cornerRadius"), cornerRadiusValue: document.querySelector("#cornerRadiusValue"),
   emboss: document.querySelector("#emboss"), embossValue: document.querySelector("#embossValue"),
   embossAngle: document.querySelector("#embossAngle"), embossAngleValue: document.querySelector("#embossAngleValue"),
-  cellCount: document.querySelector("#cellCount"),
   colorCount: document.querySelector("#colorCount"), backgroundColor: document.querySelector("#backgroundColor"),
   orderMode: document.querySelector("#orderMode"), blend: document.querySelector("#blend"),
   angle: document.querySelector("#angle"), angleValue: document.querySelector("#angleValue"),
@@ -19,7 +18,7 @@ const elements = {
   duration: document.querySelector("#duration"), durationValue: document.querySelector("#durationValue"),
   seed: document.querySelector("#seedButton"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const colorInputs = [1, 2, 3, 4, 5, 6].map((index) => document.querySelector(`#color${index}`));
 const context = elements.canvas.getContext("2d");
@@ -28,15 +27,23 @@ let player = null;
 
 const SETTING_CONTROLS = ["columns", "rows", "shape", "gap", "cornerRadius", "emboss", "embossAngle", "colorCount", "backgroundColor", "orderMode", "blend", "angle", "spread", "cycles", "duration", "previewSpeed", "imageTime", "outputSize"];
 
+const finish = MotionFinish.createFinish({
+  getLoop: () => ({ length: Number(elements.duration.value) }),
+  onChange: () => refresh(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
   const settings = { seed: state.seed, colors: colorInputs.map((input) => input.value) };
   SETTING_CONTROLS.forEach((name) => { settings[name] = elements[name].value; });
+  settings.finish = finish.values();
   MotionStorage.write(COLOR_GRID_SETTINGS_KEY, settings);
 }
 
 function restoreSettings() {
   const settings = MotionStorage.read(COLOR_GRID_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
+  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -78,6 +85,11 @@ function drawCell(x, y, width, height, shape, radius) {
 }
 
 function render(playhead = player?.state.playhead || 0) {
+  draw(playhead);
+  finish.paint(context, playhead * Number(elements.duration.value));
+}
+
+function draw(playhead) {
   const width = elements.canvas.width;
   const height = elements.canvas.height;
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -136,8 +148,6 @@ function updateLabels() {
   elements.angle.disabled = elements.orderMode.value !== "linear";
   elements.spread.disabled = elements.orderMode.value === "uniform";
   MotionPattern.syncPaletteRows(colorInputs.map((input) => input.parentElement), elements.colorCount.value);
-  elements.cellCount.value = `${Number(elements.columns.value) * Number(elements.rows.value)}個`;
-  elements.stageStatus.textContent = `${elements.columns.value} × ${elements.rows.value} · ${elements.colorCount.value}色`;
 }
 
 player = MotionToolkit.createPlayer({
@@ -146,8 +156,9 @@ player = MotionToolkit.createPlayer({
   render,
   onUpdate: updateLabels,
   onControlChange: saveSettings,
+  finish,
   getFileBase: () => "color-grid",
-  loop: true,
+  get loop() { return finish.isLoop(); },
 });
 
 function refresh({ rebuild = false } = {}) {
@@ -169,5 +180,5 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
   rebuildCells();
   updateLabels();
-  player.setProgress(Number(elements.imageTime.value) / Math.max(0.1, Number(elements.duration.value)));
+  player.seek(Number(elements.imageTime.value));
 })();

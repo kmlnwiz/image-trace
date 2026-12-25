@@ -26,12 +26,10 @@ const elements = {
   visibleNeighbors: document.querySelector("#visibleNeighbors"),
   visibleNeighborsValue: document.querySelector("#visibleNeighborsValue"),
   returnOrder: document.querySelector("#returnOrder"),
-  totalDuration: document.querySelector("#totalDuration"),
   duration: document.querySelector("#duration"),
   durationValue: document.querySelector("#durationValue"),
   stagger: document.querySelector("#stagger"),
   staggerValue: document.querySelector("#staggerValue"),
-  totalDurationValue: document.querySelector("#totalDurationValue"),
   easing: document.querySelector("#easing"),
   fontStyle: document.querySelector("#fontStyle"),
   fontFile: document.querySelector("#fontFile"),
@@ -40,7 +38,6 @@ const elements = {
   dialColor: document.querySelector("#dialColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
-  stageStatus: document.querySelector("#stageStatus"),
   restartButton: document.querySelector("#restartButton"),
   playButton: document.querySelector("#playButton"),
   timeline: document.querySelector("#timeline"),
@@ -79,12 +76,24 @@ const state = {
 
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
 
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({ ranks: animatedIndices().map(returnRank), interval: Number(elements.stagger.value), moveTime: Number(elements.duration.value) }),
+  onChange() {
+    saveDialSettings();
+    updateUI();
+  },
+  seek(seconds, thenPlay) {
+    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
+    stopPlayback();
+    if (thenPlay) startPlayback();
+  },
+});
+
 function saveDialSettings() {
   MotionStorage.write(DIAL_SETTINGS_KEY, {
     text: elements.textInput.value,
     animated: state.animated,
     direction: currentDirection(),
-    totalDuration: elements.totalDuration.value,
     duration: elements.duration.value,
     stagger: elements.stagger.value,
     easing: elements.easing.value,
@@ -101,6 +110,7 @@ function saveDialSettings() {
     returnOrder: elements.returnOrder.value,
     randomReturnRanks: state.randomReturnRanks,
     localFontName: state.localFontName,
+    finish: finish.values(),
   });
 }
 
@@ -119,7 +129,6 @@ function restoreDialSettings() {
   }
   const controls = {
     stagger: elements.stagger,
-    totalDuration: elements.totalDuration,
     duration: elements.duration,
     shiftAmount: elements.shiftAmount,
     visibleNeighbors: elements.visibleNeighbors,
@@ -133,15 +142,8 @@ function restoreDialSettings() {
     outputSize: elements.outputSize,
   };
   Object.entries(controls).forEach(([name, control]) => MotionStorage.restoreControl(control, settings[name]));
-  if (!Number.isFinite(Number(settings.totalDuration))) {
-    const animatedCount = Array.isArray(settings.animated)
-      ? settings.animated.filter(Boolean).length
-      : splitCharacters(elements.textInput.value).filter((character) => canAnimateCharacter(character)).length;
-    const finalDelay = elements.returnOrder.value === "together"
-      ? 0
-      : Math.max(0, animatedCount - 1) * Number(elements.stagger.value);
-    elements.totalDuration.value = String(Math.min(90, Number(elements.duration.value) + finalDelay));
-  }
+  // Even older settings had no overall length, and stopped as soon as they were done.
+  finish.restore(settings, settings.totalDuration ?? 0);
   elements.colorControls.forEach((input) => {
     input.nextElementSibling.value = input.value.toUpperCase();
   });
@@ -274,14 +276,11 @@ function randomizeReturnOrder() {
 }
 
 function getTotalDuration() {
-  return clamp(Number(elements.totalDuration.value), 0.5, 90);
+  return finish.total();
 }
 
 function syncDialTimeLimits() {
   const totalDuration = getTotalDuration();
-  elements.totalDuration.value = String(totalDuration);
-  elements.duration.max = String(totalDuration);
-  elements.duration.value = String(clamp(Number(elements.duration.value), 0.5, totalDuration));
   elements.stagger.max = "20";
   elements.stagger.value = String(clamp(Number(elements.stagger.value), 0, 20));
   elements.imageTime.max = String(totalDuration);
@@ -291,8 +290,8 @@ function syncDialTimeLimits() {
 
 function localProgress(index, playhead) {
   if (!state.animated[index]) return 1;
-  const elapsed = playhead * getTotalDuration();
-  const delay = returnRank(index) * Number(elements.stagger.value);
+  const elapsed = finish.contentAt(playhead * getTotalDuration());
+  const delay = finish.delay(returnRank(index));
   return clamp((elapsed - delay) / Number(elements.duration.value), 0, 1);
 }
 
@@ -598,23 +597,20 @@ function rebuildCharacterOptions(preserve = true) {
 }
 
 function updateUI() {
+  finish.update();
   syncDialTimeLimits();
   const count = state.characters.length;
   const animatedCount = state.animated.filter(Boolean).length;
   const totalDuration = getTotalDuration();
-  const directionLabels = { before: "1つ前", alternate: "前後", after: "1つ後" };
-  const orderLabels = { left: "左から", right: "右から", together: "同時", random: "ランダム" };
   elements.characterCount.value = `${count} / ${MAX_CHARACTERS}`;
   elements.toggleAllButton.textContent = animatedCount ? "すべて固定" : "すべて動かす";
   const moveTime = Number(elements.duration.value);
   const startInterval = elements.returnOrder.value === "together" ? 0 : Number(elements.stagger.value);
-  elements.durationValue.value = `${moveTime.toFixed(1)} 秒 / ${Math.round(moveTime * 60)}f`;
-  elements.staggerValue.value = elements.returnOrder.value === "together" ? "同時" : `${startInterval.toFixed(2)} 秒 / ${Math.round(startInterval * 60)}f`;
+  elements.durationValue.value = `${moveTime.toFixed(1)} 秒`;
+  elements.staggerValue.value = elements.returnOrder.value === "together" ? "同時" : `${startInterval.toFixed(2)} 秒`;
   elements.stagger.disabled = elements.returnOrder.value === "together";
   elements.shiftAmountValue.value = `${elements.shiftAmount.value} 文字`;
   elements.visibleNeighborsValue.value = `${elements.visibleNeighbors.value} 文字`;
-  elements.totalDurationValue.value = `${totalDuration.toFixed(1)} 秒`;
-  elements.stageStatus.textContent = `${count}文字 · ${directionLabels[currentDirection()]} · ${orderLabels[elements.returnOrder.value]}`;
   elements.timeline.value = String(Math.round(state.playhead * 1000));
   elements.currentTime.value = formatTime(state.playhead * totalDuration);
   elements.totalTime.value = formatTime(totalDuration);
@@ -724,7 +720,7 @@ function exportImage() {
     anchor.href = url;
     anchor.download = `dial-type-${seconds.toFixed(1)}s.png`;
     anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     showToast(`${elements.imageTimeValue.value}のPNGを書き出しました`);
   }, "image/png");
 }
@@ -783,7 +779,7 @@ elements.alternateDirectionLabel.addEventListener("click", (event) => {
   alternateWasSelected = false;
 });
 
-[elements.totalDuration, elements.duration, elements.stagger].forEach((input) => {
+[elements.duration, elements.stagger].forEach((input) => {
   input.addEventListener("input", () => {
     state.playhead = 0;
     stopPlayback();

@@ -21,8 +21,6 @@ const elements = {
   directionSummary: document.querySelector("#directionSummary"),
   orderShuffleButton: document.querySelector("#orderShuffleButton"),
   strokeLimit: document.querySelector("#strokeLimit"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
   strokeDuration: document.querySelector("#strokeDuration"),
   strokeDurationValue: document.querySelector("#strokeDurationValue"),
   strokeInterval: document.querySelector("#strokeInterval"),
@@ -79,6 +77,19 @@ const state = {
   strokeLimitPreference: "all",
 };
 
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({ ranks: animatedStrokes().map((_, index) => index), interval: Number(elements.strokeInterval.value), moveTime: Math.max(0.01, Number(elements.strokeDuration.value)) }),
+  onChange() {
+    saveSettings();
+    updateUI();
+  },
+  seek(seconds, thenPlay) {
+    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
+    stopPlayback();
+    if (thenPlay) startPlayback();
+  },
+});
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -114,7 +125,6 @@ function saveSettings() {
     character: state.character,
     strokeOrderMode: elements.strokeOrderMode.value,
     strokeLimit: elements.strokeLimit.value,
-    duration: elements.duration.value,
     strokeDuration: elements.strokeDuration.value,
     strokeInterval: elements.strokeInterval.value,
     easing: elements.easing.value,
@@ -124,6 +134,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
   });
 }
 
@@ -136,7 +147,6 @@ function restoreSettings() {
   }
   const controls = {
     strokeOrderMode: elements.strokeOrderMode,
-    duration: elements.duration,
     strokeDuration: elements.strokeDuration,
     strokeInterval: elements.strokeInterval,
     easing: elements.easing,
@@ -153,6 +163,7 @@ function restoreSettings() {
     || (Number.isInteger(Number(settings.strokeLimit)) && Number(settings.strokeLimit) >= 1)) {
     state.strokeLimitPreference = String(settings.strokeLimit);
   }
+  finish.restore(settings, settings.duration);
   elements.colorControls.forEach((input) => {
     input.nextElementSibling.value = input.value.toUpperCase();
   });
@@ -404,13 +415,11 @@ function resizeOutputCanvas() {
 function strokeAmounts(progress) {
   const strokes = animatedStrokes();
   if (!strokes.length) return state.strokes.map(() => 0);
-  const duration = Number(elements.duration.value);
   const strokeDuration = Math.max(0.01, Number(elements.strokeDuration.value));
-  const interval = Number(elements.strokeInterval.value);
-  const cursor = clamp(progress, 0, 1) * duration;
+  const cursor = finish.contentAt(clamp(progress, 0, 1) * finish.total());
   return state.strokes.map((stroke, index) => {
     if (index >= strokes.length) return 0;
-    const startTime = index * interval;
+    const startTime = finish.delay(index);
     const amount = ease((cursor - startTime) / strokeDuration);
     return clamp(amount, 0, 1);
   });
@@ -521,15 +530,8 @@ function render(progress = state.playhead) {
   context.restore();
 }
 
-function activeStrokeNumber() {
-  const amounts = strokeAmounts(state.playhead).slice(0, strokeLimit());
-  const activeIndex = amounts.findIndex((amount) => amount < 1);
-  if (activeIndex < 0) return null;
-  return state.strokes[activeIndex]?.number || null;
-}
-
 function syncTimeLimits() {
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   elements.imageTime.max = String(duration);
   elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
   elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
@@ -548,7 +550,8 @@ function syncIntervalLimit() {
 }
 
 function updateUI() {
-  const duration = Number(elements.duration.value);
+  finish.update();
+  const duration = finish.total();
   const hasData = state.strokes.length > 0;
   const animatedCount = strokeLimit();
   const mode = elements.strokeOrderMode.value;
@@ -561,7 +564,6 @@ function updateUI() {
   elements.orderSummary.textContent = orderSummary;
   elements.directionSummary.textContent = directionSummary;
   elements.orderShuffleButton.hidden = mode !== "random";
-  elements.durationValue.value = `${duration.toFixed(1)} 秒`;
   elements.strokeDurationValue.value = `${Number(elements.strokeDuration.value).toFixed(2)} 秒`;
   elements.strokeIntervalValue.value = `${Number(elements.strokeInterval.value).toFixed(2)} 秒`;
   elements.guideOpacityValue.value = `${elements.guideOpacity.value}%`;
@@ -589,16 +591,7 @@ function updateUI() {
   } else if (!hasData) {
     elements.stageStatus.textContent = "画データなし";
   } else {
-    const active = activeStrokeNumber();
-    if (!active) {
-      elements.stageStatus.textContent = `${animatedCount}/${state.strokes.length}画 · 完成後待機`;
-    } else if (mode === "reverse") {
-      elements.stageStatus.textContent = `${animatedCount}/${state.strokes.length}画 · 第${active}画を終点から描画`;
-    } else if (mode === "random") {
-      elements.stageStatus.textContent = `${animatedCount}/${state.strokes.length}画 · ランダム順で第${active}画を描画`;
-    } else {
-      elements.stageStatus.textContent = `${animatedCount}/${state.strokes.length}画 · 第${active}画を通常順で描画`;
-    }
+    elements.stageStatus.textContent = `${animatedCount} / ${state.strokes.length}画`;
   }
 }
 
@@ -613,7 +606,7 @@ function showToast(message) {
 
 function animate(timestamp) {
   if (!state.isPlaying) return;
-  const durationMs = Number(elements.duration.value) * 1000;
+  const durationMs = finish.total() * 1000;
   const speed = Number(elements.previewSpeed.value);
   state.playhead = clamp((timestamp - state.startedAt) * speed / durationMs, 0, 1);
   render();
@@ -635,7 +628,7 @@ function startPlayback() {
   }
   state.isPlaying = true;
   const speed = Number(elements.previewSpeed.value);
-  state.startedAt = performance.now() - state.playhead * Number(elements.duration.value) * 1000 / speed;
+  state.startedAt = performance.now() - state.playhead * finish.total() * 1000 / speed;
   updateUI();
   state.rafId = requestAnimationFrame(animate);
 }
@@ -664,7 +657,7 @@ async function exportVideo() {
     const blob = await MotionToolkit.renderWebm({
       format: wanted,
       canvas: elements.canvas,
-      totalFrames: Math.round(Number(elements.duration.value) * 60),
+      totalFrames: Math.round(finish.total() * 60),
       render(playhead) {
         state.playhead = playhead;
         render(playhead);
@@ -694,7 +687,7 @@ async function exportVideo() {
 function exportImage() {
   if (!state.strokes.length) return;
   stopPlayback(false);
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   const seconds = state.playhead * duration;
   render();
   updateUI();
@@ -708,7 +701,7 @@ function exportImage() {
     anchor.href = url;
     anchor.download = `${safeFileCharacter()}-kanji-writer-${elements.strokeOrderMode.value}-${seconds.toFixed(1)}s.png`;
     anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     showToast(`${elements.imageTimeValue.value}のPNGを書き出しました`);
   }, "image/png");
 }
@@ -760,13 +753,6 @@ elements.strokeLimit.addEventListener("change", () => {
   updateUI();
   render();
 });
-elements.duration.addEventListener("input", () => {
-  syncTimeLimits();
-  syncIntervalLimit();
-  saveSettings();
-  updateUI();
-  render();
-});
 elements.strokeDuration.addEventListener("input", () => {
   saveSettings();
   updateUI();
@@ -811,7 +797,7 @@ elements.previewSpeed.addEventListener("change", () => {
   }
 });
 elements.imageTime.addEventListener("input", () => {
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   state.playhead = duration ? clamp(Number(elements.imageTime.value) / duration, 0, 1) : 0;
   stopPlayback();
   saveSettings();

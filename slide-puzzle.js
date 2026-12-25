@@ -5,14 +5,29 @@ const FONT_ASSET_KEY = "slide-puzzle-local-font";
 const OUTPUT_WIDTH = 1600;
 const OUTPUT_HEIGHT = 1000;
 
+// Emoji are the picture library: every device has them, and filled with one
+// colour they become silhouettes. Whole figures read better than faces.
+const SILHOUETTES = [..."🐈🐕🐇🐎🦌🐘🦒🐢🦎🐟🐬🦀🦋🦅🦆🦉🌲🌴🌵🍎🚗🚲🚀⛵🏠🎸⭐🔑", "✈️", "☂️", "✂️", "❤️"];
+// Platform emoji are bitmaps around this size, so larger ones arrive blurred.
+const EMOJI_BITMAP_SIZE = 136;
+
 const elements = {
   canvas: document.querySelector("#previewCanvas"),
   canvasMessage: document.querySelector("#canvasMessage"),
   sourceMode: document.querySelector("#sourceMode"),
-  sourceMeta: document.querySelector("#sourceMeta"),
   textSource: document.querySelector("#textSource"),
   imageSource: document.querySelector("#imageSource"),
   textInput: document.querySelector("#textInput"),
+  silhouetteSource: document.querySelector("#silhouetteSource"),
+  silhouetteInput: document.querySelector("#silhouetteInput"),
+  tilesSource: document.querySelector("#tilesSource"),
+  tilesInput: document.querySelector("#tilesInput"),
+  silhouettePicker: document.querySelector("#silhouettePicker"),
+  silhouetteToggle: document.querySelector("#silhouetteToggle"),
+  asSilhouette: document.querySelector("#asSilhouette"),
+  imageSilhouette: document.querySelector("#imageSilhouette"),
+  fontSource: document.querySelector("#fontSource"),
+  inkColorRow: document.querySelector("#inkColorRow"),
   fontStyle: document.querySelector("#fontStyle"),
   fontFile: document.querySelector("#fontFile"),
   fontFileName: document.querySelector("#fontFileName"),
@@ -27,7 +42,6 @@ const elements = {
   gridColumnsValue: document.querySelector("#gridColumnsValue"),
   gridRows: document.querySelector("#gridRows"),
   gridRowsValue: document.querySelector("#gridRowsValue"),
-  gridArea: document.querySelector("#gridArea"),
   tileGap: document.querySelector("#tileGap"),
   tileGapValue: document.querySelector("#tileGapValue"),
   cornerRadius: document.querySelector("#cornerRadius"),
@@ -36,18 +50,13 @@ const elements = {
   holeColor: document.querySelector("#holeColor"),
   showNumbers: document.querySelector("#showNumbers"),
   holePicker: document.querySelector("#holePicker"),
-  holeLabel: document.querySelector("#holeLabel"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
   moveCount: document.querySelector("#moveCount"),
   moveCountValue: document.querySelector("#moveCountValue"),
   moveDuration: document.querySelector("#moveDuration"),
   moveDurationValue: document.querySelector("#moveDurationValue"),
   moveInterval: document.querySelector("#moveInterval"),
   moveIntervalValue: document.querySelector("#moveIntervalValue"),
-  requiredTime: document.querySelector("#requiredTime"),
   easing: document.querySelector("#easing"),
-  matchDuration: document.querySelector("#matchDurationButton"),
   shuffle: document.querySelector("#shuffleButton"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
@@ -75,7 +84,13 @@ const state = {
 // The board is drawn once into this canvas and every tile then blits the slice
 // of it that belongs to that tile, so a character and a photo take one path.
 const sourceCanvas = document.createElement("canvas");
-const sourceContext = sourceCanvas.getContext("2d");
+const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
+
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({ ranks: state.moves.map((_, index) => index), interval: moveInterval(), moveTime: moveTime() }),
+  onChange: () => resetAndRender(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
 
 function columns() {
   return Number(elements.gridColumns.value);
@@ -102,6 +117,10 @@ function saveSettings() {
   MotionStorage.write(PUZZLE_SETTINGS_KEY, {
     sourceMode: elements.sourceMode.value,
     text: elements.textInput.value,
+    silhouette: elements.silhouetteInput.value,
+    tiles: elements.tilesInput.value,
+    asSilhouette: elements.asSilhouette.checked,
+    imageSilhouette: elements.imageSilhouette.checked,
     fontStyle: elements.fontStyle.value,
     localFontName: state.localFontName,
     textColor: elements.textColor.value,
@@ -114,7 +133,6 @@ function saveSettings() {
     holeColor: elements.holeColor.value,
     showNumbers: elements.showNumbers.checked,
     holeIndex: holeIndex(),
-    duration: elements.duration.value,
     moveCount: elements.moveCount.value,
     moveDuration: elements.moveDuration.value,
     moveInterval: elements.moveInterval.value,
@@ -122,6 +140,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
     seed: state.seed,
   });
 }
@@ -130,13 +149,19 @@ function restoreSettings() {
   const settings = MotionStorage.read(PUZZLE_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return null;
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
+  if (typeof settings.silhouette === "string") elements.silhouetteInput.value = settings.silhouette;
+  if (typeof settings.tiles === "string") elements.tilesInput.value = settings.tiles;
+  ["asSilhouette", "imageSilhouette"].forEach((name) => {
+    if (typeof settings[name] === "boolean") elements[name].checked = settings[name];
+  });
   ["sourceMode", "fontStyle", "textColor", "imageFit", "gridColumns", "gridRows", "tileGap", "cornerRadius",
-    "backgroundColor", "holeColor", "duration", "moveCount", "moveDuration", "moveInterval", "easing",
+    "backgroundColor", "holeColor", "moveCount", "moveDuration", "moveInterval", "easing",
     "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (typeof settings.showNumbers === "boolean") elements.showNumbers.checked = settings.showNumbers;
   if (Number.isInteger(settings.holeIndex)) state.holeIndex = settings.holeIndex;
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
+  finish.restore(settings, settings.duration);
   state.lastFontStyle = elements.fontStyle.value;
   return settings;
 }
@@ -207,11 +232,6 @@ function moveInterval() {
   return Math.max(moveTime(), Number(elements.moveInterval.value));
 }
 
-function requiredSeconds() {
-  if (!state.moves.length) return 0;
-  return (state.moves.length - 1) * moveInterval() + moveTime();
-}
-
 // Tile positions in grid coordinates at a given time. Moves are applied in
 // order, so a tile that slides more than once ends on its latest position.
 function tilePositions(seconds) {
@@ -262,6 +282,80 @@ function boardRect() {
   return { x: (width - boardWidth) / 2, y: (height - boardHeight) / 2, cell, width: boardWidth, height: boardHeight };
 }
 
+// Repaints an area of the source in the ink colour. `coverageOf` turns a pixel's
+// four channels into how much of it belongs to the silhouette, 0 to 255.
+function fillSilhouette(x, y, width, height, coverageOf) {
+  const pixels = sourceContext.getImageData(x, y, width, height);
+  const { data } = pixels;
+  const ink = Number.parseInt(elements.textColor.value.slice(1), 16);
+  for (let index = 0; index < data.length; index += 4) {
+    const coverage = coverageOf(data[index], data[index + 1], data[index + 2], data[index + 3]);
+    data[index] = ink >> 16 & 255;
+    data[index + 1] = ink >> 8 & 255;
+    data[index + 2] = ink & 255;
+    data[index + 3] = coverage;
+  }
+  sourceContext.putImageData(pixels, x, y);
+}
+
+function isEmoji(glyph) {
+  return /\p{Extended_Pictographic}/u.test(glyph);
+}
+
+// Draws one character or emoji so that its ink, not its em box, is centred in
+// and fitted to the given square.
+function drawGlyph(glyph, left, top, size, silhouette) {
+  const emoji = isEmoji(glyph);
+  const family = emoji ? `"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", ${fontFamily()}` : fontFamily();
+  sourceContext.fillStyle = elements.textColor.value;
+  sourceContext.textAlign = "left";
+  sourceContext.textBaseline = "alphabetic";
+  sourceContext.font = `${emoji ? 400 : 700} 200px ${family}`;
+  const ink = sourceContext.measureText(glyph);
+  const inkWidth = ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight;
+  const inkHeight = ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent;
+  if (!(inkWidth > 0 && inkHeight > 0)) return;
+  // Thin marks such as 一 must not be blown up to fill the square.
+  const scale = Math.min(size * 0.8 / Math.max(inkWidth, inkHeight), size / 200);
+  sourceContext.font = `${emoji ? 400 : 700} ${200 * scale}px ${family}`;
+  sourceContext.fillText(
+    glyph,
+    left + size / 2 - (ink.actualBoundingBoxRight - ink.actualBoundingBoxLeft) / 2 * scale,
+    top + size / 2 + (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 * scale,
+  );
+  if (!emoji || !silhouette) return;
+  // Steepening the blurred edge of an enlarged bitmap gives a clean outline.
+  const contrast = Math.max(1, 200 * scale / EMOJI_BITMAP_SIZE);
+  fillSilhouette(Math.floor(left), Math.floor(top), Math.ceil(size), Math.ceil(size), (red, green, blue, alpha) => (alpha - 128) * contrast + 128);
+}
+
+function drawImageSilhouette(width, height) {
+  const { data } = sourceContext.getImageData(0, 0, width, height);
+  let clear = 0;
+  for (let index = 3; index < data.length; index += 4) if (data[index] < 128) clear += 1;
+  // Letterboxing also leaves clear pixels, so transparency only counts when the
+  // picture itself has some.
+  const scale = Math.min(width / state.image.naturalWidth, height / state.image.naturalHeight);
+  const letterbox = elements.imageFit.value === "contain"
+    ? width * height - state.image.naturalWidth * state.image.naturalHeight * scale * scale
+    : 0;
+  if (clear > letterbox + width * height * 0.01) {
+    fillSilhouette(0, 0, width, height, (red, green, blue, alpha) => alpha);
+    return;
+  }
+  const inset = elements.imageFit.value === "contain"
+    ? { x: (width - state.image.naturalWidth * scale) / 2, y: (height - state.image.naturalHeight * scale) / 2 }
+    : { x: 0, y: 0 };
+  const corners = [[inset.x, inset.y], [width - inset.x, inset.y], [inset.x, height - inset.y], [width - inset.x, height - inset.y]]
+    .map(([x, y]) => (clamp(Math.round(y), 2 + Math.ceil(inset.y), height - 3 - Math.ceil(inset.y)) * width
+      + clamp(Math.round(x), 2 + Math.ceil(inset.x), width - 3 - Math.ceil(inset.x))) * 4);
+  const paper = [0, 1, 2].map((channel) => corners.reduce((sum, corner) => sum + data[corner + channel], 0) / corners.length);
+  fillSilhouette(0, 0, width, height, (red, green, blue, alpha) => Math.min(
+    alpha,
+    (Math.hypot(red - paper[0], green - paper[1], blue - paper[2]) - 40) * 8,
+  ));
+}
+
 // Redraws the picture the tiles are cut from at the board's current pixel size.
 function refreshSource() {
   const board = boardRect();
@@ -280,6 +374,26 @@ function refreshSource() {
     const drawWidth = state.image.naturalWidth * scale;
     const drawHeight = state.image.naturalHeight * scale;
     sourceContext.drawImage(state.image, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+    if (elements.imageSilhouette.checked) drawImageSilhouette(width, height);
+    return;
+  }
+
+  if (elements.sourceMode.value === "silhouette") {
+    const glyph = visibleGlyphs(elements.silhouetteInput.value)[0];
+    const size = Math.min(width, height);
+    if (glyph) drawGlyph(glyph, (width - size) / 2, (height - size) / 2, size, true);
+    return;
+  }
+
+  if (elements.sourceMode.value === "tiles") {
+    const glyphs = visibleGlyphs(elements.tilesInput.value);
+    if (!glyphs.length) return;
+    let next = 0;
+    for (let cell = 0; cell < cellCount(); cell += 1) {
+      if (cell === holeIndex()) continue;
+      drawGlyph(glyphs[next % glyphs.length], (cell % columns()) * board.cell, Math.floor(cell / columns()) * board.cell, board.cell, elements.asSilhouette.checked);
+      next += 1;
+    }
     return;
   }
 
@@ -301,6 +415,10 @@ function refreshSource() {
   sourceContext.fillText(text, width / 2, height / 2);
 }
 
+function visibleGlyphs(text) {
+  return MotionToolkit.graphemes(text).filter((glyph) => glyph.trim());
+}
+
 const roundedRectPath = MotionToolkit.roundedRectPath;
 
 function render(playhead = 0) {
@@ -314,7 +432,7 @@ function render(playhead = 0) {
   const gap = Number(elements.tileGap.value);
   const radius = Number(elements.cornerRadius.value);
   const columnCount = columns();
-  const seconds = playhead * Number(elements.duration.value);
+  const seconds = playhead * finish.end();
 
   // The hole is painted first so tiles always slide over it.
   const hole = holeIndex();
@@ -339,6 +457,9 @@ function render(playhead = 0) {
     context.save();
     roundedRectPath(context, x, y, size, size, radius);
     context.clip();
+    // Tiles are opaque, or the hole would show through one parked on it.
+    context.fillStyle = elements.backgroundColor.value;
+    context.fillRect(x, y, size, size);
     if (ready) {
       // A tile shows the slice of the picture that belongs at its home cell.
       const sourceX = (tile % columnCount) * board.cell + gap / 2;
@@ -365,7 +486,7 @@ function render(playhead = 0) {
 function updateStatus(seconds) {
   const done = completedMoves(seconds);
   elements.stageStatus.textContent = done >= state.moves.length && state.moves.length
-    ? `完成 · ${columns()} × ${rows()} · ${state.moves.length} 手`
+    ? `完成`
     : `${done} / ${state.moves.length} 手`;
 }
 
@@ -392,21 +513,17 @@ function renderHolePicker() {
     });
     elements.holePicker.append(button);
   }
-  elements.holeLabel.value = holeName(holeIndex());
 }
 
 function updateLabels() {
   elements.gridColumnsValue.value = `${columns()} マス`;
   elements.gridRowsValue.value = `${rows()} マス`;
-  elements.gridArea.value = `${columns()} × ${rows()}`;
   elements.tileGapValue.value = `${elements.tileGap.value} px`;
   elements.cornerRadiusValue.value = `${elements.cornerRadius.value} px`;
-  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   elements.moveCountValue.value = `${state.moves.length} 手`;
-  elements.moveDurationValue.value = `${moveTime().toFixed(2)} 秒 / ${Math.round(moveTime() * 60)}f`;
-  elements.moveIntervalValue.value = `${moveInterval().toFixed(2)} 秒 / ${Math.round(moveInterval() * 60)}f`;
-  elements.requiredTime.value = `必要 ${requiredSeconds().toFixed(1)} 秒`;
-  elements.sourceMeta.textContent = elements.sourceMode.value === "image" ? "画像" : "文字";
+  elements.moveDurationValue.value = `${moveTime().toFixed(2)} 秒`;
+  elements.moveIntervalValue.value = `${moveInterval().toFixed(2)} 秒`;
+  elements.inkColorRow.hidden = elements.sourceMode.value === "image" && !elements.imageSilhouette.checked;
   [elements.textColor, elements.backgroundColor, elements.holeColor]
     .forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });
 }
@@ -418,13 +535,16 @@ function setMessage(message) {
 
 const player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
-  getDuration: () => Number(elements.duration.value),
+  getDuration: () => finish.end(),
+  finish,
   isReady: () => state.moves.length > 0 && (elements.sourceMode.value !== "image" || Boolean(state.image)),
   render,
   onControlChange: saveSettings,
-  getFileBase: () => (elements.sourceMode.value === "image"
-    ? `${state.imageName.replace(/\.[^.]+$/, "") || "image"}-puzzle`
-    : `${elements.textInput.value.trim() || "puzzle"}-slide`),
+  getFileBase: () => ({
+    image: `${state.imageName.replace(/\.[^.]+$/, "") || "image"}-puzzle`,
+    silhouette: "silhouette-puzzle",
+    tiles: "tiles-puzzle",
+  }[elements.sourceMode.value] || `${elements.textInput.value.trim() || "puzzle"}-slide`),
 });
 
 function rebuildAndReset() {
@@ -518,10 +638,30 @@ async function loadImage(file) {
 }
 
 function updateSourceMode() {
-  const isImage = elements.sourceMode.value === "image";
-  elements.textSource.hidden = isImage;
+  const mode = elements.sourceMode.value;
+  const isImage = mode === "image";
+  elements.textSource.hidden = mode !== "text";
+  elements.silhouetteSource.hidden = mode !== "silhouette";
+  elements.tilesSource.hidden = mode !== "tiles";
+  elements.silhouettePicker.hidden = mode !== "silhouette" && mode !== "tiles";
+  elements.silhouetteToggle.hidden = mode !== "tiles";
+  elements.fontSource.hidden = mode !== "text" && mode !== "tiles";
   elements.imageSource.hidden = !isImage;
   setMessage(isImage && !state.image ? "画像を選択してください" : "");
+}
+
+function buildSilhouettePicker() {
+  elements.silhouettePicker.replaceChildren(...SILHOUETTES.map((glyph) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = glyph;
+    button.addEventListener("click", () => {
+      const input = elements.sourceMode.value === "tiles" ? elements.tilesInput : elements.silhouetteInput;
+      input.value = elements.sourceMode.value === "tiles" ? input.value + glyph : glyph;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return button;
+  }));
 }
 
 // --- wiring ----------------------------------------------------------------
@@ -531,10 +671,11 @@ elements.sourceMode.addEventListener("change", () => {
   refreshSource();
   resetAndRender();
 });
-elements.textInput.addEventListener("input", () => {
-  refreshSource();
-  resetAndRender();
-});
+[elements.textInput, elements.silhouetteInput, elements.tilesInput, elements.asSilhouette, elements.imageSilhouette]
+  .forEach((control) => control.addEventListener("input", () => {
+    refreshSource();
+    resetAndRender();
+  }));
 elements.imageFit.addEventListener("change", () => {
   refreshSource();
   resetAndRender();
@@ -554,18 +695,12 @@ elements.showNumbers.addEventListener("change", resetAndRender);
   resetAndRender();
 }));
 elements.moveCount.addEventListener("input", rebuildAndReset);
-[elements.duration, elements.moveDuration, elements.moveInterval].forEach((control) => control.addEventListener("input", resetAndRender));
+[elements.moveDuration, elements.moveInterval].forEach((control) => control.addEventListener("input", resetAndRender));
 elements.easing.addEventListener("change", resetAndRender);
-elements.matchDuration.addEventListener("click", () => {
-  const needed = clamp(Math.ceil(requiredSeconds() * 2) / 2, Number(elements.duration.min), Number(elements.duration.max));
-  elements.duration.value = String(needed);
-  elements.duration.dispatchEvent(new Event("input", { bubbles: true }));
-  player.showToast(`全体時間を${needed.toFixed(1)}秒にしました`);
-});
 elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
   rebuildAndReset();
-  player.showToast("バラし方を再抽選しました");
+  player.showToast("バラし方をシャッフルしました");
 });
 elements.fontStyle.addEventListener("change", async () => {
   if (elements.fontStyle.value !== state.lastFontStyle) await clearLocalFont(false);
@@ -596,6 +731,7 @@ elements.outputSize.addEventListener("change", () => {
 
 const restoredSettings = restoreSettings();
 MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+buildSilhouettePicker();
 updateSourceMode();
 buildPuzzle();
 refreshSource();

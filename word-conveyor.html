@@ -21,7 +21,6 @@
         <section class="control-section">
           <div class="section-heading"><h2>文章</h2><output id="characterCount" class="meta-value">28 / 60</output></div>
           <input id="textInput" class="text-input" type="text" value="ひらがな・カタカナ・ALPHABETをつなげて流す" maxlength="240" autocomplete="off" spellcheck="false" />
-          <p class="field-hint">入力した1文を繰り返し配置し、切れ目なく流します。</p>
           <div class="script-note" aria-label="対応文字"><span>ひらがな</span><span>カタカナ</span><span>英字</span></div>
         </section>
 
@@ -34,7 +33,7 @@
         </section>
 
         <section class="control-section">
-          <div class="section-heading"><h2>デザイン</h2></div>
+          <div class="section-heading"><h2>見た目</h2></div>
           <div class="field-row select-row"><label for="fontStyle">書体</label><select id="fontStyle"><option value="sans" selected>ゴシック</option><option value="serif">明朝</option><option value="mono">等幅</option></select></div>
           <div class="local-font-row"><label class="button button-secondary" for="fontFile">フォントを選択</label><input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden /><span id="fontFileName">端末内のフォント</span><button id="fontClearButton" class="text-button" type="button" hidden>解除</button></div>
           <label class="field-row" for="fontSize"><span>文字サイズ</span><output id="fontSizeValue">320 px</output></label>
@@ -47,21 +46,33 @@
       </aside>
 
       <section class="stage-panel tool-stage" aria-label="ワードコンベアプレビュー">
-        <div class="stage-toolbar"><div><strong>プレビュー</strong><span id="stageDimensions">16:10 · 1600 × 1000</span></div><span id="stageStatus" class="stage-status">右から左へループ</span></div>
+        <div class="stage-toolbar"><div><strong>プレビュー</strong><span id="stageDimensions">16:10 · 1600 × 1000</span></div></div>
         <div class="canvas-shell"><canvas id="previewCanvas" width="1600" height="1000" aria-label="1文が電光掲示板上を停止せず循環するアニメーション"></canvas></div>
         <div class="transport"><button id="restartButton" class="icon-button transport-button" type="button" aria-label="先頭に戻る">↺</button><button id="playButton" class="play-button" type="button" aria-label="再生">▶</button><div class="timeline-block"><input id="timeline" class="range timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" /><div class="time-labels"><input id="currentTime" class="time-input" type="text" inputmode="decimal" aria-label="再生位置（分:秒）" value="0:00.0" /><output id="totalTime">0:05.0</output></div></div><label class="speed-control" for="previewSpeed"><span>速度</span><select id="previewSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div>
       </section>
 
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>ループ</h2></div>
-          <label class="field-row" for="duration"><span>1周の時間</span><output id="durationValue" class="meta-value">5.0 秒 / 周</output></label>
+          <div class="section-heading"><h2>途中</h2></div>
+          <label class="field-row" for="duration"><span>1周の時間</span><output id="durationValue" class="meta-value">5.0 秒</output></label>
           <input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="5" />
-          <p class="field-hint">プレビューは停止せず再生し、動画は継ぎ目のない1周分を書き出します。</p>
         </section>
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <div id="finishEndingControl" class="field-row select-row"><label for="finishEnding">終わり方</label><select id="finishEnding"><option value="loop" selected>ループ</option><option value="slow">中央で止まる</option><option value="fade">色で消える</option></select></div>
+          <div id="finishAtControl" hidden><label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" /></div>
+          <div id="finishLoopDetails" hidden>
+            <label class="field-row" for="finishDuration"><span>止まる・消えるまで</span><output id="finishDurationValue">3.0 秒</output></label><input id="finishDuration" class="range" type="range" min="0.5" max="30" step="0.1" value="3" />
+            <div id="finishColorControl" class="field-row color-row" hidden><label for="finishColor">消えたあとの色</label><span class="color-control"><input id="finishColor" type="color" value="#ffffff" /><output>#FFFFFF</output></span></div>
+          </div>
+          <div id="finishLengthControl" hidden><label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">0.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="0" /></div>
+          <p id="finishSummary" class="field-hint"></p>
+        </section>
+
         <section class="control-section export-section">
-          <div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
-          <dl class="export-summary"><div><dt>サイズ</dt><dd><select id="outputSize" class="output-size-select" aria-label="出力サイズ"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></dd></div><div><dt>フレーム</dt><dd>60 fps</dd></div><div><dt>形式</dt><dd><select id="outputFormat" class="output-size-select" aria-label="出力形式"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></dd></div></dl>
+          <div class="section-heading"><h2>出力</h2></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
           <label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">2.5 秒</output></label>
           <input id="imageTime" class="range" type="range" min="0" max="5" step="0.1" value="2.5" />
           <button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button>
@@ -73,6 +84,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="motion-storage.js"></script>
-    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-fonts.js"></script><script src="word-conveyor.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-fonts.js"></script><script src="word-conveyor.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

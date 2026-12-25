@@ -75,6 +75,7 @@
     return {
       strokes: data.strokes.map((pathData, index) => ({
         number: index + 1,
+        path: pathData,
         shape: new Path2D(pathData),
         bounds: boundsFromMedian(data.medians?.[index], pathData),
       })),

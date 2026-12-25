@@ -85,7 +85,8 @@
     anchor.href = url;
     anchor.download = fileName;
     anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    // Safari on iPad asks before saving and reads the blob only afterwards.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   function loadImageFile(file) {
@@ -655,6 +656,21 @@
     }
   }
 
+  // Done here rather than in createPlayer, which some tools do not use.
+  function bindExportFormat() {
+    const control = document.querySelector("#outputFormat");
+    if (!control) return;
+    try {
+      const stored = window.localStorage?.getItem(EXPORT_FORMAT_KEY);
+      if (VIDEO_FORMATS[stored]) control.value = stored;
+    } catch {
+      // The tools remain usable when storage is unavailable.
+    }
+    control.addEventListener("change", () => rememberExportFormat(control.value));
+  }
+
+  bindExportFormat();
+
   function createPlayer(options) {
     const canvas = options.canvas;
     const elements = {
@@ -674,13 +690,14 @@
       outputSize: document.querySelector("#outputSize"),
       outputFormat: document.querySelector("#outputFormat"),
     };
-    if (elements.outputFormat) {
-      const stored = exportFormat(null);
-      if (VIDEO_FORMATS[stored]) elements.outputFormat.value = stored;
-      elements.outputFormat.addEventListener("change", () => rememberExportFormat(elements.outputFormat.value));
-    }
+    // `position` is where the clip is, `playhead` what the tool draws. They only
+    // differ when a finish stretches, slows or holds the end of the content.
+    const finish = options.finish;
     const state = {
-      playhead: 0,
+      position: 0,
+      get playhead() {
+        return finish ? finish.contentAt(state.position * duration()) / Math.max(0.001, Number(options.getDuration())) : state.position;
+      },
       isPlaying: false,
       isExporting: false,
       isScrubbing: false,
@@ -691,7 +708,7 @@
     };
 
     function duration() {
-      return Math.max(0.1, Number(options.getDuration()) || 0.1);
+      return finish ? finish.total() : Math.max(0.1, Number(options.getDuration()) || 0.1);
     }
 
     function available() {
@@ -699,7 +716,7 @@
     }
 
     if (elements.imageTime) {
-      state.playhead = clamp(Number(elements.imageTime.value) / duration(), 0, 1);
+      state.position = clamp(Number(elements.imageTime.value) / duration(), 0, 1);
     }
 
     function showToast(message) {
@@ -711,11 +728,12 @@
     }
 
     function update() {
+      finish?.update();
       const total = duration();
       // While a drag is in flight the pointer owns the handle position.
-      if (elements.timeline && !state.isScrubbing) elements.timeline.value = String(Math.round(state.playhead * 1000));
+      if (elements.timeline && !state.isScrubbing) elements.timeline.value = String(Math.round(state.position * 1000));
       if (elements.current && document.activeElement !== elements.current) {
-        elements.current.value = formatTime(state.playhead * total);
+        elements.current.value = formatTime(state.position * total);
       }
       if (elements.total) elements.total.value = formatTime(total);
       if (elements.play) {
@@ -726,7 +744,7 @@
       if (elements.restart) elements.restart.disabled = !available() || state.isExporting;
       if (elements.imageTime) {
         elements.imageTime.max = String(total);
-        elements.imageTime.value = String(clamp(state.playhead * total, 0, total));
+        elements.imageTime.value = String(clamp(state.position * total, 0, total));
       }
       if (elements.imageTimeValue && elements.imageTime) {
         elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
@@ -752,7 +770,7 @@
       if (!state.isPlaying) return;
       const speed = Number(elements.speed?.value || 1);
       const rawPlayhead = (timestamp - state.startedAt) * speed / (duration() * 1000);
-      state.playhead = options.loop ? rawPlayhead % 1 : clamp(rawPlayhead, 0, 1);
+      state.position = options.loop ? rawPlayhead % 1 : clamp(rawPlayhead, 0, 1);
       render();
       update();
       if (options.loop) {
@@ -761,7 +779,7 @@
           options.onLoop?.();
         }
         state.rafId = requestAnimationFrame(tick);
-      } else if (state.playhead >= 1) {
+      } else if (state.position >= 1) {
         state.isPlaying = false;
         update();
         options.onFinish?.();
@@ -772,27 +790,32 @@
 
     function play() {
       if (!available() || state.isExporting) return;
-      if (state.playhead >= 1) {
-        state.playhead = 0;
+      if (state.position >= 1) {
+        state.position = 0;
         options.onReplay?.();
       }
       state.isPlaying = true;
       const speed = Number(elements.speed?.value || 1);
-      state.startedAt = performance.now() - state.playhead * duration() * 1000 / speed;
+      state.startedAt = performance.now() - state.position * duration() * 1000 / speed;
       update();
       state.rafId = requestAnimationFrame(tick);
     }
 
     function reset() {
-      state.playhead = 0;
+      state.position = 0;
       stop();
     }
 
     function setProgress(progress, renderFrame = true) {
-      state.playhead = clamp(progress, 0, 1);
+      state.position = clamp(progress, 0, 1);
       stop(false);
       if (renderFrame) render();
       update();
+    }
+
+    function seek(seconds, thenPlay = false) {
+      setProgress(seconds / duration());
+      if (thenPlay) play();
     }
 
     function setExportProgress(progress) {
@@ -821,7 +844,7 @@
     }
 
     function renderFrameAt(frame, totalFrames) {
-      state.playhead = frame / (totalFrames - 1);
+      state.position = frame / (totalFrames - 1);
       render();
     }
 
@@ -838,7 +861,7 @@
           format: wanted,
           videoBitsPerSecond: options.videoBitsPerSecond,
           render(playhead) {
-            state.playhead = playhead;
+            state.position = playhead;
             render();
           },
           onProgress(progress) {
@@ -864,7 +887,7 @@
     function exportImage() {
       if (!available() || state.isExporting) return;
       stop(false);
-      const seconds = state.playhead * duration();
+      const seconds = state.position * duration();
       render();
       update();
       canvas.toBlob((blob) => {
@@ -933,7 +956,7 @@
     });
 
     update();
-    return { state, play, stop, reset, setProgress, render, update, showToast, exportVideo, exportImage };
+    return { state, duration, play, stop, reset, setProgress, seek, render, update, showToast, exportVideo, exportImage };
   }
 
   window.MotionToolkit = {

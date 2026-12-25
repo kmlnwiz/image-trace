@@ -7,7 +7,7 @@ const elements = {
   scale: document.querySelector("#scale"), scaleValue: document.querySelector("#scaleValue"),
   warp: document.querySelector("#warp"), warpValue: document.querySelector("#warpValue"),
   contrast: document.querySelector("#contrast"), contrastValue: document.querySelector("#contrastValue"),
-  resolution: document.querySelector("#resolution"), resolutionValue: document.querySelector("#resolutionValue"), resolutionSummary: document.querySelector("#resolutionSummary"),
+  resolution: document.querySelector("#resolution"), resolutionValue: document.querySelector("#resolutionValue"),
   colorCount: document.querySelector("#colorCount"), blend: document.querySelector("#blend"),
   repeat: document.querySelector("#repeat"), repeatValue: document.querySelector("#repeatValue"),
   cycles: document.querySelector("#cycles"), cyclesValue: document.querySelector("#cyclesValue"),
@@ -15,7 +15,7 @@ const elements = {
   duration: document.querySelector("#duration"), durationValue: document.querySelector("#durationValue"),
   seed: document.querySelector("#seedButton"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
-  outputSize: document.querySelector("#outputSize"), stageStatus: document.querySelector("#stageStatus"), stageDimensions: document.querySelector("#stageDimensions"),
+  outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const colorInputs = [1, 2, 3, 4, 5].map((index) => document.querySelector(`#color${index}`));
 const context = elements.canvas.getContext("2d");
@@ -27,15 +27,23 @@ let player = null;
 const TAU = Math.PI * 2;
 const SETTING_CONTROLS = ["layers", "scale", "warp", "contrast", "resolution", "colorCount", "blend", "repeat", "cycles", "grain", "duration", "previewSpeed", "imageTime", "outputSize"];
 
+const finish = MotionFinish.createFinish({
+  getLoop: () => ({ length: Number(elements.duration.value) }),
+  onChange: () => refresh(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
   const settings = { seed: state.seed, colors: colorInputs.map((input) => input.value) };
   SETTING_CONTROLS.forEach((name) => { settings[name] = elements[name].value; });
+  settings.finish = finish.values();
   MotionStorage.write(NOISE_PLASMA_SETTINGS_KEY, settings);
 }
 
 function restoreSettings() {
   const settings = MotionStorage.read(NOISE_PLASMA_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
+  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -70,6 +78,11 @@ function ensureBuffer(width, height) {
 }
 
 function render(playhead = player?.state.playhead || 0) {
+  draw(playhead);
+  finish.paint(context, playhead * Number(elements.duration.value));
+}
+
+function draw(playhead) {
   const width = elements.canvas.width;
   const height = elements.canvas.height;
   const step = Number(elements.resolution.value);
@@ -134,8 +147,6 @@ function updateLabels() {
   elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   MotionPattern.syncPaletteRows(colorInputs.map((input) => input.parentElement), elements.colorCount.value);
   const step = Number(elements.resolution.value);
-  elements.resolutionSummary.value = `${Math.max(2, Math.round(elements.canvas.width / step))} × ${Math.max(2, Math.round(elements.canvas.height / step))}`;
-  elements.stageStatus.textContent = `${elements.layers.value}波 · ${elements.colorCount.value}色`;
 }
 
 player = MotionToolkit.createPlayer({
@@ -144,8 +155,9 @@ player = MotionToolkit.createPlayer({
   render,
   onUpdate: updateLabels,
   onControlChange: saveSettings,
+  finish,
   getFileBase: () => "noise-plasma",
-  loop: true,
+  get loop() { return finish.isLoop(); },
 });
 
 function refresh({ rebuild = false } = {}) {
@@ -167,5 +179,5 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
   rebuildWaves();
   updateLabels();
-  player.setProgress(Number(elements.imageTime.value) / Math.max(0.1, Number(elements.duration.value)));
+  player.seek(Number(elements.imageTime.value));
 })();

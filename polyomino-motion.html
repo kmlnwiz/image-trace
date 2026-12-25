@@ -18,11 +18,11 @@
         <section class="control-section">
           <div class="section-heading"><h2>文字列</h2><output id="characterCount" class="meta-value">25 / 25</output></div>
           <textarea id="textInput" class="text-area polyomino-input" rows="3" maxlength="400" spellcheck="false">POLYOMINO MOTION LAB 2026</textarea>
-          <p id="textHint" class="field-hint">完成すると、左上から右へ正しい順番で読めます。改行は詰めて配置します。</p>
+          <p id="textHint" class="field-hint" hidden></p>
         </section>
 
         <section class="control-section">
-          <div class="section-heading"><h2>グリッド</h2><output id="gridArea" class="meta-value">25 マス</output></div>
+          <div class="section-heading"><h2>グリッド</h2></div>
           <div class="field-row select-row board-type-row"><label for="gridType">セルと盤面</label><select id="gridType"><option value="rectangle" selected>□ 四角・長方形</option><option value="triangleHex">△ 三角・六角形</option></select></div>
           <div id="rectangleGridControls" class="grid-size-controls">
             <label for="gridColumns"><span>横</span><select id="gridColumns" aria-label="横のグリッド数">
@@ -35,15 +35,13 @@
           </div>
           <div id="triangleGridControls" class="field-row select-row triangle-grid-controls" hidden><label for="hexSide">一辺の△数</label><select id="hexSide" aria-label="六角形の一辺に並べる三角セルの数"><option value="1">1（全6 △）</option><option value="2">2（全24 △）</option><option value="3" selected>3（全54 △）</option><option value="4">4（全96 △）</option><option value="5">5（全150 △）</option><option value="6">6（全216 △）</option></select></div>
           <div class="field-row select-row mino-size-row"><label for="minoSize">1ミノのセル数</label><select id="minoSize"><option value="5" selected>5 セル / 5 ミノ</option></select></div>
-          <p id="gridHint" class="field-hint">盤面を割り切れるセル数だけ選べます。各ミノは辺でつながった同じセル数の形です。</p>
-          <div id="minoSummary" class="mino-summary"><span><b>5</b> セル / ミノ</span><span><b>5</b> ミノ</span><span><b>25</b> セル</span></div>
-          <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>形と初期配置を再抽選</button>
+          <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>形と初期配置をシャッフル</button>
         </section>
 
         <section class="control-section">
           <div class="section-heading"><h2>見た目</h2></div>
           <div class="field-row select-row"><label for="palette">配色</label><select id="palette"><option value="warm" selected>ウォーム</option><option value="ocean">オーシャン</option><option value="candy">キャンディ</option><option value="mono">モノクロ</option><option value="forest">フォレスト</option><option value="sunset">サンセット</option><option value="berry">ベリー</option><option value="citrus">シトラス</option><option value="slate">スレート</option><option value="sand">サンド</option><option value="sakura">サクラ</option><option value="neon">ネオン</option><option value="night">ナイト</option><option value="earth">アース</option></select></div>
-          <div class="field-row select-row"><label for="colorOrder">色の並び</label><select id="colorOrder"><option value="random" selected>ランダム</option><option value="gradient">完成位置のグラデーション</option></select></div>
+          <div class="field-row select-row"><label for="colorOrder">色の並び</label><select id="colorOrder"><option value="random" selected>ランダム</option><option value="gradient">グラデーション</option></select></div>
           <div class="field-row select-row"><label for="fontStyle">書体</label><select id="fontStyle"><option value="sans" selected>ゴシック</option><option value="serif">明朝</option><option value="mono">等幅</option></select></div>
           <div class="local-font-row"><label class="button button-secondary" for="fontFile">フォントを選択</label><input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden /><span id="fontFileName">端末内のフォント</span><button id="fontClearButton" class="text-button" type="button" hidden>解除</button></div>
           <div class="field-row color-row"><label for="textColor">文字</label><span class="color-control"><input id="textColor" type="color" value="#172128" /><output>#172128</output></span></div>
@@ -59,33 +57,40 @@
 
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>戻り方</h2></div>
-          <label class="field-row" for="duration"><span>全体時間</span><output id="durationValue" class="meta-value">6.0 秒</output></label><input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="6" />
-          <label class="field-row" for="moveDuration"><span>1ミノの移動時間</span><output id="moveDurationValue">2.0 秒 / 120f</output></label><input id="moveDuration" class="range" type="range" min="0.1" max="6" step="0.1" value="2" />
+          <div class="section-heading"><h2>途中</h2></div>
+          <label class="field-row" for="moveDuration"><span>1ミノの移動時間</span><output id="moveDurationValue">2.0 秒</output></label><input id="moveDuration" class="range" type="range" min="0.1" max="6" step="0.1" value="2" />
           <div class="field-row select-row"><label for="returnOrder">戻る順番</label><select id="returnOrder"><option value="random" selected>ランダム</option><option value="reading">左上から</option><option value="reverse">右下から</option><option value="specified">指定</option><option value="simultaneous">同時</option></select></div>
           <div id="orderPickerEditor" class="order-picker" hidden>
             <div class="order-picker-heading"><strong>ミノを順番に選択</strong><output id="orderPickerCount">0 / 0</output></div>
             <div id="orderPickerGrid" class="order-picker-grid" aria-label="戻る順番を指定するミノ"></div>
             <div class="order-picker-actions"><button id="orderPickerAllButton" type="button">左上から設定</button><button id="orderPickerClearButton" type="button">すべて解除</button></div>
-            <p class="field-hint">クリックした順に戻します。未指定のミノは、その後に左上から戻ります。</p>
+            <p class="field-hint">押した順に戻ります。残りは左上から。</p>
           </div>
-          <label class="field-row" for="stagger"><span>戻り開始の間隔</span><output id="staggerValue">0.68秒 / 41f</output></label><input id="stagger" class="range" type="range" min="0" max="20" step="0.01" value="0.68" />
-          <p class="field-hint">開始間隔は全体時間と独立しています。各ミノを0秒、設定秒、設定秒×2…に戻し始め、完成後はその状態を表示します。</p>
-          <div class="field-row select-row"><label for="easing">動き</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option><option value="linear">一定</option></select></div>
+          <label class="field-row" for="stagger"><span>戻り開始の間隔</span><output id="staggerValue">0.68秒</output></label><input id="stagger" class="range" type="range" min="0" max="20" step="0.01" value="0.68" />
+          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option><option value="linear">一定</option></select></div>
         </section>
 
         <section class="control-section">
           <div class="section-heading"><h2>初期配置</h2><output id="fixedPieceCount" class="meta-value">0 / 5 固定</output></div>
-          <div class="placement-note"><span aria-hidden="true">↻</span><div><strong id="rotationNote">90°単位でランダム回転</strong><small>ミノ同士と完成グリッドを重ねず、空いている側へ整列します。</small></div></div>
           <div id="fixedPiecePicker" class="fixed-piece-picker" aria-label="最初から確定させるミノ"></div>
           <div class="fixed-piece-actions"><button id="clearFixedPiecesButton" class="button button-secondary" type="button">すべて動かす</button><button id="selectAllFixedPiecesButton" class="button button-secondary" type="button">すべて固定</button></div>
-          <p class="field-hint">ミノを選ぶと、開始時から完成位置に固定されます。</p>
+          <p class="field-hint">選んだミノは最初から完成位置に固定</p>
           <label class="check-row"><input id="showGuide" type="checkbox" checked /><span>完成位置のガイドを表示</span></label>
         </section>
 
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <p id="finishSummary" class="field-hint"></p>
+        </section>
+
         <section class="control-section export-section">
-          <div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
-          <dl class="export-summary"><div><dt>サイズ</dt><dd><select id="outputSize" class="output-size-select" aria-label="出力サイズ"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></dd></div><div><dt>フレーム</dt><dd>60 fps</dd></div><div><dt>形式</dt><dd><select id="outputFormat" class="output-size-select" aria-label="出力形式"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></dd></div></dl>
+          <div class="section-heading"><h2>出力</h2></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
           <label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">3.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="6" step="0.1" value="3" />
           <button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div>
         </section>
@@ -93,6 +98,6 @@
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="motion-storage.js"></script>
-    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-fonts.js"></script><script src="motion-order.js"></script><script src="polyomino-motion.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-fonts.js"></script><script src="motion-order.js"></script><script src="polyomino-motion.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

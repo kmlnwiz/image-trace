@@ -35,10 +35,7 @@ const elements = {
   gridColumns: document.querySelector("#gridColumns"),
   gridRows: document.querySelector("#gridRows"),
   hexSide: document.querySelector("#hexSide"),
-  gridArea: document.querySelector("#gridArea"),
-  gridHint: document.querySelector("#gridHint"),
   minoSize: document.querySelector("#minoSize"),
-  minoSummary: document.querySelector("#minoSummary"),
   shuffle: document.querySelector("#shuffleButton"),
   palette: document.querySelector("#palette"),
   colorOrder: document.querySelector("#colorOrder"),
@@ -48,8 +45,6 @@ const elements = {
   fontClear: document.querySelector("#fontClearButton"),
   textColor: document.querySelector("#textColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
   moveDuration: document.querySelector("#moveDuration"),
   moveDurationValue: document.querySelector("#moveDurationValue"),
   returnOrder: document.querySelector("#returnOrder"),
@@ -71,7 +66,6 @@ const elements = {
   fixedPieceCount: document.querySelector("#fixedPieceCount"),
   clearFixedPieces: document.querySelector("#clearFixedPiecesButton"),
   selectAllFixedPieces: document.querySelector("#selectAllFixedPiecesButton"),
-  rotationNote: document.querySelector("#rotationNote"),
 };
 
 const context = elements.canvas.getContext("2d");
@@ -98,6 +92,20 @@ const orderPicker = MotionOrder.createOrderPicker({
   editor: elements.orderEditor,
   onChange: () => resetAndRender(),
 });
+
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({
+    ranks: state.pieces.filter((piece) => !state.fixedPieceIds.has(piece.id)).map(pieceRank),
+    interval: pieceStartInterval(),
+    moveTime: pieceMoveTime(),
+  }),
+  onChange: () => resetAndRender(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
+function pieceMoveTime() {
+  return Math.max(0.1, Number(elements.moveDuration.value));
+}
 
 function updateFontUI() {
   elements.fontFileName.textContent = state.localFontName || "端末内のフォント";
@@ -280,12 +288,6 @@ function boardArea() {
   return currentBoardModel().cells.length;
 }
 
-function boardDescription() {
-  const board = currentBoardModel();
-  if (board.type === "triangleHex") return `△六角形 · 一辺${board.side} · ${board.cells.length} △`;
-  return `${board.columns} × ${board.rows}`;
-}
-
 function boardFilePart() {
   const board = currentBoardModel();
   return board.type === "triangleHex" ? `triangle-hex-${board.side}side` : `${board.columns}x${board.rows}`;
@@ -295,10 +297,6 @@ function syncGridControls() {
   const triangular = boardType() === "triangleHex";
   elements.rectangleGridControls.hidden = triangular;
   elements.triangleGridControls.hidden = !triangular;
-  elements.rotationNote.textContent = triangular ? "60°単位でランダム回転" : "90°単位でランダム回転";
-  elements.gridHint.textContent = triangular
-    ? "正三角形を六角形に敷き詰めます。各ミノは辺でつながった同じ△数の形です。"
-    : "盤面を割り切れるセル数だけ選べます。各ミノは辺でつながった同じセル数の形です。";
 }
 
 function minoSize() {
@@ -324,7 +322,6 @@ function saveSettings() {
     localFontName: state.localFontName,
     textColor: elements.textColor.value,
     backgroundColor: elements.backgroundColor.value,
-    duration: elements.duration.value,
     moveDuration: elements.moveDuration.value,
     returnOrder: elements.returnOrder.value,
     startInterval: elements.stagger.value,
@@ -333,6 +330,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
     fixedPieceIds: [...state.fixedPieceIds],
     specifiedOrder: orderPicker.getOrder(),
   });
@@ -342,7 +340,7 @@ function restoreSettings() {
   const settings = MotionStorage.read(POLYOMINO_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return null;
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
-  ["gridType", "gridColumns", "gridRows", "hexSide", "palette", "colorOrder", "fontStyle", "textColor", "backgroundColor", "duration", "moveDuration", "returnOrder", "easing", "previewSpeed", "imageTime", "outputSize"]
+  ["gridType", "gridColumns", "gridRows", "hexSide", "palette", "colorOrder", "fontStyle", "textColor", "backgroundColor", "moveDuration", "returnOrder", "easing", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => { if (elements[name]) MotionStorage.restoreControl(elements[name], settings[name]); });
   if (Number.isFinite(Number(settings.startInterval))) {
     MotionStorage.restoreControl(elements.stagger, settings.startInterval);
@@ -357,6 +355,7 @@ function restoreSettings() {
   if (Array.isArray(settings.specifiedOrder)) {
     orderPicker.setOrder(settings.specifiedOrder.map(Number).filter(Number.isInteger));
   }
+  finish.restore(settings, settings.duration);
   state.lastFontStyle = elements.fontStyle.value;
   return settings;
 }
@@ -794,11 +793,8 @@ function pieceRank(piece) {
 
 function pieceLocalProgress(piece, progress) {
   if (state.fixedPieceIds.has(piece.id)) return 1;
-  const simultaneous = elements.returnOrder.value === "simultaneous";
-  const total = Number(elements.duration.value);
-  const moveTime = Math.min(total, Math.max(0.1, Number(elements.moveDuration.value)));
-  const delay = simultaneous ? 0 : pieceStartInterval() * pieceRank(piece);
-  return MotionToolkit.clamp((progress * total - delay) / moveTime, 0, 1);
+  const delay = elements.returnOrder.value === "simultaneous" ? 0 : finish.delay(pieceRank(piece));
+  return MotionToolkit.clamp((progress * finish.end() - delay) / pieceMoveTime(), 0, 1);
 }
 
 function pieceStartInterval() {
@@ -1010,33 +1006,25 @@ function render(progress = player?.state.playhead || 0) {
 }
 
 function updateLabels(progress = player?.state.playhead || 0) {
+  finish.update();
   const area = boardArea();
   const size = minoSize();
   const pieceCount = area / size;
   const characterCount = boardCharacters().length;
   const triangular = currentBoardModel().type === "triangleHex";
-  elements.gridArea.value = triangular ? `${area} △` : `${area} マス`;
   elements.characterCount.value = `${Math.min(characterCount, area)} / ${area}`;
-  if (characterCount > area) elements.textHint.textContent = `先頭から${area}文字を配置します。残り${characterCount - area}文字は盤面には表示されません。`;
-  else if (characterCount < area) elements.textHint.textContent = `完成すると左上から右へ読めます。残り${area - characterCount}セルは空白になります。`;
-  else elements.textHint.textContent = "完成すると、左上から右へ正しい順番で読めます。改行は詰めて配置します。";
-  const summaryValues = elements.minoSummary.querySelectorAll("b");
-  summaryValues[0].textContent = size;
-  summaryValues[1].textContent = pieceCount;
-  summaryValues[2].textContent = area;
+  elements.textHint.hidden = characterCount <= area;
+  elements.textHint.textContent = `${characterCount - area}文字が盤面に入りません。`;
   elements.fixedPieceCount.value = `${state.fixedPieceIds.size} / ${pieceCount} 固定`;
-  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
-  elements.moveDuration.max = elements.duration.value;
-  if (Number(elements.moveDuration.value) > Number(elements.duration.value)) elements.moveDuration.value = elements.duration.value;
   syncStartIntervalLimit();
   const moveTime = Number(elements.moveDuration.value);
-  elements.moveDurationValue.value = `${moveTime.toFixed(1)} 秒 / ${Math.round(moveTime * 60)}f`;
+  elements.moveDurationValue.value = `${moveTime.toFixed(1)} 秒`;
   const interval = pieceStartInterval();
-  elements.staggerValue.value = elements.returnOrder.value === "simultaneous" ? "同時" : `${interval.toFixed(2)}秒 / ${Math.round(interval * 60)}f`;
+  elements.staggerValue.value = elements.returnOrder.value === "simultaneous" ? "同時" : `${interval.toFixed(2)}秒`;
   elements.stagger.disabled = elements.returnOrder.value === "simultaneous";
   [elements.textColor, elements.backgroundColor].forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });
   const settled = state.pieces.filter((piece) => pieceLocalProgress(piece, progress) >= 0.999).length;
-  if (settled === state.pieces.length && state.pieces.length) elements.stageStatus.textContent = `完成 · ${boardDescription()} · ${pieceCount} ミノ`;
+  if (settled === state.pieces.length && state.pieces.length) elements.stageStatus.textContent = `完成`;
   else elements.stageStatus.textContent = `${settled} / ${pieceCount} ミノ 確定`;
 }
 
@@ -1059,8 +1047,8 @@ MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, ele
 updateMinoOptions(Number(restoredSettings?.minoSize || 5));
 rebuildPieces();
 if (state.legacyStaggerPercent !== null) {
-  const total = Number(elements.duration.value);
-  const moveTime = Math.min(total, Math.max(0.1, Number(elements.moveDuration.value)));
+  const total = Number(restoredSettings.duration) || 6;
+  const moveTime = Math.min(total, pieceMoveTime());
   const legacyWindow = Math.max(0, total - moveTime) * state.legacyStaggerPercent / 100;
   elements.stagger.value = String(legacyWindow / Math.max(1, state.pieces.length - 1));
   state.legacyStaggerPercent = null;
@@ -1070,7 +1058,8 @@ updateFontUI();
 
 player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
-  getDuration: () => elements.duration.value,
+  getDuration: () => finish.end(),
+  finish,
   isReady: () => state.pieces.length > 0,
   render,
   onUpdate: updateLabels,
@@ -1093,9 +1082,9 @@ elements.minoSize.addEventListener("change", () => {
 elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
   rebuildAndReset();
-  player.showToast("ミノの形と初期配置を再抽選しました");
+  player.showToast("ミノの形と初期配置をシャッフルしました");
 });
-[elements.duration, elements.moveDuration, elements.stagger]
+[elements.moveDuration, elements.stagger]
   .forEach((control) => control.addEventListener("input", resetAndRender));
 [elements.returnOrder, elements.easing]
   .forEach((control) => control.addEventListener("change", () => {

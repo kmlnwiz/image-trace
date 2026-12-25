@@ -26,8 +26,7 @@
             <h2>漢字</h2>
             <output>1文字</output>
           </div>
-          <input id="characterInput" class="character-input" type="text" value="逆" maxlength="2" autocomplete="off" spellcheck="false" aria-describedby="characterHint" />
-          <p id="characterHint" class="field-hint">日本式の書き順データがある漢字に対応します。</p>
+          <input id="characterInput" class="character-input" type="text" value="逆" maxlength="2" autocomplete="off" spellcheck="false" />
           <div id="dataStatus" class="data-status" role="status" aria-live="polite">
             <span class="status-dot"></span>
             <span>書き順を読み込み中</span>
@@ -36,7 +35,7 @@
 
         <section class="control-section tool-panel-right">
           <div class="section-heading">
-            <h2>書き方</h2>
+            <h2>途中</h2>
             <output id="strokeCount">— 画</output>
           </div>
           <div class="field-row select-row order-mode-row">
@@ -58,11 +57,6 @@
               <option value="all" selected>最後まで</option>
             </select>
           </div>
-          <label class="field-row compact-field" for="duration">
-            <span>全体の時間</span>
-            <output id="durationValue">4.0 秒</output>
-          </label>
-          <input id="duration" class="range" type="range" min="0.5" max="90" step="0.1" value="4" />
           <label class="field-row" for="strokeDuration">
             <span>1画の描画時間</span>
             <output id="strokeDurationValue">0.30 秒</output>
@@ -73,9 +67,8 @@
             <output id="strokeIntervalValue">0.08 秒</output>
           </label>
           <input id="strokeInterval" class="range" type="range" min="0" max="10" step="0.01" value="0.08" />
-          <p class="field-hint">開始間隔は全体時間と独立しています。各画を0秒、設定秒、設定秒×2…に書き始め、完成後の残り時間は待機します。</p>
           <div class="field-row select-row">
-            <label for="easing">筆の動き</label>
+            <label for="easing">緩急</label>
             <select id="easing">
               <option value="linear" selected>一定</option>
               <option value="easeIn">ゆっくり開始</option>
@@ -85,11 +78,19 @@
           </div>
         </section>
 
+        <section class="control-section finish-section tool-panel-right">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <p id="finishSummary" class="field-hint"></p>
+        </section>
+
         <section class="control-section">
           <div class="section-heading">
             <h2>見た目</h2>
           </div>
-          <p class="dataset-note">日本語用の正方向データを使い、選択したモードに合わせて画順と運筆方向を切り替えます。</p>
           <label class="field-row" for="guideOpacity">
             <span>下書き</span>
             <output id="guideOpacityValue">8%</output>
@@ -106,10 +107,9 @@
         </section>
 
         <section class="control-section export-section tool-panel-right">
-          <dl class="output-summary">
-            <div><dt>出力</dt><dd><select id="outputSize" class="output-size-select" aria-label="出力サイズ"><option value="800" selected>800 × 800</option><option value="400">400 × 400</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></dd></div><div><dt>形式</dt><dd><select id="outputFormat" class="output-size-select" aria-label="出力形式"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></dd></div>
-            <div><dt>形式</dt><dd>WebM / PNG</dd></div>
-          </dl>
+          <div class="section-heading"><h2>出力</h2></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800" selected>800 × 800</option><option value="400">400 × 400</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
           <label class="field-row" for="imageTime">
             <span>画像の時刻</span>
             <output id="imageTimeValue">2.0 秒</output>
@@ -159,7 +159,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="motion-storage.js"></script>
     <script src="tool-nav.js"></script>
-    <script src="motion-toolkit.js"></script>
+    <script src="motion-toolkit.js"></script><script src="motion-finish.js"></script>
     <script src="reverse-kanji.js"></script>
     <script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>

@@ -224,13 +224,6 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
-.column-auto-timing {
-  margin: 8px 0 0;
-  color: #8a554b;
-  font-size: 8px;
-  line-height: 1.45;
-}
-
 #reelCanvas {
   display: block;
   width: min(100%, calc((100vh - 255px) * 1.6));
