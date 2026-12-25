@@ -35,7 +35,7 @@ node scripts/make-previews.js slide-puzzle    # 指定したツールだけ
 - 全ツールの全体時間の上限は90秒
 - 動画はMP4（既定）とWebMのどちらでも書き出せる。出力欄の「形式」で選び、選んだ形式は全ツールで共有して記憶する
 - MP4はH.264で書き出す。H.264を符号化できないブラウザでは自動的にWebMへ切り替え、その旨をトーストで知らせる
-- 背景色の既定は`#FFFFFF`、パネルの角丸の既定は`0`
+- 背景色の既定は`#FFFFFF`（Memory Flipだけは緑の`#005C4B`）、パネルの角丸の既定は`0`
 - 読み込んだ画像ファイルと再生位置は保存対象外
 - Dial Type、Text Reel、Flip Panels、Word Conveyor、Panel Reveal、Polyomino Type、Slide Puzzle、Memory Flip、Solid KanjiのローカルフォントはIndexedDBへ保存し、外部へ送信しない
 

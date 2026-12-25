@@ -116,7 +116,7 @@ CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Pu
 4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない（Memory Flip のカードだけ例外）。
 5. スクリプトの読み込み順を守る（`motion-controls.js` はツール本体の後、`motion-popout.js` はその後、`tool-ui.js` は最後）。
 6. 値表示の `<output>` は、対応するスライダーと同じ `<label for="...">` の中に置く。`motion-controls.js` は `#<id>Value` か `label[for=<id>] output` を探し、そこへ数値入力を差し込む。
-7. 全体時間のスライダーは `max="90"`、背景色の既定は `#FFFFFF`、角丸の既定は `0`。
+7. 全体時間のスライダーは `max="90"`、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。
 8. `README.md` に節を足す。
 
 ## コードスタイル
