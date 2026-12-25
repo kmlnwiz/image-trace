@@ -31,8 +31,6 @@ const PARALLEL = 3;
 // still: which moment (0 to 1) stands for the tool when motion is reduced.
 // frames, quality: per-tool overrides for clips that come out too large.
 // clicks: for tools without a timeline, one frame after each click.
-// Background tools end by stopping unless told otherwise; their cards should loop.
-const LOOP = { finishEnding: "loop" };
 const WIDE = { outputSize: "1920x1080" };
 const SCENES = {
   "outline": { controls: { lineWidth: "14" } },
@@ -46,12 +44,12 @@ const SCENES = {
   "random-kanji": { controls: WIDE },
   "stroke-assemble": { controls: { ...WIDE, regionSize: "96", stagger: "0.25" }, range: [0, 0.6], still: 0.35 },
   "solid-kanji": { controls: { size: "112" }, still: 0.6 },
-  "word-conveyor": { controls: LOOP, loop: true },
-  "grid-pulse": { controls: LOOP, loop: true },
-  "color-grid": { controls: LOOP, loop: true },
-  "gradient-loop": { controls: LOOP, loop: true },
-  "stripe-drift": { controls: LOOP, loop: true },
-  "noise-plasma": { controls: LOOP, loop: true },
+  "word-conveyor": { loop: true },
+  "grid-pulse": { loop: true },
+  "color-grid": { loop: true },
+  "gradient-loop": { loop: true },
+  "stripe-drift": { loop: true },
+  "noise-plasma": { loop: true },
 };
 // Keeps its hand-made card.
 const SKIP = ["index", "memory-flip"];
