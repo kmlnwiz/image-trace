@@ -59,8 +59,7 @@
 
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>戻り方</h2></div>
-          <label class="field-row" for="duration"><span>全体時間</span><output id="durationValue" class="meta-value">6.0 秒</output></label><input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="6" />
+          <div class="section-heading"><h2>途中</h2></div>
           <label class="field-row" for="moveDuration"><span>1ミノの移動時間</span><output id="moveDurationValue">2.0 秒 / 120f</output></label><input id="moveDuration" class="range" type="range" min="0.1" max="6" step="0.1" value="2" />
           <div class="field-row select-row"><label for="returnOrder">戻る順番</label><select id="returnOrder"><option value="random" selected>ランダム</option><option value="reading">左上から</option><option value="reverse">右下から</option><option value="specified">指定</option><option value="simultaneous">同時</option></select></div>
           <div id="orderPickerEditor" class="order-picker" hidden>
@@ -70,7 +69,7 @@
             <p class="field-hint">クリックした順に戻します。未指定のミノは、その後に左上から戻ります。</p>
           </div>
           <label class="field-row" for="stagger"><span>戻り開始の間隔</span><output id="staggerValue">0.68秒 / 41f</output></label><input id="stagger" class="range" type="range" min="0" max="20" step="0.01" value="0.68" />
-          <p class="field-hint">開始間隔は全体時間と独立しています。各ミノを0秒、設定秒、設定秒×2…に戻し始め、完成後はその状態を表示します。</p>
+          <p class="field-hint">各ミノを0秒、設定秒、設定秒×2…に戻し始めます。</p>
           <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option><option value="linear">一定</option></select></div>
         </section>
 
@@ -81,6 +80,15 @@
           <div class="fixed-piece-actions"><button id="clearFixedPiecesButton" class="button button-secondary" type="button">すべて動かす</button><button id="selectAllFixedPiecesButton" class="button button-secondary" type="button">すべて固定</button></div>
           <p class="field-hint">ミノを選ぶと、開始時から完成位置に固定されます。</p>
           <label class="check-row"><input id="showGuide" type="checkbox" checked /><span>完成位置のガイドを表示</span></label>
+        </section>
+
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishShare"><span>仕上げの範囲</span><output id="finishShareValue">30%</output></label><input id="finishShare" class="range" type="range" min="5" max="100" step="1" value="30" />
+          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <p id="finishSummary" class="field-hint"></p>
         </section>
 
         <section class="control-section export-section">
@@ -94,6 +102,6 @@
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="motion-storage.js"></script>
-    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-fonts.js"></script><script src="motion-order.js"></script><script src="polyomino-motion.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-fonts.js"></script><script src="motion-order.js"></script><script src="polyomino-motion.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

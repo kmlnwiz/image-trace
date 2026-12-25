@@ -54,11 +54,21 @@
 
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>ループ</h2></div>
+          <div class="section-heading"><h2>途中</h2></div>
           <label class="field-row" for="duration"><span>1周の時間</span><output id="durationValue" class="meta-value">5.0 秒 / 周</output></label>
           <input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="5" />
-          <p class="field-hint">プレビューは停止せず再生し、動画は継ぎ目のない1周分を書き出します。</p>
         </section>
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <div id="finishEndingControl" class="field-row select-row"><label for="finishEnding">終わり方</label><select id="finishEnding"><option value="slow" selected>中央で止まる</option><option value="fade">色で消える</option><option value="loop">ループ</option></select></div>
+          <div id="finishLoopDetails">
+            <label class="field-row" for="finishDuration"><span>止まる・消えるまで</span><output id="finishDurationValue">3.0 秒</output></label><input id="finishDuration" class="range" type="range" min="0.5" max="30" step="0.1" value="3" />
+            <div id="finishColorControl" class="field-row color-row" hidden><label for="finishColor">消えたあとの色</label><span class="color-control"><input id="finishColor" type="color" value="#ffffff" /><output>#FFFFFF</output></span></div>
+          </div>
+          <div id="finishLengthControl"><label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" /></div>
+          <p id="finishSummary" class="field-hint"></p>
+        </section>
+
         <section class="control-section export-section">
           <div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
@@ -74,6 +84,6 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="motion-storage.js"></script>
-    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-fonts.js"></script><script src="word-conveyor.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-fonts.js"></script><script src="word-conveyor.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

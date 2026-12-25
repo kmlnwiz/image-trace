@@ -8,7 +8,7 @@ const elements = {
   rows: document.querySelector("#rows"), rowsValue: document.querySelector("#rowsValue"), rowsControl: document.querySelector("#rowsControl"), pieceCount: document.querySelector("#pieceCount"),
   gap: document.querySelector("#gap"), gapValue: document.querySelector("#gapValue"), backgroundColor: document.querySelector("#backgroundColor"), fade: document.querySelector("#fade"),
   direction: document.querySelector("#direction"), order: document.querySelector("#order"), distance: document.querySelector("#distance"), distanceValue: document.querySelector("#distanceValue"),
-  stagger: document.querySelector("#stagger"), staggerValue: document.querySelector("#staggerValue"), duration: document.querySelector("#duration"), durationValue: document.querySelector("#durationValue"),
+  startInterval: document.querySelector("#startInterval"), startIntervalValue: document.querySelector("#startIntervalValue"),
   moveDuration: document.querySelector("#moveDuration"), moveDurationValue: document.querySelector("#moveDurationValue"),
   easing: document.querySelector("#easing"), shuffle: document.querySelector("#shuffleButton"), stageStatus: document.querySelector("#stageStatus"), canvasMessage: document.querySelector("#canvasMessage"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"), outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
@@ -17,8 +17,19 @@ const context = elements.canvas.getContext("2d");
 const state = { image: null, imageName: "sample-slices.png", imageBytes: 0, imageUrl: "", layout: "vertical", seed: Date.now(), pieces: [] };
 let player = null;
 
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({ ranks: state.pieces.map(rankFor), interval: sliceStartInterval(), moveTime: sliceMoveTime() }),
+  unit: "枚",
+  onChange() {
+    player.reset();
+    saveSettings();
+    render();
+  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
-  MotionStorage.write(SLICE_SETTINGS_KEY, { layout: state.layout, seed: state.seed, imageFit: elements.imageFit.value, columns: elements.columns.value, rows: elements.rows.value, gap: elements.gap.value, backgroundColor: elements.backgroundColor.value, fade: elements.fade.checked, direction: elements.direction.value, order: elements.order.value, specifiedOrder: orderPicker.getOrder(), distance: elements.distance.value, stagger: elements.stagger.value, duration: elements.duration.value, moveDuration: elements.moveDuration.value, easing: elements.easing.value, previewSpeed: elements.previewSpeed.value, imageTime: elements.imageTime.value, outputSize: elements.outputSize.value });
+  MotionStorage.write(SLICE_SETTINGS_KEY, { layout: state.layout, seed: state.seed, imageFit: elements.imageFit.value, columns: elements.columns.value, rows: elements.rows.value, gap: elements.gap.value, backgroundColor: elements.backgroundColor.value, fade: elements.fade.checked, direction: elements.direction.value, order: elements.order.value, specifiedOrder: orderPicker.getOrder(), distance: elements.distance.value, startInterval: elements.startInterval.value, moveDuration: elements.moveDuration.value, easing: elements.easing.value, previewSpeed: elements.previewSpeed.value, imageTime: elements.imageTime.value, outputSize: elements.outputSize.value, finish: finish.values() });
 }
 
 function restoreSettings() {
@@ -26,9 +37,10 @@ function restoreSettings() {
   if (!settings || typeof settings !== "object") return;
   if (["vertical", "horizontal", "grid"].includes(settings.layout)) state.layout = settings.layout;
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
-  ["imageFit", "columns", "rows", "gap", "backgroundColor", "direction", "order", "distance", "stagger", "duration", "moveDuration", "easing", "previewSpeed", "imageTime", "outputSize"].forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
+  ["imageFit", "columns", "rows", "gap", "backgroundColor", "direction", "order", "distance", "startInterval", "moveDuration", "easing", "previewSpeed", "imageTime", "outputSize"].forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.specifiedOrder)) orderPicker.setOrder(settings.specifiedOrder.map(Number).filter(Number.isInteger));
   if (typeof settings.fade === "boolean") elements.fade.checked = settings.fade;
+  if (!finish.restore(settings, settings.duration)) state.legacyTiming = settings;
 }
 
 function shuffleRanks(length, random) {
@@ -82,18 +94,25 @@ function rankFor(piece) {
 }
 
 function sliceMoveTime() {
-  return MotionToolkit.clamp(Number(elements.moveDuration.value), 0.1, Number(elements.duration.value));
+  return Math.max(0.1, Number(elements.moveDuration.value));
 }
 
 function sliceStartInterval() {
   if (elements.order.value === "simultaneous" || state.pieces.length <= 1) return 0;
-  const maxRank = Math.max(1, ...state.pieces.map(rankFor));
-  return Math.max(0, Number(elements.duration.value) - sliceMoveTime()) * Number(elements.stagger.value) / 100 / maxRank;
+  return Number(elements.startInterval.value);
+}
+
+// Older settings spread the starts over a share of the overall length.
+function migrateLegacyTiming() {
+  const { duration, stagger } = state.legacyTiming || {};
+  state.legacyTiming = null;
+  if (!Number.isFinite(Number(duration)) || !Number.isFinite(Number(stagger))) return;
+  const spread = Math.max(0, Number(duration) - sliceMoveTime()) * Number(stagger) / 100;
+  elements.startInterval.value = String(spread / Math.max(1, ...state.pieces.map(rankFor)));
 }
 
 function amountFor(piece, progress) {
-  const delay = sliceStartInterval() * rankFor(piece);
-  const local = MotionToolkit.clamp((progress * Number(elements.duration.value) - delay) / sliceMoveTime(), 0, 1);
+  const local = MotionToolkit.clamp((progress * finish.end() - finish.delay(rankFor(piece))) / sliceMoveTime(), 0, 1);
   return MotionToolkit.ease(local, elements.easing.value);
 }
 
@@ -153,24 +172,23 @@ function render(progress = player?.state.playhead || 0) {
 }
 
 function updateLabels(progress = player?.state.playhead || 0) {
+  finish.update();
   elements.layoutButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.layout === state.layout));
   elements.rowsControl.hidden = state.layout !== "grid";
   elements.columnsLabel.textContent = state.layout === "grid" ? "列数" : "分割数";
   elements.columnsValue.value = elements.columns.value; elements.rowsValue.value = elements.rows.value; elements.gapValue.value = `${elements.gap.value} px`;
-  elements.distanceValue.value = `${elements.distance.value}%`; elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
-  elements.moveDuration.max = elements.duration.value;
-  if (Number(elements.moveDuration.value) > Number(elements.duration.value)) elements.moveDuration.value = elements.duration.value;
+  elements.distanceValue.value = `${elements.distance.value}%`;
   const moveTime = sliceMoveTime(); const interval = sliceStartInterval();
   elements.moveDurationValue.value = `${moveTime.toFixed(1)} 秒 / ${Math.round(moveTime * 60)}f`;
-  elements.staggerValue.value = elements.order.value === "simultaneous" ? "同時" : `${elements.stagger.value}% · ${interval.toFixed(2)}秒 / ${Math.round(interval * 60)}f`;
-  elements.stagger.disabled = elements.order.value === "simultaneous";
+  elements.startIntervalValue.value = elements.order.value === "simultaneous" ? "同時" : `${interval.toFixed(2)} 秒 / ${Math.round(interval * 60)}f`;
+  elements.startInterval.disabled = elements.order.value === "simultaneous";
   elements.pieceCount.value = `${state.pieces.length}枚`; elements.backgroundColor.nextElementSibling.value = elements.backgroundColor.value.toUpperCase();
   const names = { vertical: "縦分割", horizontal: "横分割", grid: "グリッド" };
   const fixed = state.pieces.filter((piece) => amountFor(piece, progress) >= 0.999).length;
   elements.stageStatus.textContent = `${fixed} / ${state.pieces.length}枚 確定 · ${names[state.layout]}`;
 }
 
-player = MotionToolkit.createPlayer({ canvas: elements.canvas, getDuration: () => elements.duration.value, isReady: () => Boolean(state.image), render, onUpdate: updateLabels, onControlChange: saveSettings, getFileBase: () => `${state.imageName.replace(/\.[^.]+$/, "")}-slice-motion` });
+player = MotionToolkit.createPlayer({ canvas: elements.canvas, getDuration: () => finish.end(), finish, isReady: () => Boolean(state.image), render, onUpdate: updateLabels, onControlChange: saveSettings, getFileBase: () => `${state.imageName.replace(/\.[^.]+$/, "")}-slice-motion` });
 
 function makeSample() {
   const canvas = document.createElement("canvas"); canvas.width = 1200; canvas.height = 750; const ctx = canvas.getContext("2d");
@@ -222,7 +240,7 @@ elements.fileSummary.addEventListener("drop", (event) => handleImageFile(event.d
 elements.sample.addEventListener("click", async () => setImage(await makeSample(), "sample-slices.png"));
 elements.layoutButtons.forEach((button) => button.addEventListener("click", () => { state.layout = button.dataset.layout; state.seed = Date.now(); rebuildPieces(); player.reset(); saveSettings(); render(); }));
 [elements.columns, elements.rows].forEach((control) => control.addEventListener("input", () => { rebuildPieces(); player.reset(); saveSettings(); render(); }));
-[elements.gap, elements.distance, elements.stagger, elements.duration, elements.moveDuration].forEach((control) => control.addEventListener("input", () => { player.reset(); updateLabels(); saveSettings(); render(); }));
+[elements.gap, elements.distance, elements.startInterval, elements.moveDuration].forEach((control) => control.addEventListener("input", () => { player.reset(); updateLabels(); saveSettings(); render(); }));
 [elements.imageFit, elements.direction, elements.order, elements.easing].forEach((control) => control.addEventListener("change", () => { if (control === elements.order) rebuildPieces(); syncOrderPicker(); player.reset(); saveSettings(); render(); }));
 document.querySelector("#orderPickerAllButton").addEventListener("click", () => orderPicker.selectAll());
 document.querySelector("#orderPickerClearButton").addEventListener("click", () => orderPicker.clear());
@@ -230,4 +248,4 @@ document.querySelector("#orderPickerClearButton").addEventListener("click", () =
 elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPieces(); player.reset(); saveSettings(); render(); player.showToast("確定順と方向をシャッフルしました"); });
 elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); player.reset(); saveSettings(); render(); });
 
-(async function init() { restoreSettings(); MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); rebuildPieces(); updateLabels(); render(); await setImage(await makeSample(), "sample-slices.png"); })();
+(async function init() { restoreSettings(); MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); rebuildPieces(); migrateLegacyTiming(); updateLabels(); render(); await setImage(await makeSample(), "sample-slices.png"); })();

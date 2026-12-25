@@ -27,15 +27,23 @@ let player = null;
 const TAU = Math.PI * 2;
 const SETTING_CONTROLS = ["layers", "scale", "warp", "contrast", "resolution", "colorCount", "blend", "repeat", "cycles", "grain", "duration", "previewSpeed", "imageTime", "outputSize"];
 
+const finish = MotionFinish.createFinish({
+  getLoop: () => ({ length: Number(elements.duration.value) }),
+  onChange: () => refresh(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
   const settings = { seed: state.seed, colors: colorInputs.map((input) => input.value) };
   SETTING_CONTROLS.forEach((name) => { settings[name] = elements[name].value; });
+  settings.finish = finish.values();
   MotionStorage.write(NOISE_PLASMA_SETTINGS_KEY, settings);
 }
 
 function restoreSettings() {
   const settings = MotionStorage.read(NOISE_PLASMA_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
+  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -70,6 +78,11 @@ function ensureBuffer(width, height) {
 }
 
 function render(playhead = player?.state.playhead || 0) {
+  draw(playhead);
+  finish.paint(context, playhead * Number(elements.duration.value));
+}
+
+function draw(playhead) {
   const width = elements.canvas.width;
   const height = elements.canvas.height;
   const step = Number(elements.resolution.value);
@@ -144,8 +157,9 @@ player = MotionToolkit.createPlayer({
   render,
   onUpdate: updateLabels,
   onControlChange: saveSettings,
+  finish,
   getFileBase: () => "noise-plasma",
-  loop: true,
+  get loop() { return finish.isLoop(); },
 });
 
 function refresh({ rebuild = false } = {}) {
@@ -167,5 +181,5 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
   rebuildWaves();
   updateLabels();
-  player.setProgress(Number(elements.imageTime.value) / Math.max(0.1, Number(elements.duration.value)));
+  player.seek(Number(elements.imageTime.value));
 })();

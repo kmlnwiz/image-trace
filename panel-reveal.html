@@ -51,7 +51,7 @@ TYPE PANEL 1</textarea>
 
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="復帰順と出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>表へ戻す順番</h2></div>
+          <div class="section-heading"><h2>途中</h2></div>
           <div class="field-row select-row"><label for="orderMode">順番</label><select id="orderMode"><option value="type" selected>文字種ごと</option><option value="specified">指定</option><option value="random">ランダム</option></select></div>
           <p id="orderHint" class="field-hint">文章に最初に現れた文字種から、同じ文字種のパネルをまとめて戻します。</p>
           <div id="specifiedOrderEditor" class="order-picker" hidden>
@@ -60,14 +60,18 @@ TYPE PANEL 1</textarea>
             <div class="order-picker-actions"><button id="sequenceOrderButton" type="button">左から設定</button><button id="clearOrderButton" type="button">すべて解除</button></div>
           </div>
           <button id="shuffleButton" class="button button-accent" type="button" hidden><span aria-hidden="true">↝</span>順番をシャッフル</button>
+          <label class="field-row" for="flipDuration"><span>1枚の反転時間</span><output id="flipDurationValue">0.8 秒</output></label><input id="flipDuration" class="range" type="range" min="0.2" max="3" step="0.1" value="0.8" />
+          <label class="field-row" for="startInterval"><span>めくり始めの間隔</span><output id="startIntervalValue">1.10 秒 / 66f</output></label><input id="startInterval" class="range" type="range" min="0" max="5" step="0.01" value="1.1" />
+          <div class="field-row select-row"><label for="easing">めくり方</label><select id="easing"><option value="linear">一定</option><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option></select></div>
         </section>
 
-        <section class="control-section">
-          <div class="section-heading"><h2>反転</h2></div>
-          <label class="field-row" for="duration"><span>全体時間</span><output id="durationValue" class="meta-value">5.0 秒</output></label><input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="5" />
-          <label class="field-row" for="flipDuration"><span>1枚の反転時間</span><output id="flipDurationValue">0.8 秒</output></label><input id="flipDuration" class="range" type="range" min="0.2" max="3" step="0.1" value="0.8" />
-          <label class="field-row" for="settleSpan"><span>開始の時間差</span><output id="settleSpanValue">78%</output></label><input id="settleSpan" class="range" type="range" min="0" max="100" step="1" value="78" />
-          <div class="field-row select-row"><label for="easing">めくり方</label><select id="easing"><option value="linear">一定</option><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option></select></div>
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishShare"><span>仕上げの範囲</span><output id="finishShareValue">30%</output></label><input id="finishShare" class="range" type="range" min="5" max="100" step="1" value="30" />
+          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <p id="finishSummary" class="field-hint"></p>
         </section>
 
         <section class="control-section export-section">
@@ -81,6 +85,6 @@ TYPE PANEL 1</textarea>
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="motion-storage.js"></script>
-    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-fonts.js"></script><script src="panel-reveal.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-fonts.js"></script><script src="panel-reveal.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

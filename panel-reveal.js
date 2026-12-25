@@ -32,12 +32,10 @@ const elements = {
   sequenceOrder: document.querySelector("#sequenceOrderButton"),
   clearOrder: document.querySelector("#clearOrderButton"),
   shuffle: document.querySelector("#shuffleButton"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
   flipDuration: document.querySelector("#flipDuration"),
   flipDurationValue: document.querySelector("#flipDurationValue"),
-  settleSpan: document.querySelector("#settleSpan"),
-  settleSpanValue: document.querySelector("#settleSpanValue"),
+  startInterval: document.querySelector("#startInterval"),
+  startIntervalValue: document.querySelector("#startIntervalValue"),
   easing: document.querySelector("#easing"),
   previewSpeed: document.querySelector("#previewSpeed"),
   imageTime: document.querySelector("#imageTime"),
@@ -70,6 +68,17 @@ const TYPE_INFO = Object.freeze({
 });
 
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
+
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({ ranks: state.panels.length ? ranksForCurrentMode() : [], interval: Number(elements.startInterval.value), moveTime: panelFlipTime() }),
+  unit: "枚",
+  onChange: () => resetAndRender(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
+function panelFlipTime() {
+  return Math.max(0.01, Number(elements.flipDuration.value));
+}
 
 function fontFamily() {
   if (state.localFontFamily) return `"${state.localFontFamily}", sans-serif`;
@@ -209,13 +218,13 @@ function saveSettings() {
     orderMode: elements.orderMode.value,
     specifiedOrder: state.specifiedOrder,
     seed: state.seed,
-    duration: elements.duration.value,
     flipDuration: elements.flipDuration.value,
-    settleSpan: elements.settleSpan.value,
+    startInterval: elements.startInterval.value,
     easing: elements.easing.value,
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
   });
 }
 
@@ -223,10 +232,11 @@ function restoreSettings() {
   const settings = MotionStorage.read(PANEL_REVEAL_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return null;
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
-  ["backMode", "panelGap", "cornerRadius", "fontStyle", "fontSize", "panelColor", "textColor", "settledColor", "backgroundColor", "orderMode", "duration", "flipDuration", "settleSpan", "easing", "previewSpeed", "imageTime", "outputSize"]
+  ["backMode", "panelGap", "cornerRadius", "fontStyle", "fontSize", "panelColor", "textColor", "settledColor", "backgroundColor", "orderMode", "flipDuration", "startInterval", "easing", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.specifiedOrder)) state.specifiedOrder = settings.specifiedOrder.map(Number).filter(Number.isInteger);
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
+  if (!finish.restore(settings, settings.duration)) state.legacyTiming = settings;
   state.lastFontStyle = elements.fontStyle.value;
   return settings;
 }
@@ -263,14 +273,18 @@ function ranksForCurrentMode() {
   return state.randomRanks;
 }
 
+// Older settings spread the starts over a share of the overall length.
+function migrateLegacyTiming() {
+  const { duration, settleSpan } = state.legacyTiming || {};
+  state.legacyTiming = null;
+  if (!Number.isFinite(Number(duration)) || !Number.isFinite(Number(settleSpan))) return;
+  const spread = Math.max(0, Number(duration) - panelFlipTime()) * Number(settleSpan) / 100;
+  elements.startInterval.value = String(spread / Math.max(1, ...ranksForCurrentMode()));
+}
+
 function flipAmount(panel, progress) {
   const ranks = ranksForCurrentMode();
-  const maxRank = Math.max(0, ...ranks);
-  const total = Number(elements.duration.value);
-  const flipTime = Math.min(Number(elements.flipDuration.value), total);
-  const delayWindow = Math.max(0, total - flipTime) * Number(elements.settleSpan.value) / 100;
-  const startTime = maxRank ? ranks[panel.index] / maxRank * delayWindow : 0;
-  const local = MotionToolkit.clamp((progress * total - startTime) / Math.max(0.01, flipTime), 0, 1);
+  const local = MotionToolkit.clamp((progress * finish.end() - finish.delay(ranks[panel.index])) / panelFlipTime(), 0, 1);
   return MotionToolkit.ease(local, elements.easing.value);
 }
 
@@ -402,16 +416,15 @@ function updateOrderUI() {
 }
 
 function updateLabels(progress = player?.state.playhead || 0) {
+  finish.update();
   elements.characterCount.value = `${state.lines.flat().length} / 24`;
   elements.typeLegend.hidden = elements.backMode.value !== "type";
   elements.panelGapValue.value = `${elements.panelGap.value} px`;
   elements.cornerRadiusValue.value = `${elements.cornerRadius.value} px`;
   elements.fontSizeValue.value = `${elements.fontSize.value} px`;
-  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
-  elements.flipDuration.max = String(Math.min(3, Number(elements.duration.value)));
-  if (Number(elements.flipDuration.value) > Number(elements.flipDuration.max)) elements.flipDuration.value = elements.flipDuration.max;
   elements.flipDurationValue.value = `${Number(elements.flipDuration.value).toFixed(1)} 秒`;
-  elements.settleSpanValue.value = `${elements.settleSpan.value}%`;
+  const interval = Number(elements.startInterval.value);
+  elements.startIntervalValue.value = `${interval.toFixed(2)} 秒 / ${Math.round(interval * 60)}f`;
   [elements.panelColor, elements.textColor, elements.settledColor, elements.backgroundColor]
     .forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });
   updateOrderUI();
@@ -444,7 +457,8 @@ updateFontUI();
 
 player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
-  getDuration: () => elements.duration.value,
+  getDuration: () => finish.end(),
+  finish,
   isReady: () => state.panels.length + state.blankPanels.length > 0,
   render,
   onUpdate: updateLabels,
@@ -454,7 +468,7 @@ player = MotionToolkit.createPlayer({
 
 elements.textInput.addEventListener("input", () => { sanitizeTextInput(); rebuildPanels(); resetAndRender(); });
 elements.backMode.addEventListener("change", resetAndRender);
-[elements.panelGap, elements.cornerRadius, elements.fontSize, elements.duration, elements.flipDuration, elements.settleSpan]
+[elements.panelGap, elements.cornerRadius, elements.fontSize, elements.flipDuration, elements.startInterval]
   .forEach((control) => control.addEventListener("input", resetAndRender));
 [elements.orderMode, elements.easing].forEach((control) => control.addEventListener("change", resetAndRender));
 elements.sequenceOrder.addEventListener("click", () => {
@@ -490,6 +504,7 @@ elements.outputSize.addEventListener("change", () => {
 [elements.panelColor, elements.textColor, elements.settledColor, elements.backgroundColor]
   .forEach((control) => control.addEventListener("input", resetAndRender));
 
+migrateLegacyTiming();
 updateLabels();
 render();
 restoreLocalFont(restoredSettings);

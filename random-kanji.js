@@ -17,6 +17,7 @@ const elements = {
   dataStatus: document.querySelector("#dataStatus"),
   strokeCount: document.querySelector("#strokeCount"),
   duration: document.querySelector("#duration"),
+  finishDurationControl: document.querySelector("#finishDurationControl"),
   durationValue: document.querySelector("#durationValue"),
   strokesPerStep: document.querySelector("#strokesPerStep"),
   strokesPerStepValue: document.querySelector("#strokesPerStepValue"),
@@ -73,6 +74,26 @@ const state = {
   loadController: null,
 };
 
+const finish = MotionFinish.createFinish({
+  getPlan() {
+    const finishStart = Number(elements.duration.value);
+    return { end: finishStart + (finish.mode() === "none" ? 0 : finish.duration()), finishStart, continues: true };
+  },
+  onChange() {
+    saveSettings();
+    updateUI();
+  },
+  seek(seconds, thenPlay) {
+    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
+    stopPlayback();
+    if (thenPlay) startPlayback();
+  },
+});
+
+function contentSeconds(progress) {
+  return finish.contentAt(clamp(progress, 0, 1) * getTotalDuration());
+}
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -106,6 +127,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
   });
 }
 
@@ -132,6 +154,8 @@ function restoreSettings() {
   Object.entries(controls).forEach(([name, control]) => {
     MotionStorage.restoreControl(control, settings[name]);
   });
+  // Clips made before the finish existed ended on whatever group came last.
+  if (!finish.restore(settings, settings.duration)) document.querySelector("#finishMode").value = "none";
   if (typeof settings.autoShuffle === "boolean") {
     elements.autoShuffle.checked = settings.autoShuffle;
   }
@@ -286,7 +310,7 @@ function renderSequencePreview() {
 }
 
 function getTotalDuration() {
-  return Number(elements.duration.value);
+  return finish.total();
 }
 
 function syncTimingLimits() {
@@ -305,8 +329,9 @@ function syncTimingLimits() {
 
   elements.duration.value = String(clamp(Number(elements.duration.value), 1, MAX_DURATION));
   const duration = getTotalDuration();
-  elements.stepInterval.max = duration.toFixed(1);
-  elements.stepInterval.value = String(clamp(Number(elements.stepInterval.value), 0.1, duration));
+  const cycleTime = Number(elements.duration.value);
+  elements.stepInterval.max = cycleTime.toFixed(1);
+  elements.stepInterval.value = String(clamp(Number(elements.stepInterval.value), 0.1, cycleTime));
   elements.imageTime.max = String(duration);
   elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
   elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
@@ -381,11 +406,10 @@ function drawStroke(stroke, alpha = 1) {
 
 function groupAmounts(progress) {
   const interval = Number(elements.stepInterval.value);
-  const cursor = clamp(progress, 0, 1) * getTotalDuration();
+  const cursor = contentSeconds(progress);
   const isInstant = elements.revealStyle.value === "instant";
   const fadeDuration = Math.min(0.35, Math.max(0.08, interval * 0.3));
   return state.groups.map((_, index) => {
-    if (progress >= 1) return 1;
     const elapsed = cursor - index * interval;
     return isInstant ? Number(elapsed >= 0) : clamp(elapsed / fadeDuration, 0, 1);
   });
@@ -393,9 +417,28 @@ function groupAmounts(progress) {
 
 function activeGroupIndex(progress = state.playhead) {
   if (!state.groups.length) return -1;
-  if (progress >= 1) return state.groups.length - 1;
-  const cursor = clamp(progress, 0, 1) * getTotalDuration();
+  const cursor = contentSeconds(progress);
   return clamp(Math.floor(cursor / Number(elements.stepInterval.value)), 0, state.groups.length - 1);
+}
+
+// How visible each stroke is: first what the shuffled groups show, then the
+// finish filling in whatever is still missing.
+function strokeAmounts(progress) {
+  const shown = state.strokes.map(() => 0);
+  const groups = groupAmounts(progress);
+  const active = activeGroupIndex(progress);
+  const cumulative = elements.displayMode.value !== "replace";
+  state.groups.forEach((group, index) => {
+    const visible = cumulative ? group.cycle === state.groups[active].cycle && index <= active : index === active;
+    if (visible) group.strokes.forEach((stroke) => { shown[stroke] = groups[index]; });
+  });
+  const local = (contentSeconds(progress) - Number(elements.duration.value)) / finish.duration();
+  if (local <= 0 || finish.mode() === "none") return shown;
+  const missing = shown.flatMap((amount, index) => (amount > 0 ? [] : [index]));
+  missing.forEach((stroke, order) => {
+    shown[stroke] = clamp(finish.mode() === "order" ? local * missing.length - order : local, 0, 1);
+  });
+  return shown;
 }
 
 function render(progress = state.playhead) {
@@ -411,18 +454,7 @@ function render(progress = state.playhead) {
       state.strokes.forEach((stroke) => drawStroke(stroke, guideOpacity));
     }
 
-    const amounts = groupAmounts(progress);
-    if (elements.displayMode.value === "replace") {
-      const active = activeGroupIndex(progress);
-      state.groups[active]?.strokes.forEach((strokeIndex) => drawStroke(state.strokes[strokeIndex], amounts[active]));
-    } else {
-      const active = activeGroupIndex(progress);
-      const activeCycle = state.groups[active]?.cycle;
-      state.groups.forEach((group, groupIndex) => {
-        if (group.cycle !== activeCycle || groupIndex > active || amounts[groupIndex] <= 0) return;
-        group.strokes.forEach((strokeIndex) => drawStroke(state.strokes[strokeIndex], amounts[groupIndex]));
-      });
-    }
+    strokeAmounts(progress).forEach((amount, index) => { if (amount > 0) drawStroke(state.strokes[index], amount); });
   }
   context.restore();
 }
@@ -438,10 +470,12 @@ function updateSequenceProgress() {
 }
 
 function updateUI() {
+  finish.update();
   const duration = getTotalDuration();
   const hasData = state.strokes.length > 0;
   elements.strokeCount.value = hasData ? `${state.strokes.length} 画` : "— 画";
-  elements.durationValue.value = `${duration.toFixed(1)} 秒`;
+  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
+  elements.finishDurationControl.hidden = finish.mode() === "none";
   elements.strokesPerStepValue.value = `${elements.strokesPerStep.value} 画`;
   elements.stepIntervalValue.value = `${Number(elements.stepInterval.value).toFixed(1)} 秒`;
   const cycleCount = hasData ? state.groups[state.groups.length - 1].cycle + 1 : 0;
@@ -472,8 +506,9 @@ function updateUI() {
     const numbers = group.strokes
       .map((strokeIndex) => `第${state.strokes[strokeIndex].number}画`)
       .join("・");
-    const prefix = state.playhead >= 1 ? "終了" : `${group.cycle + 1}巡目`;
-    elements.stageStatus.textContent = `${prefix} · ${group.position + 1}/${group.cycleLength}セット · ${numbers}`;
+    const finishing = contentSeconds(state.playhead) >= Number(elements.duration.value);
+    const prefix = `${group.cycle + 1}巡目`;
+    elements.stageStatus.textContent = finishing ? "仕上げ" : `${prefix} · ${group.position + 1}/${group.cycleLength}セット · ${numbers}`;
   }
   updateSequenceProgress();
 }

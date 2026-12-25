@@ -53,17 +53,13 @@ const elements = {
   showNumbers: document.querySelector("#showNumbers"),
   holePicker: document.querySelector("#holePicker"),
   holeLabel: document.querySelector("#holeLabel"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
   moveCount: document.querySelector("#moveCount"),
   moveCountValue: document.querySelector("#moveCountValue"),
   moveDuration: document.querySelector("#moveDuration"),
   moveDurationValue: document.querySelector("#moveDurationValue"),
   moveInterval: document.querySelector("#moveInterval"),
   moveIntervalValue: document.querySelector("#moveIntervalValue"),
-  requiredTime: document.querySelector("#requiredTime"),
   easing: document.querySelector("#easing"),
-  matchDuration: document.querySelector("#matchDurationButton"),
   shuffle: document.querySelector("#shuffleButton"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
@@ -92,6 +88,13 @@ const state = {
 // of it that belongs to that tile, so a character and a photo take one path.
 const sourceCanvas = document.createElement("canvas");
 const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
+
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({ ranks: state.moves.map((_, index) => index), interval: moveInterval(), moveTime: moveTime() }),
+  unit: "手",
+  onChange: () => resetAndRender(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
 
 function columns() {
   return Number(elements.gridColumns.value);
@@ -134,7 +137,6 @@ function saveSettings() {
     holeColor: elements.holeColor.value,
     showNumbers: elements.showNumbers.checked,
     holeIndex: holeIndex(),
-    duration: elements.duration.value,
     moveCount: elements.moveCount.value,
     moveDuration: elements.moveDuration.value,
     moveInterval: elements.moveInterval.value,
@@ -142,6 +144,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
     seed: state.seed,
   });
 }
@@ -156,12 +159,13 @@ function restoreSettings() {
     if (typeof settings[name] === "boolean") elements[name].checked = settings[name];
   });
   ["sourceMode", "fontStyle", "textColor", "imageFit", "gridColumns", "gridRows", "tileGap", "cornerRadius",
-    "backgroundColor", "holeColor", "duration", "moveCount", "moveDuration", "moveInterval", "easing",
+    "backgroundColor", "holeColor", "moveCount", "moveDuration", "moveInterval", "easing",
     "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (typeof settings.showNumbers === "boolean") elements.showNumbers.checked = settings.showNumbers;
   if (Number.isInteger(settings.holeIndex)) state.holeIndex = settings.holeIndex;
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
+  finish.restore(settings, settings.duration);
   state.lastFontStyle = elements.fontStyle.value;
   return settings;
 }
@@ -230,11 +234,6 @@ function moveInterval() {
   // Consecutive slides both need the hole, so a gap shorter than one slide
   // would put two tiles in the same cell. The interval never dips below it.
   return Math.max(moveTime(), Number(elements.moveInterval.value));
-}
-
-function requiredSeconds() {
-  if (!state.moves.length) return 0;
-  return (state.moves.length - 1) * moveInterval() + moveTime();
 }
 
 // Tile positions in grid coordinates at a given time. Moves are applied in
@@ -437,7 +436,7 @@ function render(playhead = 0) {
   const gap = Number(elements.tileGap.value);
   const radius = Number(elements.cornerRadius.value);
   const columnCount = columns();
-  const seconds = playhead * Number(elements.duration.value);
+  const seconds = playhead * finish.end();
 
   // The hole is painted first so tiles always slide over it.
   const hole = holeIndex();
@@ -527,11 +526,9 @@ function updateLabels() {
   elements.gridArea.value = `${columns()} × ${rows()}`;
   elements.tileGapValue.value = `${elements.tileGap.value} px`;
   elements.cornerRadiusValue.value = `${elements.cornerRadius.value} px`;
-  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   elements.moveCountValue.value = `${state.moves.length} 手`;
   elements.moveDurationValue.value = `${moveTime().toFixed(2)} 秒 / ${Math.round(moveTime() * 60)}f`;
   elements.moveIntervalValue.value = `${moveInterval().toFixed(2)} 秒 / ${Math.round(moveInterval() * 60)}f`;
-  elements.requiredTime.value = `必要 ${requiredSeconds().toFixed(1)} 秒`;
   elements.sourceMeta.textContent = { text: "文字", silhouette: "シルエット", tiles: "マスごと", image: "画像" }[elements.sourceMode.value];
   elements.inkColorRow.hidden = elements.sourceMode.value === "image" && !elements.imageSilhouette.checked;
   [elements.textColor, elements.backgroundColor, elements.holeColor]
@@ -545,7 +542,8 @@ function setMessage(message) {
 
 const player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
-  getDuration: () => Number(elements.duration.value),
+  getDuration: () => finish.end(),
+  finish,
   isReady: () => state.moves.length > 0 && (elements.sourceMode.value !== "image" || Boolean(state.image)),
   render,
   onControlChange: saveSettings,
@@ -704,14 +702,8 @@ elements.showNumbers.addEventListener("change", resetAndRender);
   resetAndRender();
 }));
 elements.moveCount.addEventListener("input", rebuildAndReset);
-[elements.duration, elements.moveDuration, elements.moveInterval].forEach((control) => control.addEventListener("input", resetAndRender));
+[elements.moveDuration, elements.moveInterval].forEach((control) => control.addEventListener("input", resetAndRender));
 elements.easing.addEventListener("change", resetAndRender);
-elements.matchDuration.addEventListener("click", () => {
-  const needed = clamp(Math.ceil(requiredSeconds() * 2) / 2, Number(elements.duration.min), Number(elements.duration.max));
-  elements.duration.value = String(needed);
-  elements.duration.dispatchEvent(new Event("input", { bubbles: true }));
-  player.showToast(`全体時間を${needed.toFixed(1)}秒にしました`);
-});
 elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
   rebuildAndReset();

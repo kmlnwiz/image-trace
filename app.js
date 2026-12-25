@@ -78,6 +78,19 @@ const state = {
   isExporting: false,
 };
 
+const finish = MotionFinish.createFinish({
+  getPlan: () => ({ end: Number(elements.duration.value) }),
+  onChange() {
+    saveOutlineSettings();
+    updateTimelineUI();
+  },
+  seek(seconds, thenPlay) {
+    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
+    stopPlayback();
+    if (thenPlay) startPlayback();
+  },
+});
+
 function saveOutlineSettings() {
   const activePreset = elements.presetButtons.find((button) => button.classList.contains("is-active"));
   MotionStorage.write(OUTLINE_SETTINGS_KEY, {
@@ -94,6 +107,7 @@ function saveOutlineSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
     preset: activePreset?.dataset.preset || null,
   });
 }
@@ -117,6 +131,7 @@ function restoreOutlineSettings() {
     outputSize: elements.outputSize,
   };
   Object.entries(controls).forEach(([name, control]) => MotionStorage.restoreControl(control, settings[name]));
+  finish.restore(settings, settings.duration);
   syncOutlineImageTime();
   MotionStorage.restoreControl(elements.imageTime, settings.imageTime);
 
@@ -134,7 +149,7 @@ function restoreOutlineSettings() {
 }
 
 function syncOutlineImageTime() {
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   elements.imageTime.max = String(duration);
   elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
   elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
@@ -178,7 +193,8 @@ function getRangeValues(progress) {
 }
 
 function updateTimelineUI() {
-  const duration = Number(elements.duration.value);
+  finish.update();
+  const duration = finish.total();
   elements.timeline.value = String(Math.round(state.playhead * 1000));
   elements.currentTime.value = formatTime(state.playhead * duration);
   elements.totalTime.value = formatTime(duration);
@@ -365,7 +381,7 @@ function render(progress = state.playhead) {
     context.restore();
   }
 
-  const range = getRangeValues(progress);
+  const range = getRangeValues(finish.contentAt(progress * finish.total()) / finish.end());
   const from = Math.min(range.tail, range.head) * state.totalLength / 100;
   const to = Math.max(range.tail, range.head) * state.totalLength / 100;
 
@@ -394,7 +410,7 @@ function render(progress = state.playhead) {
 
 function animate(timestamp) {
   if (!state.isPlaying) return;
-  const durationMs = Number(elements.duration.value) * 1000;
+  const durationMs = finish.total() * 1000;
   const speed = Number(elements.previewSpeed.value);
   const elapsed = (timestamp - state.startedAt) * speed;
   state.playhead = clamp(state.pausedAt + elapsed / durationMs, 0, 1);
@@ -555,7 +571,7 @@ async function exportVideo() {
     const blob = await MotionToolkit.renderWebm({
       format: wanted,
       canvas: elements.canvas,
-      totalFrames: Math.round(Number(elements.duration.value) * 60),
+      totalFrames: Math.round(finish.total() * 60),
       render(playhead) {
         state.playhead = playhead;
         render(playhead);
@@ -586,7 +602,7 @@ async function exportVideo() {
 function exportImage() {
   if (!state.contour.length) return;
   stopPlayback(false);
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   const seconds = state.playhead * duration;
   render(state.playhead);
   updateTimelineUI();
@@ -711,7 +727,7 @@ elements.duration.addEventListener("input", () => {
 });
 
 elements.imageTime.addEventListener("input", () => {
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   state.playhead = duration ? clamp(Number(elements.imageTime.value) / duration, 0, 1) : 0;
   stopPlayback();
   saveOutlineSettings();

@@ -388,6 +388,16 @@
   font-weight: 400;
 }
 
+.tool-page .tool-sidebar .section-heading .text-button {
+  padding: 3px 0;
+  border: 0;
+  color: var(--tool-accent, var(--accent));
+  font-size: var(--ui-note);
+  font-weight: 700;
+  background: transparent;
+  cursor: pointer;
+}
+
 .tool-page .format-badge {
   padding: 3px 7px;
   border: 1px solid var(--line);

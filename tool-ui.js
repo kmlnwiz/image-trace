@@ -56,7 +56,7 @@
     const tabs = document.createElement("div");
     tabs.className = "sidebar-tabs";
     tabs.setAttribute("role", "tablist");
-    const moves = right.querySelector("#duration");
+    const moves = right.querySelector(".finish-section");
     const buttons = [["left", "素材・見た目", left], ["right", moves ? "動き・出力" : "調整・出力", right]].map(([side, label, panel]) => {
       const button = document.createElement("button");
       button.type = "button";

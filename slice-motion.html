@@ -28,7 +28,7 @@
         <div class="transport"><button id="restartButton" class="icon-button transport-button" type="button" aria-label="先頭に戻る">↺</button><button id="playButton" class="play-button" type="button" aria-label="再生">▶</button><div class="timeline-block"><input id="timeline" class="range timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" /><div class="time-labels"><input id="currentTime" class="time-input" type="text" inputmode="decimal" aria-label="再生位置（分:秒）" value="0:00.0" /><output id="totalTime">0:05.0</output></div></div><label class="speed-control" for="previewSpeed"><span>速度</span><select id="previewSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div>
       </section>
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
-        <section class="control-section"><div class="section-heading"><h2>動き</h2></div>
+        <section class="control-section"><div class="section-heading"><h2>途中</h2></div>
           <div class="field-row select-row"><label for="direction">移動方向</label><select id="direction"><option value="alternate" selected>交互</option><option value="random">ランダム</option><option value="positive">正方向</option><option value="negative">逆方向</option><option value="center">中心から外側</option></select></div>
           <div class="field-row select-row"><label for="order">確定順</label><select id="order"><option value="sequence">順番</option><option value="center">中央から</option><option value="edges">両端から</option><option value="random" selected>ランダム</option><option value="specified">指定</option><option value="simultaneous">同時</option></select></div>
           <div id="orderPickerEditor" class="order-picker" hidden>
@@ -38,12 +38,20 @@
             <p class="field-hint">クリックした順に確定します。未指定の断片は、その後に順番で確定します。</p>
           </div>
           <label class="field-row" for="distance"><span>移動距離</span><output id="distanceValue">75%</output></label><input id="distance" class="range" type="range" min="10" max="140" step="1" value="75" />
-          <label class="field-row" for="duration"><span>全体時間</span><output id="durationValue">5.0 秒</output></label><input id="duration" class="range" type="range" min="0.5" max="90" step="0.5" value="5" />
           <label class="field-row" for="moveDuration"><span>1枚の移動時間</span><output id="moveDurationValue">2.0 秒 / 120f</output></label><input id="moveDuration" class="range" type="range" min="0.1" max="5" step="0.1" value="2" />
-          <label class="field-row" for="stagger"><span>開始の時間差</span><output id="staggerValue">64% · 0.17秒 / 10f</output></label><input id="stagger" class="range" type="range" min="0" max="100" step="1" value="64" />
+          <label class="field-row" for="startInterval"><span>確定の間隔</span><output id="startIntervalValue">0.17 秒 / 10f</output></label><input id="startInterval" class="range" type="range" min="0" max="5" step="0.01" value="0.17" />
           <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">減速</option><option value="backOut">少し弾む</option><option value="linear">一定</option></select></div>
           <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>順番をシャッフル</button>
         </section>
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishShare"><span>仕上げの範囲</span><output id="finishShareValue">30%</output></label><input id="finishShare" class="range" type="range" min="5" max="100" step="1" value="30" />
+          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <p id="finishSummary" class="field-hint"></p>
+        </section>
+
         <section class="control-section export-section"><div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
           <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">2.5 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="5" step="0.1" value="2.5" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
@@ -51,6 +59,6 @@
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="motion-storage.js"></script>
-    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-order.js"></script><script src="slice-motion.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-order.js"></script><script src="slice-motion.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

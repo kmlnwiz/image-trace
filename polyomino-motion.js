@@ -48,8 +48,6 @@ const elements = {
   fontClear: document.querySelector("#fontClearButton"),
   textColor: document.querySelector("#textColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
   moveDuration: document.querySelector("#moveDuration"),
   moveDurationValue: document.querySelector("#moveDurationValue"),
   returnOrder: document.querySelector("#returnOrder"),
@@ -98,6 +96,21 @@ const orderPicker = MotionOrder.createOrderPicker({
   editor: elements.orderEditor,
   onChange: () => resetAndRender(),
 });
+
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({
+    ranks: state.pieces.filter((piece) => !state.fixedPieceIds.has(piece.id)).map(pieceRank),
+    interval: pieceStartInterval(),
+    moveTime: pieceMoveTime(),
+  }),
+  unit: "ミノ",
+  onChange: () => resetAndRender(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
+function pieceMoveTime() {
+  return Math.max(0.1, Number(elements.moveDuration.value));
+}
 
 function updateFontUI() {
   elements.fontFileName.textContent = state.localFontName || "端末内のフォント";
@@ -324,7 +337,6 @@ function saveSettings() {
     localFontName: state.localFontName,
     textColor: elements.textColor.value,
     backgroundColor: elements.backgroundColor.value,
-    duration: elements.duration.value,
     moveDuration: elements.moveDuration.value,
     returnOrder: elements.returnOrder.value,
     startInterval: elements.stagger.value,
@@ -333,6 +345,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
     fixedPieceIds: [...state.fixedPieceIds],
     specifiedOrder: orderPicker.getOrder(),
   });
@@ -342,7 +355,7 @@ function restoreSettings() {
   const settings = MotionStorage.read(POLYOMINO_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return null;
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
-  ["gridType", "gridColumns", "gridRows", "hexSide", "palette", "colorOrder", "fontStyle", "textColor", "backgroundColor", "duration", "moveDuration", "returnOrder", "easing", "previewSpeed", "imageTime", "outputSize"]
+  ["gridType", "gridColumns", "gridRows", "hexSide", "palette", "colorOrder", "fontStyle", "textColor", "backgroundColor", "moveDuration", "returnOrder", "easing", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => { if (elements[name]) MotionStorage.restoreControl(elements[name], settings[name]); });
   if (Number.isFinite(Number(settings.startInterval))) {
     MotionStorage.restoreControl(elements.stagger, settings.startInterval);
@@ -357,6 +370,7 @@ function restoreSettings() {
   if (Array.isArray(settings.specifiedOrder)) {
     orderPicker.setOrder(settings.specifiedOrder.map(Number).filter(Number.isInteger));
   }
+  finish.restore(settings, settings.duration);
   state.lastFontStyle = elements.fontStyle.value;
   return settings;
 }
@@ -794,11 +808,8 @@ function pieceRank(piece) {
 
 function pieceLocalProgress(piece, progress) {
   if (state.fixedPieceIds.has(piece.id)) return 1;
-  const simultaneous = elements.returnOrder.value === "simultaneous";
-  const total = Number(elements.duration.value);
-  const moveTime = Math.min(total, Math.max(0.1, Number(elements.moveDuration.value)));
-  const delay = simultaneous ? 0 : pieceStartInterval() * pieceRank(piece);
-  return MotionToolkit.clamp((progress * total - delay) / moveTime, 0, 1);
+  const delay = elements.returnOrder.value === "simultaneous" ? 0 : finish.delay(pieceRank(piece));
+  return MotionToolkit.clamp((progress * finish.end() - delay) / pieceMoveTime(), 0, 1);
 }
 
 function pieceStartInterval() {
@@ -1010,6 +1021,7 @@ function render(progress = player?.state.playhead || 0) {
 }
 
 function updateLabels(progress = player?.state.playhead || 0) {
+  finish.update();
   const area = boardArea();
   const size = minoSize();
   const pieceCount = area / size;
@@ -1025,9 +1037,6 @@ function updateLabels(progress = player?.state.playhead || 0) {
   summaryValues[1].textContent = pieceCount;
   summaryValues[2].textContent = area;
   elements.fixedPieceCount.value = `${state.fixedPieceIds.size} / ${pieceCount} 固定`;
-  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
-  elements.moveDuration.max = elements.duration.value;
-  if (Number(elements.moveDuration.value) > Number(elements.duration.value)) elements.moveDuration.value = elements.duration.value;
   syncStartIntervalLimit();
   const moveTime = Number(elements.moveDuration.value);
   elements.moveDurationValue.value = `${moveTime.toFixed(1)} 秒 / ${Math.round(moveTime * 60)}f`;
@@ -1059,8 +1068,8 @@ MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, ele
 updateMinoOptions(Number(restoredSettings?.minoSize || 5));
 rebuildPieces();
 if (state.legacyStaggerPercent !== null) {
-  const total = Number(elements.duration.value);
-  const moveTime = Math.min(total, Math.max(0.1, Number(elements.moveDuration.value)));
+  const total = Number(restoredSettings.duration) || 6;
+  const moveTime = Math.min(total, pieceMoveTime());
   const legacyWindow = Math.max(0, total - moveTime) * state.legacyStaggerPercent / 100;
   elements.stagger.value = String(legacyWindow / Math.max(1, state.pieces.length - 1));
   state.legacyStaggerPercent = null;
@@ -1070,7 +1079,8 @@ updateFontUI();
 
 player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
-  getDuration: () => elements.duration.value,
+  getDuration: () => finish.end(),
+  finish,
   isReady: () => state.pieces.length > 0,
   render,
   onUpdate: updateLabels,
@@ -1095,7 +1105,7 @@ elements.shuffle.addEventListener("click", () => {
   rebuildAndReset();
   player.showToast("ミノの形と初期配置をシャッフルしました");
 });
-[elements.duration, elements.moveDuration, elements.stagger]
+[elements.moveDuration, elements.stagger]
   .forEach((control) => control.addEventListener("input", resetAndRender));
 [elements.returnOrder, elements.easing]
   .forEach((control) => control.addEventListener("change", () => {

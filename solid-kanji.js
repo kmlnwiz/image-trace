@@ -25,9 +25,39 @@ const state = { mesh: null, localFontFamily: "", localFontName: "", lastFontStyl
 const SETTING_CONTROLS = ["layout", "letterGap", "fontStyle", "bold", "pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "faceColor", "sideColor",
   "backgroundColor", "cameraMode", "startElevation", "endElevation", "turns", "direction", "heading", "duration", "hold", "previewSpeed", "imageTime", "outputSize"];
 
+const finish = MotionFinish.createFinish({
+  getLoop() {
+    const length = Number(elements.duration.value);
+    const mode = elements.cameraMode.value;
+    // The bouncing camera lands at the top, half a loop further on.
+    const landing = mode === "loop" ? MotionPattern.secondsPastLoop(elements.pauseSpin.checked ? climbShare() : 0.5, length) : undefined;
+    return { length, landing };
+  },
+  // The one-way camera already ends at the top, so its finish is the rest there.
+  getPlan() {
+    const end = Number(elements.duration.value);
+    return elements.cameraMode.value === "once" ? { end, finishStart: end } : null;
+  },
+  onChange: () => refresh(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
+function holdSeconds() {
+  return Math.min(Number(elements.hold.value), Number(elements.duration.value) * MAX_HOLD_RATIO);
+}
+
+function holdShare() {
+  return holdSeconds() / Number(elements.duration.value);
+}
+
+function climbShare() {
+  return elements.cameraMode.value === "once" ? 1 : (1 - holdShare()) / 2;
+}
+
 function saveSettings() {
   const settings = { text: elements.textInput.value, pauseSpin: elements.pauseSpin.checked, localFontName: state.localFontName };
   SETTING_CONTROLS.forEach((name) => { settings[name] = elements[name].value; });
+  settings.finish = finish.values();
   MotionStorage.write(SOLID_KANJI_SETTINGS_KEY, settings);
 }
 
@@ -37,6 +67,11 @@ function restoreSettings() {
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
   if (typeof settings.pauseSpin === "boolean") elements.pauseSpin.checked = settings.pauseSpin;
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
+  if (!finish.restore(settings, elements.cameraMode.value === "once" ? settings.duration : null)) {
+    document.querySelector("#finishEnding").value = "loop";
+    // The rest at the top used to be part of the overall length.
+    if (elements.cameraMode.value === "once") elements.duration.value = String(Math.max(1, Number(elements.duration.value) - holdSeconds()));
+  }
   return settings;
 }
 
@@ -74,15 +109,18 @@ function cameraAt(playhead) {
   const turns = Number(elements.turns.value);
   const duration = Number(elements.duration.value);
   const position = mode === "once" ? playhead : MotionPattern.loopPhase(playhead, duration);
-  if (mode === "spin") return { elevation: end, spin: position * turns };
+  if (mode === "spin") {
+    // Counting the spin back from where it stops leaves the word readable there.
+    const rest = finish.isSlowing() ? MotionPattern.loopPhase(finish.landing() / duration, duration) : 0;
+    return { elevation: end, spin: (position - rest) * turns };
+  }
 
-  const hold = Math.min(Number(elements.hold.value) / duration, MAX_HOLD_RATIO);
   const peak = mode === "once" ? 1 : 0.5;
-  const climb = mode === "once" ? 1 - hold : (1 - hold) / 2;
+  const climb = climbShare();
   const falling = position > peak;
   const lift = MotionToolkit.clamp((falling ? 1 - position : position) / climb, 0, 1);
   const elevation = MotionToolkit.lerp(start, end, (1 - Math.cos(lift * Math.PI)) / 2);
-  if (!elements.pauseSpin.checked) return { elevation, spin: (position - peak) * turns };
+  if (mode === "loop" && !elements.pauseSpin.checked) return { elevation, spin: (position - peak) * turns };
   // Slows into the hold and speeds back up out of it, at matching speeds on
   // both sides of the loop point.
   const remaining = (1 - Math.sin(lift * Math.PI / 2)) * peak * turns;
@@ -102,6 +140,11 @@ function glyphPlacement(spin) {
 }
 
 function render(playhead) {
+  draw(playhead);
+  finish.paint(context, playhead * Number(elements.duration.value));
+}
+
+function draw(playhead) {
   const { width, height } = canvas;
   context.fillStyle = elements.backgroundColor.value;
   context.fillRect(0, 0, width, height);
@@ -145,7 +188,7 @@ function updateLabels() {
   elements.holdValue.value = `${Number(elements.hold.value).toFixed(1)} 秒`;
   elements.endElevationLabel.textContent = spinOnly ? "カメラの角度" : "終わりの角度";
   elements.startElevationControl.hidden = spinOnly;
-  elements.holdControl.hidden = spinOnly;
+  elements.holdControl.hidden = elements.cameraMode.value !== "loop";
   const message = !renderer ? "このブラウザではWebGLを使えないため、立体を表示できません"
     : !characters().length ? "漢字を入力してください"
       : !state.mesh ? "この文字は立体にできませんでした" : "";
@@ -159,7 +202,8 @@ const player = MotionToolkit.createPlayer({
   isReady: () => Boolean(renderer && state.mesh),
   render,
   // Read on every tick: the one-way camera should stop at the top, not restart.
-  get loop() { return elements.cameraMode.value !== "once"; },
+  get loop() { return elements.cameraMode.value !== "once" && finish.isLoop(); },
+  finish,
   onControlChange: saveSettings,
   getFileBase: () => `${characters().join("") || "kanji"}-solid`,
 });
@@ -263,7 +307,5 @@ state.lastFontStyle = elements.fontStyle.value;
 MotionToolkit.resizeOutputCanvas(canvas, elements.outputSize.value, elements.stageDimensions);
 rebuildMesh();
 updateLabels();
-player.state.playhead = MotionToolkit.clamp(Number(elements.imageTime.value) / Number(elements.duration.value), 0, 1);
-player.update();
-player.render();
+player.seek(Number(elements.imageTime.value));
 restoreLocalFont(restoredSettings);

@@ -132,6 +132,15 @@ const plans = new Map();
 const state = { image: null, imageToken: 0, imageName: "sample-pencil.png", imageBytes: 0, imageUrl: "", seed: Date.now(), strokes: [], bakedCount: 0, layerCount: 0, regionCount: 0, paletteCount: 0, fidelity: 0 };
 let player = null;
 
+const finish = MotionFinish.createFinish({
+  getPlan: () => ({ end: totalDuration() }),
+  onChange() {
+    player.reset();
+    refresh();
+  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
   MotionStorage.write(PENCIL_HATCH_SETTINGS_KEY, {
     seed: state.seed, imageFit: elements.imageFit.value,
@@ -141,7 +150,7 @@ function saveSettings() {
     paperColor: elements.paperColor.value, overlay: elements.overlay.value, order: elements.order.value,
     allocation: elements.allocation.value, duration: elements.duration.value,
     simultaneous: elements.simultaneous.value, easing: elements.easing.value, previewSpeed: elements.previewSpeed.value,
-    imageTime: elements.imageTime.value, outputSize: elements.outputSize.value,
+    imageTime: elements.imageTime.value, outputSize: elements.outputSize.value, finish: finish.values(),
   });
 }
 
@@ -151,6 +160,7 @@ function restoreSettings() {
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   ["imageFit", "roughness", "density", "pressure", "jitter", "overflow", "scratch", "blendMode", "angleMode", "baseAngle", "paperColor", "overlay", "order", "allocation", "duration", "simultaneous", "easing", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
+  finish.restore(settings, settings.duration);
 }
 
 function imageRect() {
@@ -1383,6 +1393,7 @@ function updateLabels(progress = player?.state.playhead || 0) {
 player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
   getDuration: () => elements.duration.value,
+  finish,
   isReady: () => Boolean(state.image),
   render,
   onUpdate: updateLabels,

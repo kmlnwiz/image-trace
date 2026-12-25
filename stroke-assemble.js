@@ -41,8 +41,6 @@ const elements = {
   guideOpacityValue: document.querySelector("#guideOpacityValue"),
   inkColor: document.querySelector("#inkColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
   moveDuration: document.querySelector("#moveDuration"),
   moveDurationValue: document.querySelector("#moveDurationValue"),
   settleMode: document.querySelector("#settleMode"),
@@ -97,7 +95,19 @@ const state = {
   controller: null,
   loadTimer: 0,
   legacyStaggerPercent: null,
+  legacyDuration: 6,
 };
+
+const finish = MotionFinish.createFinish({
+  getPieces: () => ({ ranks: state.pieces.map((_, index) => strokeRank(index)), interval: strokeStartInterval(), moveTime: strokeMoveTime() }),
+  onChange() {
+    player.reset();
+    saveSettings();
+    updateLabels();
+    render();
+  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
 
 function saveSettings() {
   MotionStorage.write(ASSEMBLE_SETTINGS_KEY, {
@@ -114,7 +124,6 @@ function saveSettings() {
     guideOpacity: elements.guideOpacity.value,
     inkColor: elements.inkColor.value,
     backgroundColor: elements.backgroundColor.value,
-    duration: elements.duration.value,
     moveDuration: elements.moveDuration.value,
     settleMode: elements.settleMode.value,
     startInterval: elements.stagger.value,
@@ -123,6 +132,7 @@ function saveSettings() {
     outputSize: elements.outputSize.value,
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
+    finish: finish.values(),
     specifiedOrder: state.pendingOrder || orderPicker.getOrder(),
   });
 }
@@ -135,16 +145,18 @@ function restoreSettings() {
     elements.character.value = state.character;
   }
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
-  const controls = ["regionSize", "rotation", "scaleVariation", "pieceGap", "grouping", "strokesPerPiece", "partCount", "guideOpacity", "inkColor", "backgroundColor", "duration", "moveDuration", "settleMode", "returnOrder", "easing", "outputSize", "previewSpeed", "imageTime"];
+  const controls = ["regionSize", "rotation", "scaleVariation", "pieceGap", "grouping", "strokesPerPiece", "partCount", "guideOpacity", "inkColor", "backgroundColor", "moveDuration", "settleMode", "returnOrder", "easing", "outputSize", "previewSpeed", "imageTime"];
   controls.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Number.isFinite(Number(settings.startInterval))) {
     MotionStorage.restoreControl(elements.stagger, settings.startInterval);
   } else if (Number.isFinite(Number(settings.stagger))) {
     state.legacyStaggerPercent = Number(settings.stagger);
+    state.legacyDuration = Number(settings.duration) || 6;
   }
   if (Array.isArray(settings.specifiedOrder)) {
     state.pendingOrder = settings.specifiedOrder.map(Number).filter(Number.isInteger);
   }
+  finish.restore(settings, settings.duration);
   if (Array.isArray(settings.manualGroups)) state.manualGroups = settings.manualGroups.map(Number);
 }
 
@@ -469,13 +481,15 @@ function strokeRank(index) {
   return 0;
 }
 
-function strokeMoveTime() {
-  const mode = elements.returnOrder.value;
-  const total = Number(elements.duration.value);
-  const maximum = elements.settleMode.value === "sequential" && mode !== "simultaneous"
+// One at a time means a piece has landed before the next one leaves.
+function strokeMoveLimit() {
+  return elements.settleMode.value === "sequential" && elements.returnOrder.value !== "simultaneous"
     ? Math.max(0.02, Number(elements.stagger.value))
-    : total;
-  return MotionToolkit.clamp(Number(elements.moveDuration.value), 0.02, Math.max(0.02, maximum));
+    : 6;
+}
+
+function strokeMoveTime() {
+  return MotionToolkit.clamp(Number(elements.moveDuration.value), 0.02, strokeMoveLimit());
 }
 
 function strokeStartInterval() {
@@ -495,7 +509,7 @@ function migrateLegacyStartInterval() {
     state.legacyStaggerPercent = null;
     return;
   }
-  const total = Number(elements.duration.value);
+  const total = state.legacyDuration;
   const moveTime = strokeMoveTime();
   const startWindow = Math.max(0, total - moveTime) * state.legacyStaggerPercent / 100;
   elements.stagger.value = String(startWindow / (state.pieces.length - 1));
@@ -504,8 +518,8 @@ function migrateLegacyStartInterval() {
 
 function strokeLocalProgress(index, progress) {
   const moveTime = strokeMoveTime();
-  const delay = strokeStartInterval() * strokeRank(index);
-  return MotionToolkit.clamp((progress * Number(elements.duration.value) - delay) / moveTime, 0, 1);
+  const delay = finish.delay(strokeRank(index));
+  return MotionToolkit.clamp((progress * finish.end() - delay) / moveTime, 0, 1);
 }
 
 function strokeAmount(index, progress) {
@@ -550,6 +564,7 @@ function render(progress = player?.state.playhead || 0) {
 }
 
 function updateLabels(progress = player?.state.playhead || 0) {
+  finish.update();
   elements.regionSizeValue.value = `${elements.regionSize.value}%`;
   elements.rotationValue.value = `${elements.rotation.value}°`;
   elements.scaleVariationValue.value = `${elements.scaleVariation.value}%`;
@@ -559,9 +574,7 @@ function updateLabels(progress = player?.state.playhead || 0) {
   elements.partCountControl.hidden = elements.grouping.value !== "part";
   elements.strokesPerPieceControl.hidden = elements.grouping.value !== "count";
   elements.guideOpacityValue.value = `${elements.guideOpacity.value}%`;
-  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
-  const sequentialMaximum = Math.max(0.02, Number(elements.stagger.value));
-  elements.moveDuration.max = String(elements.settleMode.value === "sequential" && elements.returnOrder.value !== "simultaneous" ? sequentialMaximum : elements.duration.value);
+  elements.moveDuration.max = String(strokeMoveLimit());
   if (Number(elements.moveDuration.value) > Number(elements.moveDuration.max)) elements.moveDuration.value = elements.moveDuration.max;
   syncStrokeStartIntervalLimit();
   const moveTime = strokeMoveTime();
@@ -579,7 +592,8 @@ function updateLabels(progress = player?.state.playhead || 0) {
 
 player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
-  getDuration: () => elements.duration.value,
+  getDuration: () => finish.end(),
+  finish,
   isReady: () => state.strokes.length && !state.loading,
   render,
   onUpdate: updateLabels,
@@ -682,7 +696,7 @@ elements.shuffle.addEventListener("click", () => {
   rebuildPlacement();
   player.showToast("初期配置をシャッフルしました");
 });
-[elements.guideOpacity, elements.duration, elements.moveDuration, elements.stagger].forEach((control) => control.addEventListener("input", () => {
+[elements.guideOpacity, elements.moveDuration, elements.stagger].forEach((control) => control.addEventListener("input", () => {
   player.reset();
   saveSettings();
   updateLabels();

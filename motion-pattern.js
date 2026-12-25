@@ -20,6 +20,12 @@
     return frac(Number(playhead) * (frames - 1) / frames);
   }
 
+  // Seconds past the end of a loop at which loopPhase reads `phase` again.
+  function secondsPastLoop(phase, duration) {
+    const frames = Math.max(2, Math.round(Math.max(0.1, Number(duration) || 0.1) * EXPORT_FPS));
+    return ((1 + phase) * frames / (frames - 1) - 1) * duration;
+  }
+
   // Every shape starts at 0 for a phase of 0 so switching between them never
   // jumps the animation.
   function wave01(shape, value) {
@@ -203,6 +209,7 @@
   window.MotionPattern = {
     frac,
     loopPhase,
+    secondsPastLoop,
     wave01,
     hexToRgb,
     mixRgb,

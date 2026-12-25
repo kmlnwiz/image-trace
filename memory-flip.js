@@ -15,7 +15,6 @@ const DEAL_COLUMN_INTERVAL = 0.18;
 const DEAL_ROW_INTERVAL = 0;
 const DEAL_MOVE_DURATION = 0.32;
 const DEAL_END_HOLD_SECONDS = 0.3;
-const END_HOLD_SECONDS = 0.45;
 
 const elements = {
   canvas: document.querySelector("#previewCanvas"),
@@ -42,8 +41,7 @@ const elements = {
   patternColor: document.querySelector("#patternColor"),
   settledColor: document.querySelector("#settledColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
+  finishDurationControl: document.querySelector("#finishDurationControl"),
   turnInterval: document.querySelector("#turnInterval"),
   turnIntervalValue: document.querySelector("#turnIntervalValue"),
   openLimit: document.querySelector("#openLimit"),
@@ -60,9 +58,7 @@ const elements = {
   holdDurationValue: document.querySelector("#holdDurationValue"),
   removeDuration: document.querySelector("#removeDuration"),
   removeDurationValue: document.querySelector("#removeDurationValue"),
-  requiredTime: document.querySelector("#requiredTime"),
   easing: document.querySelector("#easing"),
-  matchDuration: document.querySelector("#matchDurationButton"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
   stageStatus: document.querySelector("#stageStatus"),
@@ -90,6 +86,17 @@ const state = {
   localFontName: "",
   lastFontStyle: "sans",
 };
+
+const finish = MotionFinish.createFinish({
+  getPlan: () => ({ end: requiredSeconds(), finishStart: revealAllStart(), empty: !state.panels.length }),
+  onChange: () => rebuildAndReset(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
+// How long the last cards take to start turning, first to last.
+function revealSpread() {
+  return finish.mode() === "together" ? 0 : finish.duration();
+}
 
 function normalizeKeepText(value) {
   return MotionToolkit.graphemes(value)
@@ -208,7 +215,6 @@ function saveSettings() {
     patternColor: elements.patternColor.value,
     settledColor: elements.settledColor.value,
     backgroundColor: elements.backgroundColor.value,
-    duration: elements.duration.value,
     turnInterval: elements.turnInterval.value,
     openLimit: elements.openLimit.value,
     matchTurnInterval: elements.matchTurnInterval.value,
@@ -221,6 +227,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
     seed: state.seed,
   });
 }
@@ -231,10 +238,11 @@ function restoreSettings() {
   if (typeof settings.text === "string") elements.textInput.value = normalizeKeepText(settings.text);
   if (typeof settings.dummyText === "string") elements.dummyText.value = normalizeDummyText(settings.dummyText);
   ["dummyPairCount", "panelGap", "cornerRadius", "fontStyle", "panelColor", "textColor",
-    "backColor", "patternColor", "settledColor", "backgroundColor", "duration", "turnInterval", "openLimit",
+    "backColor", "patternColor", "settledColor", "backgroundColor", "turnInterval", "openLimit",
     "matchTurnInterval", "matchPairCount", "revealTurn", "flipDuration", "holdDuration", "removeDuration", "easing", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
+  finish.restore(settings, settings.duration);
   state.lastFontStyle = elements.fontStyle.value;
   syncDummyLimit();
   syncMatchPairLimit();
@@ -342,8 +350,8 @@ function requiredSeconds() {
   if (!state.panels.length) return 0;
   const matchCount = matchedPairCount();
   const pairEnd = matchCount ? pairRemovalEnd(matchCount - 1) : state.turnStartAt;
-  const revealEnd = revealAllStart() + flipTime();
-  return Math.max(pairEnd, revealEnd) + END_HOLD_SECONDS;
+  const revealEnd = revealAllStart() + state.revealSpread + flipTime();
+  return Math.max(pairEnd, revealEnd);
 }
 
 function addFlipEvent(panel, time, up) {
@@ -378,6 +386,7 @@ function buildFlipSchedule(random) {
   state.pairTimes = [];
   state.turnTimes = [];
   state.allRevealAt = state.turnStartAt;
+  state.revealSpread = 0;
   let time = state.turnStartAt;
 
   if (!state.panels.length) return;
@@ -388,13 +397,13 @@ function buildFlipSchedule(random) {
 
     if (turn === finalTurn) {
       state.allRevealAt = time;
-      state.panels
-        .filter((panel) => panel.survivor || panel.matchOrder >= targetMatches)
-        .forEach((panel) => {
-          if (!faceUp.has(panel.index)) addFlipEvent(panel, time, true);
-          faceUp.add(panel.index);
-          seenUp.add(panel.index);
-        });
+      const waiting = state.panels
+        .filter((panel) => (panel.survivor || panel.matchOrder >= targetMatches) && !faceUp.has(panel.index));
+      const queue = finish.mode() === "random" ? shuffled(waiting, random) : waiting;
+      state.revealSpread = queue.length > 1 ? revealSpread() : 0;
+      queue.forEach((panel, order) => {
+        addFlipEvent(panel, time + state.revealSpread * order / Math.max(1, queue.length - 1), true);
+      });
       break;
     }
 
@@ -724,7 +733,7 @@ function render(playhead = 0) {
   context.fillStyle = elements.backgroundColor.value;
   context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
 
-  const seconds = playhead * Number(elements.duration.value);
+  const seconds = playhead * finish.end();
   if (!state.panels.length) {
     context.fillStyle = elements.textColor.value;
     context.globalAlpha = 0.35;
@@ -779,7 +788,7 @@ function updateLabels() {
     : "0枚";
   elements.panelGapValue.value = `${elements.panelGap.value} px`;
   elements.cornerRadiusValue.value = `${elements.cornerRadius.value} px`;
-  elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
+  elements.finishDurationControl.hidden = finish.mode() === "together";
   elements.turnIntervalValue.value = `${turnInterval().toFixed(2)} 秒 / ${Math.round(turnInterval() * 60)}f`;
   elements.openLimitValue.value = `${openLimit()} 枚`;
   elements.matchTurnIntervalValue.value = `${matchTurnInterval()} ターンごと`;
@@ -788,7 +797,6 @@ function updateLabels() {
   elements.flipDurationValue.value = `${flipTime().toFixed(2)} 秒 / ${Math.round(flipTime() * 60)}f`;
   elements.holdDurationValue.value = `${holdTime().toFixed(2)} 秒 / ${Math.round(holdTime() * 60)}f`;
   elements.removeDurationValue.value = `${removeTime().toFixed(2)} 秒 / ${Math.round(removeTime() * 60)}f`;
-  elements.requiredTime.value = `必要 ${requiredSeconds().toFixed(1)} 秒`;
   [elements.panelColor, elements.textColor, elements.backColor, elements.patternColor,
   elements.settledColor, elements.backgroundColor]
     .forEach((control) => { control.nextElementSibling.value = control.value.toUpperCase(); });
@@ -796,7 +804,8 @@ function updateLabels() {
 
 const player = MotionToolkit.createPlayer({
   canvas: elements.canvas,
-  getDuration: () => Number(elements.duration.value),
+  getDuration: () => finish.end(),
+  finish,
   isReady: () => state.panels.length > 0,
   render,
   onControlChange: saveSettings,
@@ -885,7 +894,7 @@ elements.dummyPairCount.addEventListener("input", rebuildAndReset);
 [elements.turnInterval, elements.openLimit, elements.matchTurnInterval, elements.matchPairCount,
   elements.revealTurn, elements.flipDuration, elements.holdDuration, elements.removeDuration]
   .forEach((control) => control.addEventListener("input", rebuildAndReset));
-[elements.duration, elements.panelGap, elements.cornerRadius]
+[elements.panelGap, elements.cornerRadius]
   .forEach((control) => control.addEventListener("input", resetAndRender));
 elements.easing.addEventListener("change", resetAndRender);
 [elements.panelColor, elements.textColor, elements.backColor, elements.patternColor,
@@ -899,16 +908,6 @@ elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
   rebuildAndReset();
   player.showToast("配置・ダミー文字・ペア順をシャッフルしました");
-});
-elements.matchDuration.addEventListener("click", () => {
-  const needed = MotionToolkit.clamp(
-    Math.ceil(requiredSeconds() * 2) / 2,
-    Number(elements.duration.min),
-    Number(elements.duration.max),
-  );
-  elements.duration.value = String(needed);
-  elements.duration.dispatchEvent(new Event("input", { bubbles: true }));
-  player.showToast(`全体時間を${needed.toFixed(1)}秒にしました`);
 });
 elements.fontStyle.addEventListener("change", async () => {
   if (elements.fontStyle.value !== state.lastFontStyle) await clearLocalFont(false);
@@ -934,11 +933,5 @@ syncMatchPairLimit();
 MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, OUTPUT_WIDTH, OUTPUT_HEIGHT);
 buildBoard();
 updateLabels();
-player.state.playhead = MotionToolkit.clamp(
-  Number(elements.imageTime.value) / Math.max(0.1, Number(elements.duration.value)),
-  0,
-  1,
-);
-player.update();
-render(player.state.playhead);
+player.seek(Number(elements.imageTime.value));
 restoreLocalFont(restoredSettings);

@@ -27,15 +27,23 @@ let player = null;
 
 const SETTING_CONTROLS = ["count", "duty", "angle", "emboss", "embossAngle", "amplitude", "waveCount", "lineShift", "colorCount", "arrangement", "backgroundColor", "direction", "cycles", "duration", "previewSpeed", "imageTime", "outputSize"];
 
+const finish = MotionFinish.createFinish({
+  getLoop: () => ({ length: Number(elements.duration.value) }),
+  onChange: () => refresh(),
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function saveSettings() {
   const settings = { pattern: state.pattern, colors: colorInputs.map((input) => input.value) };
   SETTING_CONTROLS.forEach((name) => { settings[name] = elements[name].value; });
+  settings.finish = finish.values();
   MotionStorage.write(STRIPE_DRIFT_SETTINGS_KEY, settings);
 }
 
 function restoreSettings() {
   const settings = MotionStorage.read(STRIPE_DRIFT_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
+  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
   if (["stripe", "rings", "wave"].includes(settings.pattern)) state.pattern = settings.pattern;
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -203,6 +211,11 @@ function renderWaveLines(width, height, travel, colors) {
 }
 
 function render(playhead = player?.state.playhead || 0) {
+  draw(playhead);
+  finish.paint(context, playhead * Number(elements.duration.value));
+}
+
+function draw(playhead) {
   const width = elements.canvas.width;
   const height = elements.canvas.height;
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -247,8 +260,9 @@ player = MotionToolkit.createPlayer({
   render,
   onUpdate: updateLabels,
   onControlChange: saveSettings,
+  finish,
   getFileBase: () => "stripe-drift",
-  loop: true,
+  get loop() { return finish.isLoop(); },
 });
 
 function refresh() {
@@ -267,5 +281,5 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   restoreSettings();
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
   updateLabels();
-  player.setProgress(Number(elements.imageTime.value) / Math.max(0.1, Number(elements.duration.value)));
+  player.seek(Number(elements.imageTime.value));
 })();

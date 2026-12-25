@@ -14,9 +14,10 @@ const elements = {
   columnOptions: document.querySelector("#columnOptions"),
   addColumnButton: document.querySelector("#addColumnButton"),
   randomizeButton: document.querySelector("#randomizeButton"),
-  duration: document.querySelector("#duration"),
-  durationValue: document.querySelector("#durationValue"),
-  durationMeta: document.querySelector("#durationMeta"),
+  spinDuration: document.querySelector("#spinDuration"),
+  spinDurationValue: document.querySelector("#spinDurationValue"),
+  stopInterval: document.querySelector("#stopInterval"),
+  stopIntervalValue: document.querySelector("#stopIntervalValue"),
   fontStyle: document.querySelector("#fontStyle"),
   fontFile: document.querySelector("#fontFile"),
   fontFileName: document.querySelector("#fontFileName"),
@@ -48,7 +49,9 @@ const segmenter = typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter("ja", { granularity: "grapheme" })
   : null;
 
+const MAX_STOP_SECONDS = 90;
 const state = {
+  stopInterval: 0.7,
   columns: [],
   settleColumns: [],
   targetRows: [],
@@ -68,6 +71,40 @@ const state = {
   localFontFamily: "",
   localFontName: "",
 };
+
+const finish = MotionFinish.createFinish({
+  getPlan() {
+    const stops = settledStops();
+    if (!stops.length) return { end: Number(elements.spinDuration.value), finishStart: Number(elements.spinDuration.value), empty: !state.columns.length, continues: true };
+    // A column set to loop keeps turning, even while the others are held.
+    return { end: Math.max(...stops), finishStart: Math.min(...stops), continues: true };
+  },
+  onChange() {
+    saveSettings();
+    updateUI();
+  },
+  seek(seconds, thenPlay) {
+    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
+    stopPlayback();
+    if (thenPlay) startPlayback();
+  },
+});
+
+function settledStops() {
+  return state.stopTimes.filter((_, index) => state.settleColumns[index]);
+}
+
+function defaultStop(index) {
+  return Math.min(MAX_STOP_SECONDS, Number(elements.spinDuration.value) + index * Number(elements.stopInterval.value));
+}
+
+function restartWithNewStops() {
+  state.columns.forEach((_, index) => ensureStartReachable(index));
+  state.playhead = 0;
+  rebuildColumnControls();
+  stopPlayback();
+  saveSettings();
+}
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -125,7 +162,6 @@ function rebuildColumns(nextColumns, preserve = true) {
   const previousStopTimes = state.stopTimes;
   const previousStopMotions = state.stopMotions;
   const previousRandomDirections = state.randomDirections;
-  const duration = Number(elements.duration.value);
   const sourceColumns = Array.isArray(nextColumns) && nextColumns.length
     ? nextColumns
     : DEFAULT_COLUMN_TEXTS;
@@ -160,8 +196,8 @@ function rebuildColumns(nextColumns, preserve = true) {
   state.stopTimes = state.columns.map((_, index) => {
     const saved = preserve ? Number(previousStopTimes[index]) : NaN;
     return Number.isFinite(saved)
-      ? clamp(saved, 0.1, duration)
-      : Math.min(duration, 4 + index * 0.7);
+      ? clamp(saved, 0.1, MAX_STOP_SECONDS)
+      : defaultStop(index);
   });
   state.stopMotions = state.columns.map((_, index) => (
     preserve && ["instant", "smooth", "bounce"].includes(previousStopMotions[index])
@@ -286,7 +322,7 @@ function rebuildColumnControls() {
     timeInput.className = "column-stop-time";
     timeInput.type = "number";
     timeInput.min = "0.1";
-    timeInput.max = String(elements.duration.value);
+    timeInput.max = String(MAX_STOP_SECONDS);
     timeInput.step = "0.1";
     timeInput.value = Number(state.stopTimes[index]).toFixed(1);
     timeInput.setAttribute("aria-label", `${index + 1}列目の確定時刻`);
@@ -371,7 +407,7 @@ function rebuildColumnControls() {
       resetColumnPlayback();
     });
     timeInput.addEventListener("change", () => {
-      state.stopTimes[index] = clamp(Number(timeInput.value) || 0.1, 0.1, Number(elements.duration.value));
+      state.stopTimes[index] = clamp(Number(timeInput.value) || 0.1, 0.1, MAX_STOP_SECONDS);
       timeInput.value = state.stopTimes[index].toFixed(1);
       ensureStartReachable(index);
       updateTimingText();
@@ -418,7 +454,7 @@ function addColumn() {
   state.startRows.push(randomStart(characters.length));
   state.columnDirections.push("up");
   state.columnSpeeds.push(Math.min(15, 4.4 + index * 0.8));
-  state.stopTimes.push(Math.min(Number(elements.duration.value), 4 + index * 0.7));
+  state.stopTimes.push(defaultStop(index));
   state.stopMotions.push("smooth");
   state.randomDirections.push(randomDirection());
   ensureStartReachable(index);
@@ -428,9 +464,7 @@ function addColumn() {
 }
 
 function syncTimingLimits() {
-  const duration = clamp(Number(elements.duration.value), 1, 90);
-  elements.duration.value = String(duration);
-  state.stopTimes = state.stopTimes.map((time) => clamp(Number(time) || 0.1, 0.1, duration));
+  const duration = finish.total();
   elements.imageTime.max = String(duration);
   elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
 }
@@ -444,7 +478,7 @@ function orientedDistance(index, startRow = state.startRows[index]) {
 }
 
 function stopMotionDurations(index) {
-  const stopTime = clamp(Number(state.stopTimes[index]) || 0.1, 0.1, Number(elements.duration.value));
+  const stopTime = clamp(Number(state.stopTimes[index]) || 0.1, 0.1, MAX_STOP_SECONDS);
   if (state.stopMotions[index] === "bounce") {
     return {
       preferred: Math.min(1.45, stopTime),
@@ -483,7 +517,7 @@ function ensureStartReachable(index) {
 function motionPlan(index) {
   const rowCount = state.columns[index]?.length || 1;
   const speed = clamp(Number(state.columnSpeeds[index]) || 0.5, 0.5, 15);
-  const stopTime = clamp(Number(state.stopTimes[index]) || 0.1, 0.1, Number(elements.duration.value));
+  const stopTime = clamp(Number(state.stopTimes[index]) || 0.1, 0.1, MAX_STOP_SECONDS);
   const baseDistance = orientedDistance(index);
   const motion = state.stopMotions[index] || "smooth";
   const availableDistance = speed * stopTime;
@@ -728,7 +762,7 @@ function render(playhead = state.playhead) {
   const rowHeight = clamp(reelWidth * 0.82, 92, 186);
   const reelHeight = rowHeight * 3;
   const startY = (outputHeight - reelHeight) / 2;
-  const time = playhead * Number(elements.duration.value);
+  const time = finish.contentAt(playhead * finish.total());
 
   state.columns.forEach((_, index) => {
     drawReel(startX + index * (reelWidth + gap), startY, reelWidth, reelHeight, rowHeight, index, time);
@@ -758,13 +792,16 @@ function formatTime(seconds) {
 }
 
 function updateUI() {
+  finish.update();
   syncTimingLimits();
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   const settledCount = state.settleColumns.filter(Boolean).length;
   elements.columnCount.value = `${state.columns.length} / ${MAX_COLUMNS}列`;
   elements.addColumnButton.disabled = state.columns.length >= MAX_COLUMNS;
-  elements.durationValue.value = `${duration.toFixed(1)} 秒`;
-  elements.durationMeta.value = `${duration.toFixed(1)} 秒`;
+  const stops = settledStops();
+  if (stops.length) elements.spinDuration.value = String(Math.min(...stops));
+  elements.spinDurationValue.value = `${Number(elements.spinDuration.value).toFixed(1)} 秒`;
+  elements.stopIntervalValue.value = `${Number(elements.stopInterval.value).toFixed(2)} 秒`;
   elements.stageStatus.textContent = `${state.columns.length}列 · ${settledCount}列停止 · 列別速度`;
   elements.timeline.value = String(Math.round(state.playhead * 1000));
   elements.currentTime.value = formatTime(state.playhead * duration);
@@ -794,7 +831,8 @@ function saveSettings() {
     stopTimes: state.stopTimes,
     stopMotions: state.stopMotions,
     randomDirections: state.randomDirections,
-    duration: elements.duration.value,
+    spinDuration: elements.spinDuration.value,
+    stopInterval: elements.stopInterval.value,
     fontStyle: elements.fontStyle.value,
     localFontName: state.localFontName,
     textColor: elements.textColor.value,
@@ -803,6 +841,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
   });
 }
 
@@ -811,7 +850,8 @@ function restoreSettings() {
   if (!settings || typeof settings !== "object") return null;
 
   const controls = {
-    duration: elements.duration,
+    spinDuration: elements.spinDuration,
+    stopInterval: elements.stopInterval,
     fontStyle: elements.fontStyle,
     textColor: elements.textColor,
     reelColor: elements.reelColor,
@@ -820,6 +860,8 @@ function restoreSettings() {
     outputSize: elements.outputSize,
   };
   Object.entries(controls).forEach(([name, control]) => MotionStorage.restoreControl(control, settings[name]));
+  state.stopInterval = Number(elements.stopInterval.value);
+  finish.restore(settings, settings.duration);
   elements.colorControls.forEach((input) => {
     input.nextElementSibling.value = input.value.toUpperCase();
   });
@@ -843,7 +885,7 @@ function randomizeMotion(showMessage = true) {
 
 function animate(timestamp) {
   if (!state.isPlaying) return;
-  const durationMs = Number(elements.duration.value) * 1000;
+  const durationMs = finish.total() * 1000;
   const previewSpeed = Number(elements.previewSpeed.value);
   state.playhead = clamp(state.pausedAt + (timestamp - state.startedAt) * previewSpeed / durationMs, 0, 1);
   render();
@@ -888,7 +930,7 @@ async function exportVideo() {
     const blob = await MotionToolkit.renderWebm({
       format: wanted,
       canvas: elements.canvas,
-      totalFrames: Math.round(Number(elements.duration.value) * 60),
+      totalFrames: Math.round(finish.total() * 60),
       render(playhead) {
         state.playhead = playhead;
         render(playhead);
@@ -919,7 +961,7 @@ async function exportVideo() {
 function exportImage() {
   if (!state.columns.length) return;
   stopPlayback(false);
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   const seconds = state.playhead * duration;
   render(state.playhead);
   updateUI();
@@ -941,13 +983,19 @@ function exportImage() {
 elements.addColumnButton.addEventListener("click", addColumn);
 elements.randomizeButton.addEventListener("click", () => randomizeMotion(true));
 
-elements.duration.addEventListener("input", () => {
-  syncTimingLimits();
-  state.columns.forEach((_, index) => ensureStartReachable(index));
-  state.playhead = 0;
-  rebuildColumnControls();
-  stopPlayback();
-  saveSettings();
+elements.spinDuration.addEventListener("input", () => {
+  // Every stop moves together, so times set by hand keep their spacing.
+  const stops = settledStops();
+  const shift = stops.length ? Number(elements.spinDuration.value) - Math.min(...stops) : 0;
+  if (shift) state.stopTimes = state.stopTimes.map((time) => Math.round(clamp(time + shift, 0.1, MAX_STOP_SECONDS) * 100) / 100);
+  restartWithNewStops();
+});
+elements.stopInterval.addEventListener("input", () => {
+  // Loading a preset repeats the value it already has; that must not undo stops set by hand.
+  if (Number(elements.stopInterval.value) === state.stopInterval) return;
+  state.stopInterval = Number(elements.stopInterval.value);
+  state.stopTimes = state.columns.map((_, index) => defaultStop(index));
+  restartWithNewStops();
 });
 
 elements.fontStyle.addEventListener("change", () => {
@@ -989,7 +1037,7 @@ elements.previewSpeed.addEventListener("change", () => {
   }
 });
 elements.imageTime.addEventListener("input", () => {
-  const duration = Number(elements.duration.value);
+  const duration = finish.total();
   state.playhead = duration ? clamp(Number(elements.imageTime.value) / duration, 0, 1) : 0;
   stopPlayback();
   saveSettings();
@@ -1055,7 +1103,7 @@ window.addEventListener("keydown", (event) => {
         || (Number(restoredSettings.stopStart) + index * Number(restoredSettings.stopStagger))
         || (4 + index * 0.7),
       0.1,
-      Number(elements.duration.value),
+      MAX_STOP_SECONDS,
     ));
     state.stopMotions = state.columns.map((_, index) => (
       ["instant", "smooth", "bounce"].includes(restoredSettings.stopMotions?.[index])

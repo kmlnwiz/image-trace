@@ -45,6 +45,16 @@ let player = null;
 
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
 
+const finish = MotionFinish.createFinish({
+  getLoop: () => ({ length: Number(elements.duration.value) }),
+  onChange: () => {
+    player.update();
+    saveSettings();
+    render();
+  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
+});
+
 function conveyorText() {
   return MotionToolkit.graphemes(elements.textInput.value).slice(0, 60).join("");
 }
@@ -77,6 +87,7 @@ function saveSettings() {
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
+    finish: finish.values(),
   });
 }
 
@@ -86,6 +97,7 @@ function restoreSettings() {
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
   ["direction", "sentenceGap", "fontStyle", "fontSize", "textColor", "cardColor", "beltColor", "backgroundColor", "duration", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
+  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
   state.lastFontStyle = elements.fontStyle.value;
   return settings;
 }
@@ -148,7 +160,12 @@ function textGeometry(text) {
 
 function loopShift(progress, pitch) {
   const direction = elements.direction.value === "right" ? 1 : -1;
-  return direction * (state.startOffset + progress) * pitch;
+  // When the belt stops, the start is chosen backwards from the end so that a
+  // sentence comes to rest in the middle of the picture.
+  const start = finish.isSlowing()
+    ? direction * elements.canvas.width / 2 / pitch - finish.landing() / Number(elements.duration.value)
+    : state.startOffset;
+  return direction * (start + progress) * pitch;
 }
 
 function drawBackground() {
@@ -241,6 +258,11 @@ function drawLedSentence(text, positions) {
 }
 
 function render(progress = player?.state.playhead || 0) {
+  draw(progress);
+  finish.paint(context, progress * Number(elements.duration.value));
+}
+
+function draw(progress) {
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
@@ -303,7 +325,8 @@ player = MotionToolkit.createPlayer({
   getDuration: () => elements.duration.value,
   isReady: () => Boolean(conveyorText().trim()),
   render,
-  loop: true,
+  finish,
+  get loop() { return finish.isLoop(); },
   onUpdate: updateLabels,
   onControlChange: saveSettings,
   getFileBase: () => `${conveyorText() || "word"}-conveyor-loop`,
