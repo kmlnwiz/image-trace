@@ -17,7 +17,7 @@
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="残す文字とカードの設定">
         <section class="control-section">
           <div class="section-heading"><h2>残す文字</h2><output id="characterCount" class="meta-value">4文字</output></div>
-          <textarea id="textInput" class="text-area typography-input" rows="2" maxlength="28" spellcheck="false">神経衰弱</textarea>
+          <textarea id="textInput" aria-label="文字列" class="text-area typography-input" rows="2" maxlength="28" spellcheck="false">神経衰弱</textarea>
           <p class="field-hint">最大14文字</p>
           <label class="field-row" for="dummyText"><span>ダミーの文字列</span><output id="dummyCharacterCount">12文字</output></label>
           <textarea id="dummyText" class="text-area typography-input" rows="2" maxlength="28" spellcheck="false">春夏秋冬東西南北天地山川</textarea>
@@ -35,7 +35,7 @@
           <div class="field-row color-row"><label for="textColor">文字</label><span class="color-control"><input id="textColor" type="color" value="#17242b" /><output>#17242B</output></span></div>
           <div class="field-row color-row"><label for="backColor">裏面</label><span class="color-control"><input id="backColor" type="color" value="#929795" /><output>#929795</output></span></div>
           <div class="field-row color-row"><label for="patternColor">裏面の柄</label><span class="color-control"><input id="patternColor" type="color" value="#C9CDCA" /><output>#C9CDCA</output></span></div>
-          <div class="field-row color-row"><label for="settledColor">ペア</label><span class="color-control"><input id="settledColor" type="color" value="#D83131" /><output>#D83131</output></span></div>
+          <div class="field-row color-row"><label for="settledColor">揃ったペア</label><span class="color-control"><input id="settledColor" type="color" value="#D83131" /><output>#D83131</output></span></div>
           <div class="field-row color-row"><label for="backgroundColor">背景</label><span class="color-control"><input id="backgroundColor" type="color" value="#005c4b" /><output>#005C4B</output></span></div>
         </section>
       </aside>
@@ -51,20 +51,20 @@
           <div class="section-heading"><h2>途中</h2></div>
           <label class="field-row" for="turnInterval"><span>1ターンの間隔</span><output id="turnIntervalValue">0.40 秒</output></label><input id="turnInterval" class="range" type="range" min="0.15" max="5" step="0.05" value="0.4" />
           <label class="field-row" for="openLimit"><span>同時にめくる枚数</span><output id="openLimitValue">3 枚</output></label><input id="openLimit" class="range" type="range" min="2" max="6" step="1" value="3" />
-          <label class="field-row" for="matchTurnInterval"><span>ペア成立</span><output id="matchTurnIntervalValue">4 ターンごと</output></label><input id="matchTurnInterval" class="range" type="range" min="1" max="12" step="1" value="4" />
-          <label class="field-row" for="matchPairCount"><span>揃えるペア数</span><output id="matchPairCountValue">5 組</output></label><input id="matchPairCount" class="range" type="range" min="0" max="5" step="1" value="5" />
-          <label class="field-row" for="flipDuration"><span>反転時間</span><output id="flipDurationValue">0.35 秒</output></label><input id="flipDuration" class="range" type="range" min="0.1" max="1.5" step="0.05" value="0.35" />
-          <label class="field-row" for="holdDuration"><span>揃い表示</span><output id="holdDurationValue">0.45 秒</output></label><input id="holdDuration" class="range" type="range" min="0" max="5" step="0.05" value="0.45" />
-          <label class="field-row" for="removeDuration"><span>回収時間</span><output id="removeDurationValue">0.30 秒</output></label><input id="removeDuration" class="range" type="range" min="0.1" max="1.5" step="0.05" value="0.3" />
+          <label class="field-row" for="matchTurnInterval"><span>ペアが揃う間隔</span><output id="matchTurnIntervalValue">4 ターンごと</output></label><input id="matchTurnInterval" class="range" type="range" min="1" max="12" step="1" value="4" />
+          <label class="field-row" for="matchPairCount"><span>途中で揃えるペア数</span><output id="matchPairCountValue">5 組</output></label><input id="matchPairCount" class="range" type="range" min="0" max="5" step="1" value="5" />
+          <label class="field-row" for="flipDuration"><span>1枚の反転時間</span><output id="flipDurationValue">0.35 秒</output></label><input id="flipDuration" class="range" type="range" min="0.1" max="1.5" step="0.05" value="0.35" />
+          <label class="field-row" for="holdDuration"><span>揃ったまま見せる時間</span><output id="holdDurationValue">0.45 秒</output></label><input id="holdDuration" class="range" type="range" min="0" max="5" step="0.05" value="0.45" />
+          <label class="field-row" for="removeDuration"><span>枠へ集める時間</span><output id="removeDurationValue">0.30 秒</output></label><input id="removeDuration" class="range" type="range" min="0.1" max="1.5" step="0.05" value="0.3" />
           <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="linear">一定</option></select></div>
         </section>
 
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <label class="field-row" for="revealTurn"><span>仕上げに入る</span><output id="revealTurnValue">21 ターン目</output></label><input id="revealTurn" class="range" type="range" min="1" max="60" step="1" value="21" />
+          <label class="field-row" for="revealTurn"><span>仕上げに入るターン</span><output id="revealTurnValue">21 ターン目</output></label><input id="revealTurn" class="range" type="range" min="1" max="60" step="1" value="21" />
           <div class="field-row select-row"><label for="finishMode">残りのめくり方</label><select id="finishMode"><option value="together" selected>すべて一度に</option><option value="order">左上から順に</option><option value="random">ランダムに</option></select></div>
           <div id="finishDurationControl">
-            <label class="field-row" for="finishDuration"><span>めくり始める幅</span><output id="finishDurationValue">1.5 秒</output></label><input id="finishDuration" class="range" type="range" min="0.1" max="20" step="0.1" value="1.5" />
+            <label class="field-row" for="finishDuration"><span>最後の1枚をめくるまで</span><output id="finishDurationValue">1.5 秒</output></label><input id="finishDuration" class="range" type="range" min="0.1" max="20" step="0.1" value="1.5" />
           </div>
           <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>

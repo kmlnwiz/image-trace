@@ -243,7 +243,7 @@ elements.layoutButtons.forEach((button) => button.addEventListener("click", () =
 document.querySelector("#orderPickerAllButton").addEventListener("click", () => orderPicker.selectAll());
 document.querySelector("#orderPickerClearButton").addEventListener("click", () => orderPicker.clear());
 [elements.backgroundColor, elements.fade].forEach((control) => control.addEventListener("input", () => { updateLabels(); saveSettings(); render(); }));
-elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPieces(); player.reset(); saveSettings(); render(); player.showToast("確定順と方向をシャッフルしました"); });
+elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPieces(); player.reset(); saveSettings(); render(); player.showToast("順番と方向をシャッフルしました"); });
 elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); player.reset(); saveSettings(); render(); });
 
 (async function init() { restoreSettings(); MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); rebuildPieces(); migrateLegacyTiming(); updateLabels(); render(); await setImage(await makeSample(), "sample-slices.png"); })();

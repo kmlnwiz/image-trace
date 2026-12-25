@@ -26,7 +26,7 @@
             <h2>文字列</h2>
             <output id="characterCount">7 / 12</output>
           </div>
-          <input id="textInput" class="text-input" type="text" value="ながしそうめん" maxlength="24" autocomplete="off" spellcheck="false" />
+          <input id="textInput" aria-label="文字列" class="text-input" type="text" value="ながしそうめん" maxlength="24" autocomplete="off" spellcheck="false" />
         </section>
 
         <section class="control-section">
@@ -42,17 +42,18 @@
             <h2>初期位置</h2>
           </div>
           <div class="segmented-control" role="radiogroup" aria-label="初期位置">
-            <label><input type="radio" name="direction" value="before" /><span>1つ前</span></label>
+            <label><input type="radio" name="direction" value="before" /><span>前の文字</span></label>
             <label id="alternateDirectionLabel"><input type="radio" name="direction" value="alternate" checked /><span>前後</span></label>
-            <label><input type="radio" name="direction" value="after" /><span>1つ後</span></label>
+            <label><input type="radio" name="direction" value="after" /><span>後の文字</span></label>
           </div>
+          <p class="field-hint">「前後」をもう一度押すとシャッフル</p>
           <label class="field-row compact-field" for="shiftAmount">
-            <span>ずれ数</span>
+            <span>ずらす文字数</span>
             <output id="shiftAmountValue">1 文字</output>
           </label>
           <input id="shiftAmount" class="range" type="range" min="1" max="3" step="1" value="1" />
           <label class="field-row" for="visibleNeighbors">
-            <span>表示ズレ数</span>
+            <span>上下に見せる文字数</span>
             <output id="visibleNeighborsValue">1 文字</output>
           </label>
           <input id="visibleNeighbors" class="range range-last" type="range" min="0" max="3" step="1" value="1" />
@@ -64,7 +65,7 @@
           </div>
 
           <div class="field-row select-row order-row">
-            <label for="returnOrder">戻る順番</label>
+            <label for="returnOrder">順番</label>
             <select id="returnOrder">
               <option value="left" selected>左から</option>
               <option value="right">右から</option>
@@ -80,7 +81,7 @@
           <input id="duration" class="range" type="range" min="0.5" max="90" step="0.1" value="2.6" />
 
           <label class="field-row" for="stagger">
-            <span>戻り開始の間隔</span>
+            <span>動き出す間隔</span>
             <output id="staggerValue">0.15 秒</output>
           </label>
           <input id="stagger" class="range" type="range" min="0" max="20" step="0.05" value="0.15" />
@@ -99,7 +100,7 @@
         <section class="control-section finish-section tool-panel-right">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
           <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishAt"><span>仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
           <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
           <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>

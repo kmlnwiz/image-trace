@@ -2,7 +2,8 @@
   font-family: Inter, "Segoe UI", "Noto Sans JP", sans-serif;
   color: #172128;
   background: #f4f6f7;
-  font-synthesis: none;
+  font-weight: 700;
+  font-synthesis: weight;
 }
 
 * {
@@ -190,83 +191,6 @@ a {
   height: 100%;
   display: block;
 }
-
-/* Only the hand-made Memory Flip card uses the rules from here to .memory-line;
-   every other preview is filmed by scripts/make-previews.js. */
-.preview-toolbar {
-  height: 34px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 12px;
-  border-bottom: 1px solid rgba(25, 34, 41, 0.12);
-  background: #ffffff;
-}
-
-.preview-toolbar span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #bac3c8;
-}
-
-.preview-toolbar span:first-child {
-  background: #de6d4f;
-}
-
-.preview-timeline {
-  position: absolute;
-  right: 28px;
-  bottom: 17px;
-  left: 28px;
-  height: 3px;
-  background: #c8d0d4;
-}
-
-.preview-timeline i {
-  width: 58%;
-  height: 100%;
-  display: block;
-  background: #0a8677;
-}
-
-.new-tool-stage {
-  position: absolute;
-  inset: 52px 28px 38px;
-  overflow: hidden;
-  border-radius: 3px;
-}
-
-.memory-home-stage {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  gap: 6px;
-  padding: 16px;
-  background: #1b1420;
-}
-
-.memory-home-stage i {
-  display: grid;
-  place-items: center;
-  border-radius: 3px;
-  color: #1b1420;
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 800;
-  background: #f2ede3;
-}
-
-.memory-home-stage i.is-open {
-  background: #ffffff;
-}
-
-.memory-home-stage i.is-settled {
-  color: #ffffff;
-  background: #E0041D;
-}
-
-.memory-line i { width: 48%; background: #8c3f8a; }
 
 .tool-copy {
   min-height: 104px;

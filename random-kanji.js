@@ -23,7 +23,6 @@ const elements = {
   strokesPerStepValue: document.querySelector("#strokesPerStepValue"),
   stepInterval: document.querySelector("#stepInterval"),
   stepIntervalValue: document.querySelector("#stepIntervalValue"),
-  durationSummary: document.querySelector("#durationSummary"),
   displayMode: document.querySelector("#displayMode"),
   revealStyle: document.querySelector("#revealStyle"),
   shuffleButton: document.querySelector("#shuffleButton"),
@@ -478,8 +477,6 @@ function updateUI() {
   elements.finishDurationControl.hidden = finish.mode() === "none";
   elements.strokesPerStepValue.value = `${elements.strokesPerStep.value} 画`;
   elements.stepIntervalValue.value = `${Number(elements.stepInterval.value).toFixed(1)} 秒`;
-  const cycleCount = hasData ? state.groups[state.groups.length - 1].cycle + 1 : 0;
-  elements.durationSummary.textContent = hasData ? `${cycleCount}巡目まで` : "— 巡";
   elements.guideOpacityValue.value = `${elements.guideOpacity.value}%`;
   elements.timeline.value = String(Math.round(state.playhead * 1000));
   elements.currentTime.value = formatTime(state.playhead * duration);

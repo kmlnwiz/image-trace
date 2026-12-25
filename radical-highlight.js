@@ -7,7 +7,7 @@ const elements = {
   canvas: document.querySelector("#previewCanvas"), character: document.querySelector("#characterInput"),
   strokeCount: document.querySelector("#strokeCount"), dataStatus: document.querySelector("#dataStatus"),
   canvasMessage: document.querySelector("#canvasMessage"), strokePicker: document.querySelector("#strokePicker"),
-  autoSelect: document.querySelector("#autoSelectButton"),
+  selectPart: document.querySelector("#selectPartButton"),
   selectAll: document.querySelector("#selectAllButton"), clear: document.querySelector("#clearButton"),
   baseColor: document.querySelector("#baseColor"), baseOpacity: document.querySelector("#baseOpacity"),
   baseOpacityValue: document.querySelector("#baseOpacityValue"), highlightColor: document.querySelector("#highlightColor"),
@@ -16,7 +16,7 @@ const elements = {
   imageExport: document.querySelector("#imageExportButton"), toast: document.querySelector("#toast"),
 };
 const context = elements.canvas.getContext("2d");
-const state = { character: "語", strokes: [], radicalIndices: [], selected: new Set(), loading: false, requestId: 0, controller: null, loadTimer: 0 };
+const state = { character: "語", strokes: [], parts: [], selected: new Set(), loading: false, requestId: 0, controller: null, loadTimer: 0 };
 let toastTimer = 0;
 
 function saveSettings() {
@@ -92,22 +92,24 @@ function updateLabels() {
 }
 
 function renderPicker() {
-  elements.strokePicker.replaceChildren();
-  state.strokes.forEach((stroke, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = String(stroke.number);
-    button.classList.toggle("is-active", state.selected.has(index));
-    button.setAttribute("aria-pressed", String(state.selected.has(index)));
-    button.addEventListener("click", () => {
-      if (state.selected.has(index)) state.selected.delete(index); else state.selected.add(index);
-      renderPicker();
-      updateLabels();
-      saveSettings();
-      render();
-    });
-    elements.strokePicker.append(button);
+  KanjiStrokes.renderStrokeGrid(elements.strokePicker, state.strokes, {
+    colorIndex: (index) => index,
+    label: (index) => `${index + 1}画目を強調`,
+    isSelected: (index) => state.selected.has(index),
+    onToggle(index) {
+      if (!state.selected.delete(index)) state.selected.add(index);
+      selectionChanged();
+    },
   });
+  elements.selectPart.disabled = elements.selectAll.disabled = !state.strokes.length;
+  elements.clear.disabled = !state.selected.size;
+}
+
+function selectionChanged() {
+  renderPicker();
+  updateLabels();
+  saveSettings();
+  render();
 }
 
 function showToast(message) {
@@ -138,14 +140,13 @@ function exportImage() {
   }, "image/png");
 }
 
-function applyAutoSelection() {
-  if (!state.strokes.length) return;
-  const indices = state.radicalIndices.length ? state.radicalIndices : [0];
-  state.selected = new Set(indices);
-  renderPicker();
-  updateLabels();
-  saveSettings();
-  render();
+// The Japanese stroke data does not name the radical, so the parts are found
+// from the shape and every press moves on to the next one.
+function selectNextPart() {
+  if (!state.parts.length) return;
+  const current = state.parts.findIndex((part) => part.length === state.selected.size && part.every((index) => state.selected.has(index)));
+  state.selected = new Set(state.parts[(current + 1) % state.parts.length]);
+  selectionChanged();
 }
 
 async function loadCharacter(character, restoredSelection = null) {
@@ -154,6 +155,7 @@ async function loadCharacter(character, restoredSelection = null) {
   state.controller = new AbortController();
   state.loading = true;
   state.strokes = [];
+  state.parts = [];
   state.selected.clear();
   renderPicker();
   updateLabels();
@@ -164,14 +166,16 @@ async function loadCharacter(character, restoredSelection = null) {
     const parsed = KanjiMotionData.parse(await KanjiMotionData.fetchCharacter(character, state.controller.signal));
     if (requestId !== state.requestId) return;
     state.strokes = parsed.strokes;
-    state.radicalIndices = parsed.radicalIndices;
+    state.parts = KanjiStrokes.partGroups(state.strokes, 2)
+      .map((part) => part.sort((a, b) => a - b))
+      .sort((a, b) => a[0] - b[0]);
     state.loading = false;
     if (Array.isArray(restoredSelection)) {
       state.selected = new Set(restoredSelection.filter((index) => index >= 0 && index < state.strokes.length));
       renderPicker();
       saveSettings();
     } else {
-      applyAutoSelection();
+      selectNextPart();
     }
     setStatus(`${state.strokes.length}画を読み込みました`, "ready");
     setMessage();
@@ -194,6 +198,7 @@ elements.character.addEventListener("input", () => {
   clearTimeout(state.loadTimer);
   state.controller?.abort();
   state.strokes = [];
+  state.parts = [];
   state.selected.clear();
   renderPicker();
   updateLabels();
@@ -208,9 +213,9 @@ elements.character.addEventListener("input", () => {
   }
   state.loadTimer = window.setTimeout(() => loadCharacter(character), 220);
 });
-elements.autoSelect.addEventListener("click", applyAutoSelection);
-elements.selectAll.addEventListener("click", () => { state.selected = new Set(state.strokes.map((_, index) => index)); renderPicker(); updateLabels(); saveSettings(); render(); });
-elements.clear.addEventListener("click", () => { state.selected.clear(); renderPicker(); updateLabels(); saveSettings(); render(); });
+elements.selectPart.addEventListener("click", selectNextPart);
+elements.selectAll.addEventListener("click", () => { state.selected = new Set(state.strokes.map((_, index) => index)); selectionChanged(); });
+elements.clear.addEventListener("click", () => { state.selected.clear(); selectionChanged(); });
 elements.baseOpacity.addEventListener("input", () => { updateLabels(); saveSettings(); render(); });
 document.querySelectorAll('.color-control input[type="color"]').forEach((input) => input.addEventListener("input", () => { updateLabels(); saveSettings(); render(); }));
 elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, 800, 800); saveSettings(); render(); });

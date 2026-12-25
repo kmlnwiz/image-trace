@@ -222,29 +222,6 @@ body {
   background: var(--tool-accent-soft);
 }
 
-.stroke-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.stroke-picker button {
-  width: 30px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 10px;
-  background: white;
-}
-
-.stroke-picker button.is-active {
-  color: white;
-  border-color: var(--tool-accent);
-  background: var(--tool-accent);
-}
-
 .mini-summary {
   margin: 0;
 }
@@ -364,14 +341,6 @@ body {
   color: white;
 }
 
-.precise-time-row {
-  margin-top: -6px;
-}
-
-.precise-time-row .number-field {
-  width: 92px;
-}
-
 .timing-actions {
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr;
@@ -438,7 +407,7 @@ body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
 }
 
 .group-grid {
-  max-height: 232px;
+  max-height: 304px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
   gap: 5px;

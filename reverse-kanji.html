@@ -26,7 +26,7 @@
             <h2>漢字</h2>
             <output>1文字</output>
           </div>
-          <input id="characterInput" class="character-input" type="text" value="逆" maxlength="2" autocomplete="off" spellcheck="false" />
+          <input id="characterInput" aria-label="漢字" class="character-input" type="text" value="逆" maxlength="2" autocomplete="off" spellcheck="false" />
           <div id="dataStatus" class="data-status" role="status" aria-live="polite">
             <span class="status-dot"></span>
             <span>書き順を読み込み中</span>
@@ -39,16 +39,12 @@
             <output id="strokeCount">— 画</output>
           </div>
           <div class="field-row select-row order-mode-row">
-            <label for="strokeOrderMode">画順モード</label>
+            <label for="strokeOrderMode">書き方</label>
             <select id="strokeOrderMode">
               <option value="normal" selected>普通</option>
               <option value="random">ランダム</option>
-              <option value="reverse">逆</option>
+              <option value="reverse">逆再生</option>
             </select>
-          </div>
-          <div class="direction-summary" aria-label="描画方向">
-            <div><span>画の順序</span><strong id="orderSummary">最初 → 最後</strong></div>
-            <div><span>画の向き</span><strong id="directionSummary">始点 → 終点</strong></div>
           </div>
           <button id="orderShuffleButton" class="button button-secondary order-shuffle-button" type="button" hidden><span aria-hidden="true">↝</span>画順をシャッフル</button>
           <div class="field-row select-row">
@@ -63,7 +59,7 @@
           </label>
           <input id="strokeDuration" class="range" type="range" min="0.01" max="10" step="0.01" value="0.30" />
           <label class="field-row" for="strokeInterval">
-            <span>画の開始間隔</span>
+            <span>書き始める間隔</span>
             <output id="strokeIntervalValue">0.08 秒</output>
           </label>
           <input id="strokeInterval" class="range" type="range" min="0" max="10" step="0.01" value="0.08" />
@@ -81,7 +77,7 @@
         <section class="control-section finish-section tool-panel-right">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
           <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishAt"><span>仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
           <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
           <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>

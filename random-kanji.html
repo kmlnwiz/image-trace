@@ -26,7 +26,7 @@
             <h2>漢字</h2>
             <output>1文字</output>
           </div>
-          <input id="characterInput" class="character-input" type="text" value="舞" maxlength="2" autocomplete="off" spellcheck="false" />
+          <input id="characterInput" aria-label="漢字" class="character-input" type="text" value="舞" maxlength="2" autocomplete="off" spellcheck="false" />
           <div id="dataStatus" class="data-status" role="status" aria-live="polite">
             <span class="status-dot"></span>
             <span>画データを読み込み中</span>
@@ -38,10 +38,6 @@
             <h2>途中</h2>
             <output id="strokeCount">— 画</output>
           </div>
-          <div class="direction-summary random-summary" aria-label="アニメーション概要">
-            <div><span>画の順序</span><strong>巡回ごとにランダム</strong></div>
-            <div><span>巡回</span><strong id="durationSummary">— 巡</strong></div>
-          </div>
 
           <label class="field-row" for="duration">
             <span>くり返す時間</span>
@@ -50,7 +46,7 @@
           <input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="10" />
 
           <label class="field-row" for="strokesPerStep">
-            <span>1回に表示</span>
+            <span>1回に出す画数</span>
             <output id="strokesPerStepValue">1 画</output>
           </label>
           <input id="strokesPerStep" class="range" type="range" min="1" max="64" step="1" value="1" />
@@ -79,7 +75,7 @@
           <button id="shuffleButton" class="button button-secondary shuffle-button" type="button"><span aria-hidden="true">↝</span>順番をシャッフル</button>
           <label class="check-row" for="autoShuffle">
             <input id="autoShuffle" type="checkbox" checked />
-            <span>完了後の再生で全巡を再シャッフル</span>
+            <span>再生し終わるたびにシャッフル</span>
           </label>
 
           <div class="sequence-block">
@@ -92,7 +88,7 @@
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
           <div class="field-row select-row"><label for="finishMode">終わり方</label><select id="finishMode"><option value="together" selected>一度に完成</option><option value="order">1画ずつ完成</option><option value="none">そのまま</option></select></div>
           <div id="finishDurationControl">
-            <label class="field-row" for="finishDuration"><span>仕上げの時間</span><output id="finishDurationValue">0.8 秒</output></label><input id="finishDuration" class="range" type="range" min="0.1" max="20" step="0.1" value="0.8" />
+            <label class="field-row" for="finishDuration"><span>完成させるのにかける時間</span><output id="finishDurationValue">0.8 秒</output></label><input id="finishDuration" class="range" type="range" min="0.1" max="20" step="0.1" value="0.8" />
           </div>
           <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>
@@ -101,7 +97,7 @@
         <section class="control-section">
           <div class="section-heading"><h2>見た目</h2></div>
           <label class="field-row" for="guideOpacity">
-            <span>全体の下書き</span>
+            <span>下書き</span>
             <output id="guideOpacityValue">6%</output>
           </label>
           <input id="guideOpacity" class="range" type="range" min="0" max="40" step="1" value="6" />

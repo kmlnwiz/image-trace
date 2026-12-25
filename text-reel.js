@@ -662,7 +662,7 @@ function drawReel(x, y, width, height, rowHeight, index, time) {
 
   const centerRow = Math.round(position);
   const fontSize = Math.min(width * 0.76, rowHeight * 0.8, 132);
-  context.font = `700 ${fontSize}px ${fontFamily()}`;
+  context.font = `800 ${fontSize}px ${fontFamily()}`;
   context.textAlign = "center";
   context.textBaseline = "middle";
 
@@ -778,7 +778,8 @@ function updateUI() {
   finish.update();
   syncTimingLimits();
   const duration = finish.total();
-  const settledCount = state.settleColumns.filter(Boolean).length;
+  const seconds = finish.contentAt(state.playhead * duration);
+  const settledCount = state.stopTimes.filter((time, index) => state.settleColumns[index] && time <= seconds + 0.001).length;
   elements.columnCount.value = `${state.columns.length} / ${MAX_COLUMNS}列`;
   elements.addColumnButton.disabled = state.columns.length >= MAX_COLUMNS;
   const stops = settledStops();
@@ -863,7 +864,7 @@ function randomizeMotion(showMessage = true) {
   state.playhead = 0;
   stopPlayback();
   saveSettings();
-  if (showMessage) showToast("列ごとの開始位置とランダム方向を更新しました");
+  if (showMessage) showToast("開始位置とランダム方向をシャッフルしました");
 }
 
 function animate(timestamp) {

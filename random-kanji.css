@@ -31,15 +31,6 @@
   transform: rotate(48deg);
 }
 
-.random-summary div {
-  border-color: #c8dcde;
-  background: #f2f9f9;
-}
-
-.random-summary strong {
-  color: #155b65;
-}
-
 .timing-hint {
   margin-top: -5px;
   margin-bottom: 8px;

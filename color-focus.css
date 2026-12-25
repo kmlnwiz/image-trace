@@ -2,7 +2,7 @@
   font-family: Inter, "Segoe UI", "Noto Sans JP", sans-serif;
   color: #172128;
   background: #f4f6f7;
-  font-synthesis: none;
+  font-synthesis: weight;
   --ink: #172128;
   --muted: #6c7880;
   --line: #d9dfe2;

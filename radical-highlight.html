@@ -10,32 +10,32 @@
   </head>
   <body class="tool-page radical-highlight" data-tool-key="radical-highlight">
     <header class="app-header tool-header">
-      <a class="brand-block tool-brand" href="./index.html" aria-label="ホームへ戻る"><span class="brand-mark tool-mark" aria-hidden="true">偏</span><div><h1>Radical Highlight</h1><p>部首や指定した画を強調する</p></div></a>
+      <a class="brand-block tool-brand" href="./index.html" aria-label="ホームへ戻る"><span class="brand-mark tool-mark" aria-hidden="true">偏</span><div><h1>Radical Highlight</h1><p>選んだ画やパーツを強調する</p></div></a>
     </header>
 
     <main class="workspace tool-workspace tool-shell">
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="漢字と強調範囲の設定">
         <section class="control-section">
           <div class="section-heading"><h2>漢字</h2><output id="strokeCount" class="meta-value">— 画</output></div>
-          <input id="characterInput" class="text-input character-input" type="text" value="語" maxlength="2" autocomplete="off" spellcheck="false" />
+          <input id="characterInput" aria-label="漢字" class="text-input character-input" type="text" value="語" maxlength="2" autocomplete="off" spellcheck="false" />
           <div id="dataStatus" class="data-status" role="status" aria-live="polite"><span class="status-dot"></span><span>画データを読み込み中</span></div>
         </section>
 
         <section class="control-section">
-          <div class="section-heading"><h2>強調する画</h2><button id="autoSelectButton" class="text-button" type="button">部首を自動選択</button></div>
-          <div id="strokePicker" class="stroke-picker" aria-label="強調する画番号"></div>
-          <div class="control-grid">
+          <div class="section-heading"><h2>強調する画</h2><button id="selectPartButton" class="text-button" type="button">次のパーツを選択</button></div>
+          <div id="strokePicker" class="group-grid" aria-label="強調する画の一覧"></div>
+          <div class="group-actions">
             <button id="selectAllButton" class="button button-secondary" type="button">すべて</button>
             <button id="clearButton" class="button button-secondary" type="button">解除</button>
           </div>
         </section>
 
         <section class="control-section">
-          <div class="section-heading"><h2>配色</h2></div>
+          <div class="section-heading"><h2>見た目</h2></div>
           <div class="field-row color-row"><label for="baseColor">通常の画</label><span class="color-control"><input id="baseColor" type="color" value="#27343a" /><output>#27343A</output></span></div>
           <label class="field-row" for="baseOpacity"><span>通常の濃さ</span><output id="baseOpacityValue">24%</output></label>
           <input id="baseOpacity" class="range" type="range" min="0" max="100" step="1" value="24" />
-          <div class="field-row color-row"><label for="highlightColor">強調色</label><span class="color-control"><input id="highlightColor" type="color" value="#df573e" /><output>#DF573E</output></span></div>
+          <div class="field-row color-row"><label for="highlightColor">強調する画</label><span class="color-control"><input id="highlightColor" type="color" value="#df573e" /><output>#DF573E</output></span></div>
           <div class="field-row color-row"><label for="backgroundColor">背景</label><span class="color-control"><input id="backgroundColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
         </section>
       </aside>
@@ -50,12 +50,12 @@
           <div class="section-heading"><h2>出力</h2></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800" selected>800 × 800</option><option value="400">400 × 400</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
           <button id="imageExportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>PNGを書き出す</button>
-          <p class="field-hint">部首情報・画データ: Hanzi Writer Japanese Data</p>
+          <p class="field-hint">画データ: Hanzi Writer Japanese Data</p>
         </section>
       </aside>
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="motion-storage.js"></script>
-    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="kanji-data.js"></script><script src="radical-highlight.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="kanji-data.js"></script><script src="kanji-strokes.js"></script><script src="radical-highlight.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

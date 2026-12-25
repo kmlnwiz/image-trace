@@ -17,8 +17,6 @@ const elements = {
   dataStatus: document.querySelector("#dataStatus"),
   strokeCount: document.querySelector("#strokeCount"),
   strokeOrderMode: document.querySelector("#strokeOrderMode"),
-  orderSummary: document.querySelector("#orderSummary"),
-  directionSummary: document.querySelector("#directionSummary"),
   orderShuffleButton: document.querySelector("#orderShuffleButton"),
   strokeLimit: document.querySelector("#strokeLimit"),
   strokeDuration: document.querySelector("#strokeDuration"),
@@ -555,14 +553,6 @@ function updateUI() {
   const hasData = state.strokes.length > 0;
   const animatedCount = strokeLimit();
   const mode = elements.strokeOrderMode.value;
-  const modeSummaries = {
-    normal: ["最初 → 最後", "始点 → 終点"],
-    random: ["ランダム", "始点 → 終点"],
-    reverse: ["最後 → 最初", "終点 → 始点"],
-  };
-  const [orderSummary, directionSummary] = modeSummaries[mode];
-  elements.orderSummary.textContent = orderSummary;
-  elements.directionSummary.textContent = directionSummary;
   elements.orderShuffleButton.hidden = mode !== "random";
   elements.strokeDurationValue.value = `${Number(elements.strokeDuration.value).toFixed(2)} 秒`;
   elements.strokeIntervalValue.value = `${Number(elements.strokeInterval.value).toFixed(2)} 秒`;

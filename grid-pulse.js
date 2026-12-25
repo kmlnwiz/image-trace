@@ -26,6 +26,8 @@ const elements = {
   linkOpacity: document.querySelector("#linkOpacity"), opacityMin: document.querySelector("#opacityMin"), opacityMinValue: document.querySelector("#opacityMinValue"),
   linkRotation: document.querySelector("#linkRotation"), rotationAmount: document.querySelector("#rotationAmount"), rotationAmountValue: document.querySelector("#rotationAmountValue"),
   linkColor: document.querySelector("#linkColor"),
+  sizeMinControl: document.querySelector("#sizeMinControl"), opacityMinControl: document.querySelector("#opacityMinControl"),
+  rotationAmountControl: document.querySelector("#rotationAmountControl"), shapeColorAltControl: document.querySelector("#shapeColorAltControl"),
   seed: document.querySelector("#seedButton"),
   previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"),
   outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
@@ -244,9 +246,10 @@ function updateLabels() {
   if (elements.fillModeControl) elements.fillModeControl.hidden = !solidShape;
   if (elements.outlineColorControl) elements.outlineColorControl.hidden = fillMode !== "both";
   elements.thicknessControl.hidden = solidShape ? fillMode === "fill" : false;
-  elements.sizeMin.disabled = !elements.linkSize.checked;
-  elements.opacityMin.disabled = !elements.linkOpacity.checked;
-  elements.rotationAmount.disabled = !elements.linkRotation.checked;
+  elements.sizeMinControl.hidden = !elements.linkSize.checked;
+  elements.opacityMinControl.hidden = !elements.linkOpacity.checked;
+  elements.rotationAmountControl.hidden = !elements.linkRotation.checked;
+  elements.shapeColorAltControl.hidden = !elements.linkColor.checked;
   elements.waveAngle.disabled = !["linear"].includes(elements.waveMode.value);
 }
 

@@ -36,9 +36,11 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 | `tool-ui.js` | 名前付きプリセットの保存・読込・削除、セクション単位の初期化、`tool-shell-compact` レイアウトの右パネル組み立て |
 | `tool-ui.css` | 共通の画面部品（ヘッダー・ツールスイッチャー・セクション・トランスポート・シークバー・数値入力・順番ピッカー・出力欄） |
 
+`kanji-strokes.js`（`window.KanjiStrokes`）は Stroke Assemble と Radical Highlight が共有する画の処理：形の比較 `rasterCells`、パーツ分け `partGroups(strokes, 個数)`、画を選ぶ一覧 `renderStrokeGrid`。
+
 `kanji-data.js` は漢字系ツール用の Hanzi Writer Japanese Data 取得・localStorage キャッシュ（最大24文字）。
 
-読み込み順は固定：`motion-storage.js` → `tool-nav.js` → `motion-toolkit.js` → `motion-finish.js`（動画ツールのみ）→（必要なら `motion-fonts.js` / `motion-order.js` / `motion-pattern.js` / `kanji-data.js`）→ `<tool>.js` → `motion-controls.js` → `motion-popout.js` → `tool-ui.js`。**`motion-controls.js` はツール本体の後、`tool-ui.js` は必ず最後。**
+読み込み順は固定：`motion-storage.js` → `tool-nav.js` → `motion-toolkit.js` → `motion-finish.js`（動画ツールのみ）→（必要なら `motion-fonts.js` / `motion-order.js` / `motion-pattern.js` / `kanji-data.js` → `kanji-strokes.js`）→ `<tool>.js` → `motion-controls.js` → `motion-popout.js` → `tool-ui.js`。**`motion-controls.js` はツール本体の後、`tool-ui.js` は必ず最後。**
 
 ### createPlayer の契約
 
@@ -92,13 +94,15 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 
 ### Stroke Assemble のまとまりと配置
 
-動く単位は画ではなく `state.pieces`（`{ strokes, center }`）で、`placements`・順位・順番ピッカーの ID もすべて pieces の添字。`grouping`（1画ずつ / 画数ごと / パーツごと / 手動）が変わったら `rebuildPieces()`、配置だけなら `rebuildPlacement()` を呼ぶ。重なり判定は外接矩形ではなく、画の形を `CELL_SIZE` の粗いビットマップへ描いて行う。置けなければ全体を 0.9 倍ずつ縮め、最後は格子配置に落ちるので、開始時の配置は必ず重ならない。日本語版の画データに部首情報は無いので、`partGroups` は字形のすき間・接触・書き順から切れ目を探す。
+動く単位は画ではなく `state.pieces`（`{ strokes, center }`）で、`placements`・順位・順番ピッカーの ID もすべて pieces の添字。`grouping`（1画ずつ / 画数ごと / パーツごと / 手動）が変わったら `rebuildPieces()`、配置だけなら `rebuildPlacement()` を呼ぶ。重なり判定は外接矩形ではなく、画の形を `CELL_SIZE` の粗いビットマップへ描いて行う。置けなければ全体を 0.9 倍ずつ縮め、最後は格子配置に落ちるので、開始時の配置は必ず重ならない。日本語版の画データに部首情報は無いので、`kanji-strokes.js` の `partGroups` は字形のすき間・接触・書き順から切れ目を探す。
 
 ### 設定欄の余白と見た目
 
 設定欄の余白・文字サイズ・行の高さは `tool-ui.css` の「settings panel layout」だけで決める。各セクションは縦の flex で、部品の間隔は `--ui-gap` の1つ（説明文・スライダー・連続する色やボタンだけは負の margin で寄せる）。**ツール専用 CSS や `style` 属性でセクション直下の部品に外側の margin を付けないこと。** まとめて表示を切り替える `<div>` はクラスを付けず ID だけにすると `display: contents` になり、間隔が崩れない。表示の切り替えは `hidden` 属性を使う。寸法は `--ui-row-height` / `--ui-text` / `--ui-note` で、タッチ端末ではこの変数だけが大きくなる。
 
-用語も統一する：時間の欄は「途中」と「仕上げ」に分けて「全体時間」は置かない、イージングは「緩急」、引き直しは「〜をシャッフル」、色と書体の欄は「見た目」、背景の色は「背景」。出力欄は「サイズ」「形式」「画像の時刻」、PNG、動画の順。
+文字は太字が基本（`.tool-page` の `font-weight: 700` を継承させ、`400` を書かない）。強弱は色と大きさでつける。canvas の文字は `800`。
+
+用語も統一する：時間の欄は「途中」と「仕上げ」に分けて「全体時間」は置かない、イージングは「緩急」、緩急の選択肢は「一定」「なめらか」「ゆっくり開始」「ゆっくり停止」「少し弾む」、動く順は「順番」、開始の時間差は「動き出す間隔」、引き直しは「〜をシャッフル」、色と書体の欄は「見た目」、背景の色は「背景」。出力欄は「サイズ」「形式」「画像の時刻」、PNG、動画の順。
 
 画面の文字は最小限にする。値の横は単位だけ（フレーム換算や残り個数を足さない）、セクション見出しの右は上限のある入力の「今 / 上限」やボタンだけ、プレビュー右上は進み具合だけ（設定の繰り返しは書かない）。説明文は、見ただけでは分からない操作・入力の上限・データの出典に限って短く1行で書く。
 
@@ -134,7 +138,7 @@ CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Pu
 1. `<tool>.html` + `<tool>.js` を既存ツールのマークアップから起こす（`.transport` と `.export-section` はそのまま流用）。
 2. `tool-ui.js` の `settingsKeys` にエントリを足す。**忘れるとそのページでプリセット UI が一切出ない。**
 3. `tool-nav.js` の `TOOLS` に追加する。忘れると全ページの切替メニューに出てこない。
-4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない（Memory Flip のカードだけ例外）。
+4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない。撮影には太字の日本語フォントが要る（無いと文字が細く写る）。
 5. スクリプトの読み込み順を守る（`motion-controls.js` はツール本体の後、`motion-popout.js` はその後、`tool-ui.js` は最後）。
 6. 値表示の `<output>` は、対応するスライダーと同じ `<label for="...">` の中に置く。`motion-controls.js` は `#<id>Value` か `label[for=<id>] output` を探し、そこへ数値入力を差し込む。
 7. 「途中」と「仕上げ」のセクションを作り、`createFinish` をつなぐ（`finish-section` クラスが無いと右タブの名前が「調整・出力」になる）。尺のスライダーは `max="90"`、`#finishLength` の既定は `5`（ループが既定のツールは `0`）、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。

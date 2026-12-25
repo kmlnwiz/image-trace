@@ -26,9 +26,9 @@
           <label class="field-row" for="baseAngle"><span>基準の角度</span><output id="baseAngleValue">0°</output></label><input id="baseAngle" class="range" type="range" min="0" max="180" step="5" value="0" />
         </section>
         <section class="control-section">
-          <div class="section-heading"><h2>紙と仕上げ</h2></div>
+          <div class="section-heading"><h2>見た目</h2></div>
           <div class="field-row color-row"><label for="paperColor">紙の色</label><span class="color-control"><input id="paperColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
-          <label class="field-row" for="overlay"><span>元画像の濃度</span><output id="overlayValue">0%</output></label><input id="overlay" class="range" type="range" min="0" max="100" step="1" value="0" />
+          <label class="field-row" for="overlay"><span>元画像の濃さ</span><output id="overlayValue">0%</output></label><input id="overlay" class="range" type="range" min="0" max="100" step="1" value="0" />
         </section>
       </aside>
       <section class="stage-panel tool-stage" aria-label="色鉛筆で塗り上げるアニメーションのプレビュー">
@@ -42,12 +42,12 @@
           <div class="field-row select-row"><label for="allocation">時間の配り方</label><select id="allocation"><option value="even" selected>層ごとに均等</option><option value="count">本数どおり</option></select></div>
           <label class="field-row" for="duration"><span>描く時間</span><output id="durationValue">8.0 秒</output></label><input id="duration" class="range" type="range" min="0.5" max="90" step="0.5" value="8" />
           <label class="field-row" for="simultaneous"><span>同時の本数</span><output id="simultaneousValue">10本</output></label><input id="simultaneous" class="range" type="range" min="1" max="300" step="1" value="10" />
-          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="linear" selected>一定</option><option value="easeInOut">なめらか</option><option value="easeOut">減速</option><option value="easeIn">加速</option></select></div>
+          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="linear" selected>一定</option><option value="easeInOut">なめらか</option><option value="easeOut">ゆっくり停止</option><option value="easeIn">ゆっくり開始</option></select></div>
           <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>手ブレと順番をシャッフル</button>
         </section>
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishAt"><span>仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
           <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
           <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>

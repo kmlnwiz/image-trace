@@ -17,7 +17,7 @@
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="文字とポリオミノの設定">
         <section class="control-section">
           <div class="section-heading"><h2>文字列</h2><output id="characterCount" class="meta-value">25 / 25</output></div>
-          <textarea id="textInput" class="text-area polyomino-input" rows="3" maxlength="400" spellcheck="false">POLYOMINO MOTION LAB 2026</textarea>
+          <textarea id="textInput" aria-label="文字列" class="text-area polyomino-input" rows="3" maxlength="400" spellcheck="false">POLYOMINO MOTION LAB 2026</textarea>
           <p id="textHint" class="field-hint" hidden></p>
         </section>
 
@@ -59,14 +59,14 @@
         <section class="control-section">
           <div class="section-heading"><h2>途中</h2></div>
           <label class="field-row" for="moveDuration"><span>1ミノの移動時間</span><output id="moveDurationValue">2.0 秒</output></label><input id="moveDuration" class="range" type="range" min="0.1" max="6" step="0.1" value="2" />
-          <div class="field-row select-row"><label for="returnOrder">戻る順番</label><select id="returnOrder"><option value="random" selected>ランダム</option><option value="reading">左上から</option><option value="reverse">右下から</option><option value="specified">指定</option><option value="simultaneous">同時</option></select></div>
+          <div class="field-row select-row"><label for="returnOrder">順番</label><select id="returnOrder"><option value="random" selected>ランダム</option><option value="reading">左上から</option><option value="reverse">右下から</option><option value="specified">指定</option><option value="simultaneous">同時</option></select></div>
           <div id="orderPickerEditor" class="order-picker" hidden>
             <div class="order-picker-heading"><strong>ミノを順番に選択</strong><output id="orderPickerCount">0 / 0</output></div>
-            <div id="orderPickerGrid" class="order-picker-grid" aria-label="戻る順番を指定するミノ"></div>
+            <div id="orderPickerGrid" class="order-picker-grid" aria-label="順番を指定するミノ"></div>
             <div class="order-picker-actions"><button id="orderPickerAllButton" type="button">左上から設定</button><button id="orderPickerClearButton" type="button">すべて解除</button></div>
             <p class="field-hint">押した順に戻ります。残りは左上から。</p>
           </div>
-          <label class="field-row" for="stagger"><span>戻り開始の間隔</span><output id="staggerValue">0.68秒</output></label><input id="stagger" class="range" type="range" min="0" max="20" step="0.01" value="0.68" />
+          <label class="field-row" for="stagger"><span>動き出す間隔</span><output id="staggerValue">0.68秒</output></label><input id="stagger" class="range" type="range" min="0" max="20" step="0.01" value="0.68" />
           <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option><option value="linear">一定</option></select></div>
         </section>
 
@@ -75,13 +75,13 @@
           <div id="fixedPiecePicker" class="fixed-piece-picker" aria-label="最初から確定させるミノ"></div>
           <div class="fixed-piece-actions"><button id="clearFixedPiecesButton" class="button button-secondary" type="button">すべて動かす</button><button id="selectAllFixedPiecesButton" class="button button-secondary" type="button">すべて固定</button></div>
           <p class="field-hint">選んだミノは最初から完成位置に固定</p>
-          <label class="check-row"><input id="showGuide" type="checkbox" checked /><span>完成位置のガイドを表示</span></label>
+          <label class="check-row"><input id="showGuide" type="checkbox" checked /><span>下書きを表示</span></label>
         </section>
 
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
           <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishAt"><span>仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
           <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
           <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>
