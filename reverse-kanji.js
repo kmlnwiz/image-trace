@@ -19,6 +19,8 @@ const elements = {
   strokeOrderMode: document.querySelector("#strokeOrderMode"),
   orderShuffleButton: document.querySelector("#orderShuffleButton"),
   strokeLimit: document.querySelector("#strokeLimit"),
+  strokeLimitValue: document.querySelector("#strokeLimitValue"),
+  strokeLimitPicker: document.querySelector("#strokeLimitPicker"),
   strokeDuration: document.querySelector("#strokeDuration"),
   strokeDurationValue: document.querySelector("#strokeDurationValue"),
   strokeInterval: document.querySelector("#strokeInterval"),
@@ -250,6 +252,7 @@ function parseCharacterData(data) {
     }
     return {
       number: index + 1,
+      path: pathData,
       shape: new Path2D(pathData),
       median: extendedMedian,
       cumulative,
@@ -308,6 +311,24 @@ function rebuildStrokeLimitOptions() {
     || (Number(previousValue) >= 1 && Number(previousValue) <= state.strokes.length);
   elements.strokeLimit.value = canRestore ? previousValue : "all";
   state.strokeLimitPreference = elements.strokeLimit.value;
+  renderStrokeLimitPicker();
+}
+
+// Drawn in writing order, each button showing the character as far as it goes.
+// The hidden select keeps the value, so presets and section resets still work.
+function renderStrokeLimitPicker() {
+  const last = state.strokes.length - 1;
+  elements.strokeLimitValue.value = elements.strokeLimit.value === "all" ? "最後まで" : `${strokeLimit()}画目まで`;
+  KanjiStrokes.renderStrokeGrid(elements.strokeLimitPicker, state.strokes, {
+    colorIndex: (index) => index,
+    label: (index) => (index === last ? "最後まで書く" : `${index + 1}画目まで書く`),
+    isSelected: (index) => index === strokeLimit() - 1,
+    writtenBefore: true,
+    onToggle(index) {
+      elements.strokeLimit.value = index === last ? "all" : String(index + 1);
+      elements.strokeLimit.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+  });
 }
 
 function pointOutsideStroke(shape, edge, neighbor) {
@@ -572,6 +593,8 @@ function updateUI() {
   elements.playButton.disabled = !hasData || state.isLoading || state.isExporting;
   elements.restartButton.disabled = !hasData || state.isLoading || state.isExporting;
   elements.strokeOrderMode.disabled = state.isLoading || state.isExporting;
+  elements.strokeLimitPicker.hidden = !hasData;
+  elements.strokeLimitPicker.inert = state.isLoading || state.isExporting;
   elements.strokeLimit.disabled = !hasData || state.isLoading || state.isExporting;
   elements.strokeDuration.disabled = !hasData || state.isLoading || state.isExporting;
   elements.orderShuffleButton.disabled = !hasData || state.isLoading || state.isExporting;
@@ -730,6 +753,7 @@ function resetStrokeOrder(announce = false) {
   state.playhead = 0;
   stopPlayback(false);
   applyStrokeOrder();
+  renderStrokeLimitPicker();
   syncIntervalLimit();
   saveSettings();
   updateUI();
@@ -741,6 +765,7 @@ elements.strokeOrderMode.addEventListener("change", () => resetStrokeOrder(false
 elements.orderShuffleButton.addEventListener("click", () => resetStrokeOrder(true));
 elements.strokeLimit.addEventListener("change", () => {
   state.strokeLimitPreference = elements.strokeLimit.value;
+  renderStrokeLimitPicker();
   syncIntervalLimit();
   saveSettings();
   updateUI();

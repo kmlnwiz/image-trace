@@ -356,8 +356,27 @@ function drawImageSilhouette(width, height) {
   ));
 }
 
-// Redraws the picture the tiles are cut from at the board's current pixel size.
 function refreshSource() {
+  drawSource();
+  updateHolePicture();
+}
+
+// The picker for the missing square is a small copy of the board itself.
+function updateHolePicture() {
+  const copy = document.createElement("canvas");
+  const scale = Math.min(1, 320 / Math.max(sourceCanvas.width, sourceCanvas.height));
+  copy.width = Math.max(1, Math.round(sourceCanvas.width * scale));
+  copy.height = Math.max(1, Math.round(sourceCanvas.height * scale));
+  const copyContext = copy.getContext("2d");
+  copyContext.fillStyle = elements.backgroundColor.value;
+  copyContext.fillRect(0, 0, copy.width, copy.height);
+  copyContext.drawImage(sourceCanvas, 0, 0, copy.width, copy.height);
+  elements.holePicker.style.setProperty("--picture", `url(${copy.toDataURL()})`);
+  elements.holePicker.style.setProperty("--hole-color", elements.holeColor.value);
+}
+
+// Redraws the picture the tiles are cut from at the board's current pixel size.
+function drawSource() {
   const board = boardRect();
   const width = Math.max(1, Math.round(board.width));
   const height = Math.max(1, Math.round(board.height));
@@ -499,17 +518,20 @@ function renderHolePicker() {
   const total = cellCount();
   elements.holePicker.replaceChildren();
   elements.holePicker.style.gridTemplateColumns = `repeat(${columns()}, minmax(0, 1fr))`;
+  elements.holePicker.style.setProperty("--picture-size", `${columns() * 100}% ${rows() * 100}%`);
   for (let index = 0; index < total; index += 1) {
     const button = document.createElement("button");
     button.type = "button";
     button.classList.toggle("is-assigned", index === holeIndex());
     button.setAttribute("aria-label", `${holeName(index)} を欠けたマスにする`);
-    const label = document.createElement("span");
-    label.textContent = String(index + 1);
-    button.append(label);
+    button.setAttribute("aria-pressed", String(index === holeIndex()));
+    const column = index % columns();
+    const row = Math.floor(index / columns());
+    button.style.setProperty("--cell-position", `${column / (columns() - 1) * 100}% ${row / (rows() - 1) * 100}%`);
     button.addEventListener("click", () => {
       state.holeIndex = index;
       rebuildAndReset();
+      elements.holePicker.children[index]?.focus({ preventScroll: true });
     });
     elements.holePicker.append(button);
   }

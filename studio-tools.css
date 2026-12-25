@@ -406,49 +406,35 @@ body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
   border-color: var(--tool-accent);
 }
 
-.group-grid {
-  max-height: 304px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-  gap: 5px;
-  margin-top: 12px;
-  overflow-y: auto;
-}
-
-.group-grid button {
+.slice-drawing {
   position: relative;
-  aspect-ratio: 1;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-bottom: 4px solid var(--piece-color);
-  border-radius: 5px;
-  background: white;
-  cursor: pointer;
-}
-
-.group-grid button.is-selected {
-  outline: 2px solid var(--piece-color);
-  outline-offset: -1px;
-  background: var(--tool-accent-soft);
-}
-
-.group-grid svg {
   width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
+  aspect-ratio: var(--picture-ratio);
+  overflow: hidden;
+  background: var(--picture) center / 100% 100%;
 }
 
-.group-grid path { fill: #dde2e6; }
-.group-grid path.is-own { fill: var(--piece-color); }
-
-.group-grid small {
+.slice-drawing i {
   position: absolute;
-  top: 1px;
-  right: 3px;
-  color: var(--piece-color);
-  font-size: 10px;
-  font-weight: 800;
+  outline: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 200px rgba(255, 255, 255, 0.72);
+}
+
+.tool-page .order-picker-grid.hole-picker {
+  max-height: none;
+}
+
+.tool-page .order-picker-grid.hole-picker button {
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  background: white var(--picture) var(--cell-position) / var(--picture-size);
+}
+
+/* The missing square looks missing. */
+.tool-page .order-picker-grid.hole-picker button.is-assigned {
+  border: 2px dashed var(--accent);
+  background: var(--hole-color);
 }
 
 .group-actions {

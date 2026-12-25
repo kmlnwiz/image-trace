@@ -47,12 +47,9 @@
             </select>
           </div>
           <button id="orderShuffleButton" class="button button-secondary order-shuffle-button" type="button" hidden><span aria-hidden="true">↝</span>画順をシャッフル</button>
-          <div class="field-row select-row">
-            <label for="strokeLimit">何画目まで書くか</label>
-            <select id="strokeLimit">
-              <option value="all" selected>最後まで</option>
-            </select>
-          </div>
+          <div class="field-row"><span>何画目まで書くか</span><output id="strokeLimitValue">最後まで</output></div>
+          <select id="strokeLimit" aria-label="何画目まで書くか" hidden><option value="all" selected>最後まで</option></select>
+          <div id="strokeLimitPicker" class="group-grid" role="group" aria-label="何画目まで書くか"></div>
           <label class="field-row" for="strokeDuration">
             <span>1画の描画時間</span>
             <output id="strokeDurationValue">0.30 秒</output>
@@ -157,7 +154,7 @@
     <script src="motion-storage.js"></script>
     <script src="tool-nav.js"></script>
     <script src="motion-toolkit.js"></script><script src="motion-finish.js"></script>
-    <script src="reverse-kanji.js"></script>
+    <script src="kanji-strokes.js"></script><script src="reverse-kanji.js"></script>
     <script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

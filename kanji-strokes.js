@@ -122,9 +122,27 @@
     return `hsl(${(index * 137.5 + 262) % 360} 62% 42%)`;
   }
 
+  // The whole character in grey with some strokes picked out. Strokes before
+  // `written` are darker, for pickers that mean "everything up to here".
+  function strokeDrawing(strokes, own, written = 0) {
+    const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    drawing.setAttribute("class", "stroke-drawing");
+    drawing.setAttribute("viewBox", "0 -900 1024 1024");
+    drawing.setAttribute("aria-hidden", "true");
+    strokes.forEach((stroke, index) => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", stroke.path);
+      path.setAttribute("transform", "scale(1 -1)");
+      if (own.includes(index)) path.setAttribute("class", "is-own");
+      else if (index < written) path.setAttribute("class", "is-written");
+      drawing.append(path);
+    });
+    return drawing;
+  }
+
   // Each button is a tiny drawing of its stroke, because a stroke number alone
   // tells nobody which stroke it is. The badge and colour both follow colorIndex.
-  function renderStrokeGrid(grid, strokes, { colorIndex, label, isSelected, onToggle }) {
+  function renderStrokeGrid(grid, strokes, { colorIndex, label, isSelected, onToggle, writtenBefore = false }) {
     // Rebuilding the buttons would otherwise throw keyboard users out of the grid.
     const focused = [...grid.children].indexOf(document.activeElement);
     grid.replaceChildren(...strokes.map((stroke, index) => {
@@ -134,15 +152,7 @@
       button.classList.toggle("is-selected", isSelected(index));
       button.setAttribute("aria-pressed", String(isSelected(index)));
       button.setAttribute("aria-label", label(index));
-      const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      drawing.setAttribute("viewBox", "0 -900 1024 1024");
-      strokes.forEach((other, otherIndex) => {
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("d", other.path);
-        path.setAttribute("transform", "scale(1 -1)");
-        if (otherIndex === index) path.setAttribute("class", "is-own");
-        drawing.append(path);
-      });
+      const drawing = strokeDrawing(strokes, [index], writtenBefore ? index : 0);
       const badge = document.createElement("small");
       badge.textContent = String(colorIndex(index) + 1);
       button.append(drawing, badge);
@@ -152,5 +162,5 @@
     if (focused >= 0) grid.children[focused]?.focus({ preventScroll: true });
   }
 
-  window.KanjiStrokes = { CELL_SIZE, CHARACTER_CENTER, rasterCells, strokesBounds, partGroups, renderStrokeGrid };
+  window.KanjiStrokes = { CELL_SIZE, CHARACTER_CENTER, rasterCells, strokesBounds, partGroups, strokeColor, strokeDrawing, renderStrokeGrid };
 })();

@@ -28,7 +28,7 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 | `motion-storage.js` | `MotionStorage.read/write/restoreControl`。localStorage の安全な読み書きと、min/max・option 検証つきのコントロール復元 |
 | `tool-nav.js` | `window.MotionTools`。全ツールのカタログと、ヘッダー右側の共通ツールスイッチャー（`mountToolNav`） |
 | `motion-fonts.js` | `MotionFonts.createFontStore(assetKey)` / `registerFontFile`。ローカルフォントの IndexedDB 保存と `FontFace` 登録 |
-| `motion-order.js` | `MotionOrder.createOrderPicker`。「指定」順モードのピッカーと順位付け |
+| `motion-order.js` | `MotionOrder.createOrderPicker`。「指定」順モードのピッカーと順位付け。項目に `draw()` を渡すと番号の代わりに図を出す（パーツは図で選ばせる。Slice Motion だけは断片が60個を超えると番号に切り替える） |
 | `motion-pattern.js` | `window.MotionPattern`。背景系5ツールと Solid Kanji（`loopPhase` と `hexToRgb` のみ）が使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain` |
 | `motion-finish.js` | `MotionFinish.createFinish`。「仕上げ」欄の部品（`#finish*`）と、動画の時刻 → 描画内容の時刻の変換 |
 | `motion-controls.js` | スライダーの値表示を数値入力へ置き換え（`upgradeNumericFields`）、`.color-control` の hex 表示を自動同期（`syncColorOutputs`） |
@@ -36,7 +36,7 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 | `tool-ui.js` | 名前付きプリセットの保存・読込・削除、セクション単位の初期化、`tool-shell-compact` レイアウトの右パネル組み立て |
 | `tool-ui.css` | 共通の画面部品（ヘッダー・ツールスイッチャー・セクション・トランスポート・シークバー・数値入力・順番ピッカー・出力欄） |
 
-`kanji-strokes.js`（`window.KanjiStrokes`）は Stroke Assemble と Radical Highlight が共有する画の処理：形の比較 `rasterCells`、パーツ分け `partGroups(strokes, 個数)`、画を選ぶ一覧 `renderStrokeGrid`。
+`kanji-strokes.js`（`window.KanjiStrokes`）は Stroke Assemble と Radical Highlight が共有する画の処理：形の比較 `rasterCells`、パーツ分け `partGroups(strokes, 個数)`、画を選ぶ一覧 `renderStrokeGrid`、字の中で一部の画だけ色をつけた図 `strokeDrawing`（この2つは Kanji Writer と Random Kanji も使う）。
 
 `kanji-data.js` は漢字系ツール用の Hanzi Writer Japanese Data 取得・localStorage キャッシュ（最大24文字）。
 

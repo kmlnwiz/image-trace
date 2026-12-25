@@ -229,6 +229,7 @@ function parseCharacterData(data) {
   }
   return data.strokes.map((pathData, index) => ({
     number: index + 1,
+    path: pathData,
     shape: new Path2D(pathData),
   }));
 }
@@ -296,11 +297,19 @@ function renderSequencePreview() {
   elements.sequencePreview.replaceChildren();
   const visibleGroups = state.groups.slice(0, 24);
   visibleGroups.forEach((group, index) => {
-    const item = document.createElement("span");
+    const item = document.createElement("button");
+    item.type = "button";
     item.dataset.groupIndex = String(index);
     const numbers = group.strokes.map((strokeIndex) => state.strokes[strokeIndex].number).join("・");
-    item.textContent = group.position === 0 ? `${group.cycle + 1}巡 ${numbers}` : numbers;
     item.title = `${group.cycle + 1}巡目 · 第${numbers.replaceAll("・", "・第")}画`;
+    item.setAttribute("aria-label", `${item.title}へ移動`);
+    item.append(KanjiStrokes.strokeDrawing(state.strokes, group.strokes));
+    if (group.position === 0) {
+      const badge = document.createElement("small");
+      badge.textContent = `${group.cycle + 1}巡`;
+      item.append(badge);
+    }
+    item.addEventListener("click", () => showGroup(index));
     elements.sequencePreview.append(item);
   });
   if (state.groups.length > visibleGroups.length) {
@@ -309,6 +318,20 @@ function renderSequencePreview() {
     more.textContent = `+${state.groups.length - visibleGroups.length}`;
     elements.sequencePreview.append(more);
   }
+}
+
+// Seeks to the first moment of a group. The finish can change the pace, so the
+// position is searched for instead of computed.
+function showGroup(index) {
+  if (state.isExporting) return;
+  let [low, high] = [0, 1000];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (activeGroupIndex(middle / 1000) >= index) high = middle;
+    else low = middle + 1;
+  }
+  elements.timeline.value = String(low);
+  elements.timeline.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function getTotalDuration() {

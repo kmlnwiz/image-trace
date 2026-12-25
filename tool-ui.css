@@ -785,6 +785,33 @@
   color: rgba(255, 255, 255, 0.78);
 }
 
+/* A drawn item stays in its own colours; only the badge carries the order. */
+.tool-page .order-picker-grid:has(.has-drawing) {
+  max-height: 304px;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+}
+
+.tool-page .order-picker-grid button.has-drawing.is-assigned {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--tool-accent-soft, var(--accent-soft));
+}
+
+.tool-page .order-picker-grid button.has-drawing small:empty { display: none; }
+
+.tool-page .order-picker-grid button.has-drawing small {
+  top: -1px;
+  right: -1px;
+  bottom: auto;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 0 4px 0 5px;
+  color: white;
+  font-size: 10px;
+  text-align: center;
+  background: var(--accent);
+}
+
 .tool-page .order-picker-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1067,6 +1094,53 @@
     order: -1;
   }
 }
+
+/* --- pickers that draw what they pick -------------------------------------- */
+
+.tool-page .group-grid {
+  max-height: 304px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 5px;
+  overflow-y: auto;
+}
+
+.tool-page .group-grid button {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--piece-color);
+  border-radius: 5px;
+  background: white;
+  cursor: pointer;
+}
+
+.tool-page .group-grid button.is-selected {
+  outline: 2px solid var(--piece-color);
+  outline-offset: -1px;
+  background: var(--tool-accent-soft, var(--accent-soft));
+}
+
+.tool-page .group-grid small {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: var(--piece-color);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tool-page .stroke-drawing {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.tool-page .stroke-drawing path { fill: #dde2e6; }
+.tool-page .stroke-drawing path.is-written { fill: #87939b; }
+.tool-page .stroke-drawing path.is-own { fill: var(--piece-color, var(--accent)); }
 
 /* --- help: the "?" beside a label and its bubble ---------------------------- */
 

@@ -80,42 +80,27 @@
 }
 
 .sequence-preview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  min-height: 24px;
+  --piece-color: var(--accent);
 }
 
-.sequence-preview span {
-  min-height: 23px;
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 6px;
-  border: 1px solid #d8e0e2;
-  border-radius: 4px;
-  color: #758087;
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
-  background: #f7f9f9;
-  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+.tool-page .sequence-preview button {
+  border-bottom-width: 1px;
 }
 
-.sequence-preview span.is-done {
-  color: #225e65;
-  border-color: #bdd7d9;
-  background: #eaf5f5;
+.tool-page .sequence-preview .is-done {
+  background: var(--accent-soft);
 }
 
-.sequence-preview span.is-current {
-  color: white;
-  border-color: var(--accent);
-  background: var(--accent);
+.tool-page .sequence-preview .is-current {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .sequence-preview .sequence-more {
+  display: grid;
+  place-items: center;
   color: var(--muted);
-  border-style: dashed;
-  background: transparent;
+  font-size: 12px;
 }
 
 .button-export {
@@ -131,8 +116,3 @@
   background: var(--accent);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sequence-preview span {
-    transition: none;
-  }
-}

@@ -4,7 +4,7 @@ const ASSEMBLE_SETTINGS_KEY = "motion-lab:stroke-assemble-settings:v1";
 const SETTLED_COLOR = "#e0041d";
 const SOURCE_SIZE = 1024;
 const SOURCE_BASELINE = 900;
-const { CELL_SIZE, CHARACTER_CENTER, rasterCells, strokesBounds, partGroups, renderStrokeGrid } = KanjiStrokes;
+const { CELL_SIZE, CHARACTER_CENTER, rasterCells, strokesBounds, partGroups, renderStrokeGrid, strokeColor, strokeDrawing } = KanjiStrokes;
 const ANGLE_ATTEMPTS = 10;
 const POSITION_ATTEMPTS = 40;
 const MIN_SHRINK = 0.3;
@@ -66,9 +66,17 @@ const orderPicker = MotionOrder.createOrderPicker({
   onChange: () => rebuildPlacement(),
 });
 
-// The picker lists every piece by the number shown in the grouping editor.
+// The picker draws every piece in the colour it has in the grouping editor.
 function syncOrderPicker() {
-  orderPicker.setItems(state.pieces.map((_, index) => ({ id: index, label: index + 1 })));
+  orderPicker.setItems(state.pieces.map((piece, index) => ({
+    id: index,
+    label: `まとまり${index + 1}`,
+    draw() {
+      const drawing = strokeDrawing(state.strokes, piece.strokes);
+      drawing.style.setProperty("--piece-color", strokeColor(index));
+      return drawing;
+    },
+  })));
   orderPicker.setVisible(elements.returnOrder.value === "specified");
 }
 const state = {
