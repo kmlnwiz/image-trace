@@ -52,6 +52,8 @@
           <div class="section-heading"><h2>途中</h2></div>
           <div class="field-row select-row"><label for="cameraMode">動き</label><select id="cameraMode"><option value="once" selected>真上で止まる</option><option value="loop">往復ループ</option><option value="spin">回転だけループ</option></select></div>
           <div id="startElevationControl"><label class="field-row" for="startElevation"><span data-help="0°が真横、90°が真上">始まりの角度</span><output id="startElevationValue">0°</output></label><input id="startElevation" class="range" type="range" min="0" max="90" step="1" value="0" /></div>
+          <label class="field-row" for="middleElevation"><span id="middleElevationLabel">終わりの角度</span><output id="middleElevationValue">90°</output></label><input id="middleElevation" class="range" type="range" min="0" max="90" step="1" value="90" />
+          <div id="holdControl"><label class="field-row" for="hold"><span>終わりの角度で保持</span><output id="holdValue">1.0 秒</output></label><input id="hold" class="range" type="range" min="0" max="10" step="0.1" value="1" /><label class="check-row" for="pauseSpin"><input id="pauseSpin" type="checkbox" checked /><span>保持中は回転も止める</span></label></div>
           <label class="field-row" for="duration"><span>途中の時間</span><output id="durationValue">10.0 秒</output></label><input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="10" />
           <label class="field-row" for="turns"><span>回転数</span><output id="turnsValue">2 周</output></label><input id="turns" class="range" type="range" min="0" max="12" step="1" value="2" />
           <div class="field-row select-row"><label for="direction">回転の向き</label><select id="direction"><option value="1" selected>反時計回り</option><option value="-1">時計回り</option></select></div>
@@ -59,8 +61,8 @@
 
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <label class="field-row" for="endElevation"><span id="endElevationLabel">終わりの角度</span><output id="endElevationValue">90°</output></label><input id="endElevation" class="range" type="range" min="0" max="90" step="1" value="90" />
-          <div id="holdControl"><label class="field-row" for="hold"><span>終わりの角度で保持</span><output id="holdValue">1.0 秒</output></label><input id="hold" class="range" type="range" min="0" max="10" step="0.1" value="1" /><label class="check-row" for="pauseSpin"><input id="pauseSpin" type="checkbox" checked /><span>保持中は回転も止める</span></label></div>
+          <div id="endElevationControl"><label class="field-row" for="endElevation"><span data-help="途中の終わりから、この角度まで動いて止まります">最後の角度</span><output id="endElevationValue">90°</output></label><input id="endElevation" class="range" type="range" min="0" max="90" step="1" value="90" /></div>
+          <div id="finalMoveControl"><label class="field-row" for="finalMove"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">最後の角度まで動く時間</span><output id="finalMoveValue">3.0 秒</output></label><input id="finalMove" class="range" type="range" min="0.5" max="30" step="0.1" value="3" /></div>
           <label class="field-row" for="heading"><span data-help="止まったときに文字が向く角度">正面の向き</span><output id="headingValue">0°</output></label><input id="heading" class="range" type="range" min="-180" max="180" step="1" value="0" />
           <div id="finishEndingControl" class="field-row select-row"><label for="finishEnding">終わり方</label><select id="finishEnding"><option value="slow" selected>正面で止まる</option><option value="fade">色で消える</option><option value="loop">ループ</option></select></div>
           <div id="finishAtControl"><label class="field-row" for="finishAt"><span data-help="途中の動きをどこで抜けるか。100%なら最後まで動いてから">仕上げに入る位置</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" /></div>
