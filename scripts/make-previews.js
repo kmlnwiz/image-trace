@@ -53,6 +53,7 @@ const SCENES = {
   "gradient-loop": { loop: true },
   "stripe-drift": { loop: true },
   "noise-plasma": { loop: true },
+  "transition": { controls: { lead: "0.3", outputSize: "1600x1000" }, still: 0.28 },
 };
 const SKIP = ["index"];
 

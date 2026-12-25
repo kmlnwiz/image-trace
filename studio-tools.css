@@ -375,6 +375,7 @@ body.slice-motion { --tool-accent: #147a9b; --tool-accent-soft: #e0f1f6; }
 body.flip-panels { --tool-accent: #ca6a21; --tool-accent-soft: #faebdf; }
 body.slide-puzzle { --tool-accent: #a2551f; --tool-accent-soft: #f7ebe0; }
 body.solid-kanji { --tool-accent: #2f5f9e; --tool-accent-soft: #e4edf8; }
+body.transition { --tool-accent: #4b5bb5; --tool-accent-soft: #e8eaf7; }
 body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
 
 .silhouette-picker {
@@ -490,4 +491,77 @@ body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
   #previewCanvas {
     width: 100%;
   }
+}
+
+/* Transition: ways to cover the screen are shown as pictures of themselves. */
+.transition-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+}
+
+.transition-picker button {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  background: white;
+  cursor: pointer;
+}
+
+.transition-picker canvas {
+  width: 100%;
+  display: block;
+  border-radius: 3px;
+}
+
+.direction-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  gap: 4px;
+}
+
+.direction-picker button {
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  background: white;
+  cursor: pointer;
+}
+
+.direction-picker svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:is(.transition-picker, .direction-picker) button:hover { border-color: var(--accent); }
+
+:is(.transition-picker, .direction-picker) button.is-selected {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.layer-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+@media (pointer: coarse) {
+  .direction-picker { grid-template-columns: repeat(3, 44px); }
+  .direction-picker button { height: 44px; }
 }

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材を作る22種類のツール集。ビルドシステム・パッケージ管理・テスト・依存パッケージは一切なし。素の HTML / CSS / JavaScript（`"use strict"` + IIFE またはトップレベル定数）を Canvas 2D で描画している（Solid Kanji の立体だけは WebGL で描いてから 2D canvas へ転写する）。
+Motion Lab — ブラウザだけで動画（WebM）と静止画（PNG）素材を作る23種類のツール集。ビルドシステム・パッケージ管理・テスト・依存パッケージは一切なし。素の HTML / CSS / JavaScript（`"use strict"` + IIFE またはトップレベル定数）を Canvas 2D で描画している（Solid Kanji の立体だけは WebGL で描いてから 2D canvas へ転写する）。
 
 ## 実行
 
@@ -92,6 +92,10 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 
 `solid-glyph.js` が形状と WebGL、`solid-kanji.js` がカメラと UI を持つ。文字を大きく描画 → マーチングスクエアで輪郭を抽出 → 間引き → 輪郭に沿って側面の壁を立てる。表面は三角形分割せず、ステンシルバッファの偶奇塗り（扇形の三角形で反転）で穴を抜く。輪郭抽出は形が変わる操作（`refreshShape`）のときだけ走らせ、毎フレームは回転行列だけを変える。影はシャドウマップ方式で、光源から見た奥行きを先に描いてから側面を塗る（床は描かない）。カメラは `cameraAt(playhead)` が決め、回転量は最高点でちょうど 0 になるので、必ず読める向きで止まる。
 
+### Transition の覆う領域
+
+`transition.js` の `regionPath(settings, width, height, progress)` が「0で空、1で全面」になる領域を `Path2D` で返す。覆う色も、抜けて現れる次の場面も、この同じ領域で切り抜いて描くので、覆い方を足すときは `KINDS` と `regionPath` に1つ書くだけでよい（一覧の絵も同じ関数が描く）。途中の値が1の直前でも画面を覆い切る大きさにすること。
+
 ### Stroke Assemble のまとまりと配置
 
 動く単位は画ではなく `state.pieces`（`{ strokes, center }`）で、`placements`・順位・順番ピッカーの ID もすべて pieces の添字。`grouping`（1画ずつ / 画数ごと / パーツごと / 手動）が変わったら `rebuildPieces()`、配置だけなら `rebuildPlacement()` を呼ぶ。重なり判定は外接矩形ではなく、画の形を `CELL_SIZE` の粗いビットマップへ描いて行う。置けなければ全体を 0.9 倍ずつ縮め、最後は格子配置に落ちるので、開始時の配置は必ず重ならない。日本語版の画データに部首情報は無いので、`kanji-strokes.js` の `partGroups` は字形のすき間・接触・書き順から切れ目を探す。
@@ -131,7 +135,7 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 - `slide-puzzle.*` → 「Slide Puzzle」、`memory-flip.*` → 「Memory Flip」（この2つはファイル名とツール名が一致する）
 - 背景系5本（`grid-pulse.*` / `color-grid.*` / `gradient-loop.*` / `stripe-drift.*` / `noise-plasma.*`）もファイル名とツール名が一致する
 
-CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Puzzle / Pencil Hatch / Solid Kanji）、`typography-tools.css`（Word Conveyor / Panel Reveal / Memory Flip、`studio-tools.css` を `@import` している）、`background-tools.css`（背景系5ツール、同じく `studio-tools.css` を `@import`）を共有し、残りはツール専用。`text-reel.html` は `text-dial.css` も読む。ツールごとのアクセントは `body.<tool>` の `--tool-accent` / `--tool-accent-soft` で定義する。
+CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Puzzle / Pencil Hatch / Solid Kanji / Transition）、`typography-tools.css`（Word Conveyor / Panel Reveal / Memory Flip、`studio-tools.css` を `@import` している）、`background-tools.css`（背景系5ツール、同じく `studio-tools.css` を `@import`）を共有し、残りはツール専用。`text-reel.html` は `text-dial.css` も読む。ツールごとのアクセントは `body.<tool>` の `--tool-accent` / `--tool-accent-soft` で定義する。
 
 ## 新しいツールを足すときのチェックリスト
 
@@ -141,7 +145,7 @@ CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Pu
 4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない。撮影には太字の日本語フォントが要る（無いと文字が細く写る）。
 5. スクリプトの読み込み順を守る（`motion-controls.js` はツール本体の後、`motion-popout.js` はその後、`tool-ui.js` は最後）。
 6. 値表示の `<output>` は、対応するスライダーと同じ `<label for="...">` の中に置く。`motion-controls.js` は `#<id>Value` か `label[for=<id>] output` を探し、そこへ数値入力を差し込む。
-7. 「途中」と「仕上げ」のセクションを作り、`createFinish` をつなぐ（`finish-section` クラスが無いと右タブの名前が「調整・出力」になる）。尺のスライダーは `max="90"`、`#finishLength` の既定は `5`（ループが既定のツールは `0`）、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。
+7. 「途中」と「仕上げ」のセクションを作り、`createFinish` をつなぐ（`finish-section` クラスが無いと右タブの名前が「調整・出力」になる）。尺のスライダーは `max="90"`、`#finishLength` の既定は `5`（ループが既定のツールは `0`、つなぎ素材の Transition は `1`）、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。
 8. `README.md` に節を足す。
 
 ## コードスタイル

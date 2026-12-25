@@ -29,6 +29,7 @@
     "gradient-loop": "motion-lab:gradient-loop-settings:v1",
     "stripe-drift": "motion-lab:stripe-drift-settings:v1",
     "noise-plasma": "motion-lab:noise-plasma-settings:v1",
+    transition: "motion-lab:transition-settings:v1",
   };
   const settingsKey = settingsKeys[page];
 

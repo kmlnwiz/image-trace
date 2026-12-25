@@ -28,9 +28,10 @@
     { file: "gradient-loop.html", name: "Gradient Loop", summary: "色が漂うグラデーション背景", group: "背景" },
     { file: "stripe-drift.html", name: "Stripe Drift", summary: "縞と同心円が流れる背景", group: "背景" },
     { file: "noise-plasma.html", name: "Noise Plasma", summary: "うねる有機的な背景", group: "背景" },
+    { file: "transition.html", name: "Transition", summary: "画面を覆って次の場面へ", group: "映像" },
   ];
 
-  const GROUP_ORDER = ["画像", "文字", "漢字", "背景"];
+  const GROUP_ORDER = ["画像", "文字", "漢字", "背景", "映像"];
 
   function currentFile() {
     return location.pathname.split("/").pop() || "index.html";

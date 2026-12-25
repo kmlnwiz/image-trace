@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="theme-color" content="#f4f6f7" /><title>Transition</title><link rel="stylesheet" href="studio-tools.css" /><link rel="stylesheet" href="tool-ui.css" /></head>
+  <body class="tool-page transition" data-tool-key="transition">
+    <header class="app-header tool-header">
+      <a class="brand-block tool-brand" href="./index.html" aria-label="ホームへ戻る"><span class="brand-mark tool-mark" aria-hidden="true">転</span><div><h1>Transition</h1><p>画面を覆って次の場面へ切り替える</p></div></a>
+    </header>
+    <main class="workspace tool-workspace tool-shell">
+      <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="形と場面の設定">
+        <section class="control-section">
+          <div class="section-heading"><h2>覆い方</h2></div>
+          <select id="kind" aria-label="覆い方" hidden><option value="slide" selected>すべる</option><option value="doors">扉</option><option value="blinds">ブラインド</option><option value="tiles">タイル</option><option value="iris">ひろがる</option><option value="clock">時計</option><option value="splash">しぶき</option></select>
+          <div id="kindPicker" class="transition-picker" role="group" aria-label="覆い方"></div>
+          <div id="directionControl"><div class="field-row direction-row"><span>向き</span><div id="directionPicker" class="direction-picker" role="group" aria-label="向き"></div></div><select id="direction" aria-label="向き" hidden><option value="0" selected>0</option><option value="45">45</option><option value="90">90</option><option value="135">135</option><option value="180">180</option><option value="225">225</option><option value="270">270</option><option value="315">315</option></select></div>
+          <div id="edgeControl"><div class="field-row select-row"><label for="edge">ふち</label><select id="edge"><option value="straight" selected>まっすぐ</option><option value="wave">波</option><option value="zigzag">ギザギザ</option></select></div></div>
+          <div id="shapeControl" hidden><div class="field-row select-row"><label for="shape">形</label><select id="shape"><option value="circle" selected>円</option><option value="square">四角</option><option value="diamond">ひし形</option><option value="star">星</option></select></div></div>
+          <div id="countControl" hidden><label class="field-row" for="count"><span id="countLabel">数</span><output id="countValue">8</output></label><input id="count" class="range" type="range" min="1" max="24" step="1" value="8" /></div>
+          <div id="orderControl" hidden><div class="field-row select-row"><label for="order">順番</label><select id="order"><option value="direction" selected>左上から</option><option value="center">中心から</option><option value="random">ランダム</option></select></div></div>
+          <div id="staggerControl" hidden><label class="field-row" for="stagger"><span data-help="0%なら全部が同時に広がります">時間差</span><output id="staggerValue">40%</output></label><input id="stagger" class="range" type="range" min="0" max="100" step="1" value="40" /></div>
+          <div id="centerControl" hidden><label class="field-row" for="centerX"><span>中心の横位置</span><output id="centerXValue">50%</output></label><input id="centerX" class="range" type="range" min="0" max="100" step="1" value="50" /><label class="field-row" for="centerY"><span>中心の縦位置</span><output id="centerYValue">50%</output></label><input id="centerY" class="range" type="range" min="0" max="100" step="1" value="50" /></div>
+          <button id="shuffleButton" class="button button-accent" type="button" hidden><span aria-hidden="true">↝</span>配置をシャッフル</button>
+        </section>
+        <section class="control-section">
+          <div class="section-heading"><h2>場面</h2></div>
+          <div class="field-row select-row"><label for="sceneMode" data-help="単色で書き出し、編集ソフトでその色を抜くと、手持ちの動画に重ねられます">使い方</label><select id="sceneMode"><option value="image" selected>2枚の画像</option><option value="color">単色（合成用）</option></select></div>
+          <div id="imageControls"><div class="field-row"><span>前の場面</span></div><button id="fileFrom" class="file-summary image-picker" type="button" aria-label="前の場面の画像を選択、またはここへドロップ"><span class="file-thumbnail" aria-hidden="true"></span><span class="file-copy"><strong>サンプル</strong><span>内蔵サンプル</span></span><span class="file-arrow" aria-hidden="true">＋</span></button><input id="fileFromInput" type="file" accept="image/*" hidden /><div class="field-row"><span>次の場面</span></div><button id="fileTo" class="file-summary image-picker" type="button" aria-label="次の場面の画像を選択、またはここへドロップ"><span class="file-thumbnail" aria-hidden="true"></span><span class="file-copy"><strong>サンプル</strong><span>内蔵サンプル</span></span><span class="file-arrow" aria-hidden="true">＋</span></button><input id="fileToInput" type="file" accept="image/*" hidden /><button id="sampleButton" class="button button-secondary" type="button">サンプルに戻す</button></div>
+          <div id="keyColorControl" hidden><div class="field-row color-row"><label for="keyColor">抜く色</label><span class="color-control"><input id="keyColor" type="color" value="#00B140" /><output>#00B140</output></span></div></div>
+        </section>
+        <section class="control-section">
+          <div class="section-heading"><h2>見た目</h2></div>
+          <div class="field-row select-row"><label for="layerCount">重ねる色数</label><select id="layerCount"><option value="1">1色</option><option value="2">2色</option><option value="3" selected>3色</option></select></div>
+          <div id="layerColors" class="layer-colors"><span class="color-control"><input id="color1" type="color" aria-label="1色目" value="#F2B544" /><output>#F2B544</output></span><span class="color-control"><input id="color2" type="color" aria-label="2色目" value="#E8593B" /><output>#E8593B</output></span><span class="color-control"><input id="color3" type="color" aria-label="3色目" value="#1F2A44" /><output>#1F2A44</output></span></div>
+          <div id="layerGapControl"><label class="field-row" for="layerGap"><span data-help="前の色を追いかけて次の色が出るまでの遅れ">色のずれ</span><output id="layerGapValue">25%</output></label><input id="layerGap" class="range" type="range" min="0" max="100" step="1" value="25" /></div>
+          <div class="field-row"><label for="caption" data-help="画面を覆っている間に中央へ出ます">文字</label></div>
+          <input id="caption" class="text-input" type="text" maxlength="24" placeholder="なし" autocomplete="off" spellcheck="false" />
+          <div id="captionControls" hidden><label class="field-row" for="captionSize"><span>文字の大きさ</span><output id="captionSizeValue">18%</output></label><input id="captionSize" class="range" type="range" min="4" max="60" step="1" value="18" /><div class="field-row color-row"><label for="captionColor">文字の色</label><span class="color-control"><input id="captionColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div></div>
+        </section>
+      </aside>
+      <section class="stage-panel tool-stage" aria-label="場面転換のプレビュー">
+        <div class="stage-toolbar"><div><strong>プレビュー</strong><span id="stageDimensions">16:9 · 1920 × 1080</span></div><span id="stageStatus" class="stage-status"></span></div>
+        <div class="canvas-shell"><canvas id="previewCanvas" width="1920" height="1080" aria-label="画面を覆って次の場面へ切り替わるアニメーション"></canvas></div>
+        <div class="transport"><button id="restartButton" class="icon-button transport-button" type="button" aria-label="先頭に戻る">↺</button><button id="playButton" class="play-button" type="button" aria-label="再生">▶</button><div class="timeline-block"><input id="timeline" class="range timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" /><div class="time-labels"><input id="currentTime" class="time-input" type="text" inputmode="decimal" aria-label="再生位置（分:秒）" value="0:00.0" /><output id="totalTime">0:02.6</output></div></div><label class="speed-control" for="previewSpeed"><span>速度</span><select id="previewSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div>
+      </section>
+      <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
+        <section class="control-section">
+          <div class="section-heading"><h2>途中</h2></div>
+          <label class="field-row" for="lead"><span>前の場面を見せる時間</span><output id="leadValue">0.5 秒</output></label><input id="lead" class="range" type="range" min="0" max="90" step="0.1" value="0.5" />
+          <label class="field-row" for="coverTime"><span>覆う時間</span><output id="coverTimeValue">0.8 秒</output></label><input id="coverTime" class="range" type="range" min="0.1" max="30" step="0.1" value="0.8" />
+          <label class="field-row" for="holdTime"><span>覆ったままの時間</span><output id="holdTimeValue">0.3 秒</output></label><input id="holdTime" class="range" type="range" min="0" max="90" step="0.1" value="0.3" />
+          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="linear">一定</option><option value="easeIn">ゆっくり開始</option><option value="easeOut">ゆっくり停止</option></select></div>
+        </section>
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <div class="field-row select-row"><label for="leave">抜け方</label><select id="leave"><option value="through" selected>通り抜ける</option><option value="back">来た方へ戻る</option></select></div>
+          <label class="field-row" for="openTime"><span>抜ける時間</span><output id="openTimeValue">0.8 秒</output></label><input id="openTime" class="range" type="range" min="0.1" max="30" step="0.1" value="0.8" />
+          <label class="field-row" for="finishLength"><span data-help="抜け終わったあと、次の場面を見せる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">1.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="1" />
+          <p id="finishSummary" class="field-hint"></p>
+        </section>
+
+        <section class="control-section export-section"><div class="section-heading"><h2>出力</h2></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000">1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080" selected>1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">0.9 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="3" step="0.1" value="0.9" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
+      </aside>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="motion-storage.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-pattern.js"></script><script src="transition.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+  </body>
+</html>
