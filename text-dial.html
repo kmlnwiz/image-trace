@@ -94,7 +94,7 @@
           <p class="field-hint">開始間隔は全体時間と独立しています。各文字を0秒、設定秒、設定秒×2…に戻し始め、完成後はその状態を表示します。</p>
 
           <div class="field-row select-row">
-            <label for="easing">動き</label>
+            <label for="easing">緩急</label>
             <select id="easing">
               <option value="linear">一定</option>
               <option value="easeOut" selected>ゆっくり停止</option>
@@ -106,7 +106,7 @@
 
         <section class="control-section design-section">
           <div class="section-heading">
-            <h2>デザイン</h2>
+            <h2>見た目</h2>
           </div>
           <div class="field-row select-row">
             <label for="fontStyle">書体</label>
@@ -136,10 +136,9 @@
         </section>
 
         <section class="control-section export-section tool-panel-right">
-          <dl class="output-summary">
-            <div><dt>出力</dt><dd><select id="outputSize" class="output-size-select" aria-label="出力サイズ"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></dd></div><div><dt>形式</dt><dd><select id="outputFormat" class="output-size-select" aria-label="出力形式"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></dd></div>
-            <div><dt>形式</dt><dd>WebM / PNG</dd></div>
-          </dl>
+          <div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
           <label class="field-row" for="imageTime">
             <span>画像の時刻</span>
             <output id="imageTimeValue">1.8 秒</output>

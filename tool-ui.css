@@ -270,49 +270,185 @@
   flex: 0 0 34px;
 }
 
-.tool-page :where(.output-summary, .export-summary) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-  margin: 0 0 14px;
+/* --- settings panel layout ------------------------------------------------- */
+/* Every section is one flex column, so a single gap spaces all controls and
+   hidden ones leave no hole. Tools must not set their own outer margins here;
+   the exceptions below only pull a control closer to what it belongs to. */
+
+.tool-page {
+  --ui-gap: 14px;
+  --ui-row-height: 24px;
+  --ui-text: 12px;
+  --ui-note: 11px;
 }
 
-.tool-page :where(.output-summary, .export-summary) > div {
+.tool-page .tool-sidebar :is(.control-section, .panel-section) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap);
+  padding: 18px 20px 20px;
+}
+
+/* Plain wrappers only exist to be shown and hidden as a group. */
+.tool-page .tool-sidebar :is(.control-section, .panel-section) > :where(div:not([class])),
+.tool-page .tool-sidebar :is(.control-section, .panel-section) > :where(div:not([class])) > :where(div:not([class])) {
+  display: contents;
+}
+
+.tool-page .tool-sidebar :is(.control-section, .panel-section) > *,
+.tool-page .tool-sidebar :is(.control-section, .panel-section) > :where(div:not([class])) > *,
+.tool-page .tool-sidebar :is(.control-section, .panel-section) > :where(div:not([class])) > :where(div:not([class])) > * {
+  flex: none;
+  margin: 0;
+}
+
+.tool-page .tool-sidebar .section-heading {
+  min-height: 22px;
+  align-items: center;
+}
+
+.tool-page .tool-sidebar .section-heading :is(output, .meta-value) {
+  color: var(--muted);
+  font-size: var(--ui-note);
+  font-weight: 400;
+}
+
+.tool-page .tool-sidebar .field-row {
+  min-height: var(--ui-row-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text);
+  font-weight: 400;
+}
+
+.tool-page .tool-sidebar .field-row > :is(label, span:first-child) {
+  flex: none;
+  font-size: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.tool-page .tool-sidebar .select-row > select {
+  width: 58%;
   min-width: 0;
-  display: block;
-  padding: 9px 10px;
+  max-width: none;
+  flex: 0 1 58%;
+}
+
+.tool-page .tool-sidebar :is(.color-control, .fixed-color-control) {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-page .tool-sidebar :is(.color-control, .fixed-color-control) output {
+  width: auto;
+  min-width: 7ch;
+  font-size: var(--ui-note);
+  text-align: right;
+}
+
+.tool-page .tool-sidebar .check-row {
+  min-height: var(--ui-row-height);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--ui-text);
+}
+
+.tool-page .tool-sidebar .range {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+}
+
+.tool-page .tool-sidebar :is(.field-hint, .field-help, .section-help, .data-credit, .pick-hint, .privacy-note, .field-block small, .data-status, .status-row, .loop-note, .local-font-row > span) {
+  color: var(--muted);
+  font-size: var(--ui-note);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.tool-page .tool-sidebar :is(.range-pair, .grid-size-controls, .column-setting, .column-auto-timing, .direction-summary span, .sequence-block > span, .loop-note strong, .family-button output, .stop-toggle, .file-copy > span) {
+  font-size: var(--ui-note);
+}
+
+.tool-page .tool-sidebar :is(.range-pair, .grid-size-controls) label {
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.tool-page .tool-sidebar select {
+  font-weight: 400;
+}
+
+.tool-page .format-badge {
+  padding: 3px 7px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
   background: #f8fafb;
 }
 
-.tool-page :where(.output-summary, .export-summary) dt {
-  margin-bottom: 3px;
-  color: var(--muted);
-  font-size: 9px;
+.tool-page .value-input-unit:empty {
+  display: none;
 }
 
-.tool-page :where(.output-summary, .export-summary) dd {
+.tool-page .tool-sidebar .button {
+  width: 100%;
   margin: 0;
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 750;
+  min-height: var(--ui-control-height);
 }
 
-.tool-page :where(.output-summary, .export-summary) .output-size-select {
-  width: 100%;
-  min-width: 0;
-  min-height: 22px;
-  padding: 0 20px 0 0;
+.tool-page .tool-sidebar :is(.segmented button, .segmented-control span, .preset-row button, .mode-button) {
+  min-height: calc(var(--ui-control-height) - 2px);
+  font-size: var(--ui-note);
+}
+
+/* A slider hugs its label, a note hugs the control it explains. */
+.tool-page .tool-sidebar .field-row + .range {
+  margin-top: calc(2px - var(--ui-gap));
+}
+
+.tool-page .tool-sidebar :is(.control-section, .panel-section) :is(.field-hint, .field-help, .data-status, .status-row, .pick-hint, .palette-grid, .script-note):not(.section-heading + *) {
+  margin-top: calc(7px - var(--ui-gap));
+}
+
+.tool-page .tool-sidebar .fixed-color-control output {
+  font-family: Consolas, monospace;
+}
+
+.tool-page .tool-sidebar .segmented button.is-active,
+.tool-page .tool-sidebar .preset-button.is-active,
+.tool-page .tool-sidebar .mode-button.is-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tool-page .tool-sidebar :is(.color-row + .color-row, .control-section > .button + .button) {
+  margin-top: calc(8px - var(--ui-gap));
+}
+
+.tool-page .tool-sidebar .field-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap);
+  padding: 0;
   border: 0;
-  font-size: 11px;
-  font-weight: 750;
-  background-color: transparent;
 }
 
-.tool-page :where(.export-section, .output-section) :where(.export-image-button, .button-export, #imageExportButton) {
-  width: 100%;
-  margin-top: 8px;
+.tool-page .tool-sidebar .field-block small {
+  margin-top: calc(4px - var(--ui-gap));
 }
 
 /* --- shared tool switcher ------------------------------------------------ */
@@ -933,6 +1069,7 @@
 
 @media (pointer: coarse) {
   :root { --ui-control-height: 44px; }
+  .tool-page { --ui-gap: 16px; --ui-row-height: 36px; --ui-text: 14px; --ui-note: 12px; }
 
   .tool-page :where(button, summary, select, input, label) {
     touch-action: manipulation;
@@ -989,9 +1126,8 @@
   .tool-page input[type="color"] { width: 52px; height: 36px; }
 
   /* Dragging sideways moves the slider, dragging vertically scrolls the panel. */
-  .tool-page .range:not(.timeline) {
-    height: 34px;
-    margin: 0 0 8px;
+  .tool-page .tool-sidebar .range {
+    height: 32px;
     background: transparent;
     touch-action: pan-y;
     -webkit-appearance: none;
@@ -1021,16 +1157,13 @@
   .tool-page .timeline { height: 36px; touch-action: none; }
   .tool-page .timeline::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; }
 
-  .tool-page :where(.output-summary, .export-summary) { grid-template-columns: 1fr; }
-  .tool-page :where(.output-summary, .export-summary) > div {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 4px 12px;
-    min-height: 44px;
-  }
-  .tool-page :where(.output-summary, .export-summary) dt { margin: 0; font-size: 12px; }
-  .tool-page :where(.output-summary, .export-summary) dd { font-size: 14px; }
-  .tool-page :where(.output-summary, .export-summary) .output-size-select { min-height: 36px; font-size: 16px; }
+  .tool-page .tool-sidebar .select-row > select { width: 66%; flex-basis: 66%; }
+  .tool-page .tool-sidebar .button { font-size: 13px; }
+  /* The tap area grows without making the heading taller. */
+  .tool-page .tool-sidebar .section-heading .text-button { margin: -11px 0; }
+  .tool-page .tool-sidebar .family-button { min-height: 44px; }
+  .tool-page .tool-sidebar .family-button > span:nth-child(2) { font-size: 13px; }
+  .tool-page .tool-sidebar .column-option-head { grid-template-columns: 22px minmax(0, 1fr) auto 44px; }
+  .tool-page .tool-sidebar .stop-toggle span { min-height: 44px; display: grid; place-items: center; font-size: 12px; }
+  .tool-page .tool-sidebar .column-setting :is(input, select) { font-size: 16px; }
 }

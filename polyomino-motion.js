@@ -1093,7 +1093,7 @@ elements.minoSize.addEventListener("change", () => {
 elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
   rebuildAndReset();
-  player.showToast("ミノの形と初期配置を再抽選しました");
+  player.showToast("ミノの形と初期配置をシャッフルしました");
 });
 [elements.duration, elements.moveDuration, elements.stagger]
   .forEach((control) => control.addEventListener("input", resetAndRender));

@@ -24,7 +24,7 @@
           <p class="field-hint">入力した文字からダミーのペアを作ります。重複、空白、残す文字と同じ文字は除外します。</p>
           <label class="field-row" for="dummyPairCount"><span>ダミーのペア数</span><output id="dummyPairCountValue">5 組 / 10枚</output></label><input id="dummyPairCount" class="range" type="range" min="0" max="5" step="1" value="5" />
           <p id="dummyLimitHint" class="field-hint">残す文字と合わせて最大14枚になるよう自動制限します。</p>
-          <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>配置・ダミー・ペア順を再抽選</button>
+          <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>配置とペアをシャッフル</button>
         </section>
 
         <section class="control-section">
@@ -66,13 +66,14 @@
           <label class="field-row" for="holdDuration"><span>揃い表示</span><output id="holdDurationValue">0.45 秒 / 27f</output></label><input id="holdDuration" class="range" type="range" min="0" max="5" step="0.05" value="0.45" />
           <label class="field-row" for="removeDuration"><span>回収時間</span><output id="removeDurationValue">0.30 秒 / 18f</output></label><input id="removeDuration" class="range" type="range" min="0.1" max="1.5" step="0.05" value="0.3" />
           <p class="field-hint">開いているカードを同時に戻し、次をめくるまでが1ターンです。指定数のペアを回収した後は通常のめくりだけを続け、指定ターン以降は残りをすべて表向きにします。</p>
-          <div class="field-row select-row"><label for="easing">動き</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="linear">一定</option></select></div>
+          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="linear">一定</option></select></div>
           <button id="matchDurationButton" class="button button-secondary match-duration-button" type="button">全体時間を必要時間に合わせる</button>
         </section>
 
         <section class="control-section export-section">
           <div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
-          <dl class="export-summary"><div><dt>サイズ</dt><dd><select id="outputSize" class="output-size-select" aria-label="出力サイズ"><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></dd></div><div><dt>フレーム</dt><dd>60 fps</dd></div><div><dt>形式</dt><dd><select id="outputFormat" class="output-size-select" aria-label="出力形式"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></dd></div></dl>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
           <label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">8.5 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="16.5" step="0.1" value="8.5" />
           <button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div>
         </section>

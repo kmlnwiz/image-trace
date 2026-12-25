@@ -156,10 +156,6 @@ body {
   background: color-mix(in srgb, var(--tool-accent) 84%, black);
 }
 
-.radical-highlight #imageExportButton {
-  margin-top: 16px;
-}
-
 .export-progress > div {
   background: var(--tool-accent);
 }

@@ -715,7 +715,7 @@ elements.matchDuration.addEventListener("click", () => {
 elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
   rebuildAndReset();
-  player.showToast("バラし方を再抽選しました");
+  player.showToast("バラし方をシャッフルしました");
 });
 elements.fontStyle.addEventListener("change", async () => {
   if (elements.fontStyle.value !== state.lastFontStyle) await clearLocalFont(false);

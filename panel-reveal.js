@@ -471,7 +471,7 @@ elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
   state.randomRanks = shuffleRanks(state.panels.length);
   resetAndRender();
-  player.showToast("復帰順を再抽選しました");
+  player.showToast("復帰順をシャッフルしました");
 });
 elements.fontStyle.addEventListener("change", async () => {
   if (elements.fontStyle.value !== state.lastFontStyle) await clearLocalFont(false);

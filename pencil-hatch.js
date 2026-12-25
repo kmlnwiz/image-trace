@@ -1370,7 +1370,7 @@ function updateLabels(progress = player?.state.playhead || 0) {
     }
     coarse /= Math.max(1, strokes);
   }
-  elements.simultaneousValue.value = `${elements.simultaneous.value}本 · 1層目 平均${coarse.toFixed(2)}秒 / ${Math.round(coarse * 60)}f`;
+  elements.simultaneousValue.value = `${elements.simultaneous.value}本 · 平均${coarse.toFixed(2)}秒`;
   // The palette, the areas and the number of layers are all read off the picture,
   // so they are reported instead of being asked for.
   elements.strokeCount.value = count ? `${state.paletteCount}色 / ${state.regionCount}面 / ${count}本` : "—";
@@ -1539,7 +1539,7 @@ elements.easing.addEventListener("change", refresh);
 elements.overlay.addEventListener("input", refresh);
 elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
-  rebuildAndRender("手ブレと順番を再抽選しました");
+  rebuildAndRender("手ブレと順番をシャッフルしました");
 });
 elements.outputSize.addEventListener("change", () => {
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);

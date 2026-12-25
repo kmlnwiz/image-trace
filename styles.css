@@ -631,38 +631,6 @@ select {
   border-bottom: 0;
 }
 
-.format-badge {
-  padding: 3px 6px;
-  border: 1px solid #bcd5cf;
-  border-radius: 4px;
-  color: #075d53;
-  font-size: 9px;
-  font-weight: 800;
-  background: var(--accent-soft);
-}
-
-.export-summary {
-  margin: 0 0 15px;
-}
-
-.export-summary div {
-  display: flex;
-  justify-content: space-between;
-  padding: 6px 0;
-  border-bottom: 1px solid #edf0f2;
-  font-size: 11px;
-}
-
-.export-summary dt {
-  color: var(--muted);
-}
-
-.export-summary dd {
-  margin: 0;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 .button-export {
   min-height: 42px;
   color: white;

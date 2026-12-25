@@ -10,7 +10,7 @@
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="題材と盤面の設定">
         <section class="control-section">
           <div class="section-heading"><h2>題材</h2><span id="sourceMeta" class="meta-value">文字</span></div>
-          <div class="field-row select-row"><label for="sourceMode">種類</label><select id="sourceMode"><option value="text" selected>文字1字</option><option value="silhouette">シルエット1つ</option><option value="tiles">マスごとに1つずつ</option><option value="image">画像</option></select></div>
+          <div class="field-row select-row"><label for="sourceMode">種類</label><select id="sourceMode"><option value="text" selected>文字1字</option><option value="silhouette">シルエット1つ</option><option value="tiles">マスごとに1つ</option><option value="image">画像</option></select></div>
           <div id="textSource">
             <input id="textInput" class="text-input character-input" type="text" value="謎" maxlength="8" autocomplete="off" spellcheck="false" aria-label="盤面にする文字" />
           </div>
@@ -51,7 +51,7 @@
         <section class="control-section">
           <div class="section-heading"><h2>欠けている箇所</h2><output id="holeLabel" class="meta-value">右下</output></div>
           <div id="holePicker" class="order-picker-grid" aria-label="欠けているマスを選択"></div>
-          <p class="field-hint">クリックしたマスが最後まで空きます。完成時にそのマスだけが欠けた状態になります。</p>
+          <p class="field-hint">選んだマスが最後まで空きます。完成時にそのマスだけが欠けた状態になります。</p>
         </section>
       </aside>
 
@@ -69,12 +69,14 @@
           <label class="field-row" for="moveDuration"><span>1手の時間</span><output id="moveDurationValue">0.16 秒 / 10f</output></label><input id="moveDuration" class="range" type="range" min="0.02" max="3" step="0.01" value="0.16" />
           <label class="field-row" for="moveInterval"><span>手の間隔</span><output id="moveIntervalValue">0.20 秒 / 12f</output></label><input id="moveInterval" class="range" type="range" min="0.02" max="5" step="0.01" value="0.2" />
           <p class="field-hint">間隔は1手が動き始めてから次が動き始めるまでの時間です。全体時間とは独立していて、必要時間より全体時間が長ければ完成した状態で止まります。</p>
-          <div class="field-row select-row"><label for="easing">動き</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="linear">一定</option><option value="backOut">少し弾む</option></select></div>
+          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="linear">一定</option><option value="backOut">少し弾む</option></select></div>
           <button id="matchDurationButton" class="button button-secondary" type="button">全体時間を必要時間に合わせる</button>
-          <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>バラし方を再抽選</button>
+          <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>バラし方をシャッフル</button>
         </section>
 
-        <section class="control-section export-section"><div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div><dl class="export-summary"><div><dt>サイズ</dt><dd><select id="outputSize" class="output-size-select" aria-label="出力サイズ"><option value="400">400 × 400</option><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x1080">1920 × 1080</option></select></dd></div><div><dt>フレーム</dt><dd>60 fps</dd></div><div><dt>形式</dt><dd><select id="outputFormat" class="output-size-select" aria-label="出力形式"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></dd></div></dl><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">4.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="8" step="0.1" value="4" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
+        <section class="control-section export-section"><div class="section-heading"><h2>出力</h2><span class="format-badge">MP4・WebM / PNG</span></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="400">400 × 400</option><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">4.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="8" step="0.1" value="4" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
       </aside>
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

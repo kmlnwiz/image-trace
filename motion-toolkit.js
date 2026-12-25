@@ -656,6 +656,21 @@
     }
   }
 
+  // Done here rather than in createPlayer, which some tools do not use.
+  function bindExportFormat() {
+    const control = document.querySelector("#outputFormat");
+    if (!control) return;
+    try {
+      const stored = window.localStorage?.getItem(EXPORT_FORMAT_KEY);
+      if (VIDEO_FORMATS[stored]) control.value = stored;
+    } catch {
+      // The tools remain usable when storage is unavailable.
+    }
+    control.addEventListener("change", () => rememberExportFormat(control.value));
+  }
+
+  bindExportFormat();
+
   function createPlayer(options) {
     const canvas = options.canvas;
     const elements = {
@@ -675,11 +690,6 @@
       outputSize: document.querySelector("#outputSize"),
       outputFormat: document.querySelector("#outputFormat"),
     };
-    if (elements.outputFormat) {
-      const stored = exportFormat(null);
-      if (VIDEO_FORMATS[stored]) elements.outputFormat.value = stored;
-      elements.outputFormat.addEventListener("change", () => rememberExportFormat(elements.outputFormat.value));
-    }
     const state = {
       playhead: 0,
       isPlaying: false,

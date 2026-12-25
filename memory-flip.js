@@ -898,7 +898,7 @@ elements.settledColor, elements.backgroundColor]
 elements.shuffle.addEventListener("click", () => {
   state.seed = Date.now();
   rebuildAndReset();
-  player.showToast("配置・ダミー文字・ペア順を再抽選しました");
+  player.showToast("配置・ダミー文字・ペア順をシャッフルしました");
 });
 elements.matchDuration.addEventListener("click", () => {
   const needed = MotionToolkit.clamp(

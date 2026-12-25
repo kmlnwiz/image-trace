@@ -411,7 +411,7 @@ elements.randomTiming.addEventListener("click", () => { applyTimingPreset("rando
 elements.randomDirection.addEventListener("change", () => { state.seed = Date.now(); rebuildPanels(); player.reset(); saveSettings(); render(); });
 elements.outputSize.addEventListener("change", () => { resizeOutputCanvas(); player.reset(); saveSettings(); render(); });
 document.querySelectorAll('.color-control input[type="color"]').forEach((input) => input.addEventListener("input", () => { updateLabels(); saveSettings(); render(); }));
-elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPanels(); player.reset(); saveSettings(); render(); player.showToast("回転数・向き・確定順を再抽選しました"); });
+elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPanels(); player.reset(); saveSettings(); render(); player.showToast("回転数・向き・確定順をシャッフルしました"); });
 
 (async function init() {
   const restoredSettings = restoreSettings();
