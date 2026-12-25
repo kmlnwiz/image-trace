@@ -76,10 +76,10 @@
 
         <section class="control-section finish-section tool-panel-right">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
-          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
-          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <div class="field-row select-row"><label for="finishStyle" data-help="「残りを一度に」は、まだ動いていない分を同時に動かします">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishAt"><span data-help="ここまでが「途中」。残りの動きは「仕上げ」で完成させます">仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>
         </section>
 
@@ -88,10 +88,11 @@
             <h2>見た目</h2>
           </div>
           <label class="field-row" for="guideOpacity">
-            <span>下書き</span>
+            <span data-help="完成形をうっすら見せます。「透かしの色」が背景と同じなら見えません">完成の透かし</span>
             <output id="guideOpacityValue">8%</output>
           </label>
           <input id="guideOpacity" class="range" type="range" min="0" max="40" step="1" value="8" />
+          <div class="field-row color-row"><label for="guideColor">透かしの色</label><span class="color-control"><input id="guideColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
           <div class="field-row color-row">
             <label for="inkColor">文字</label>
             <span class="color-control"><input id="inkColor" type="color" value="#172128" /><output>#172128</output></span>

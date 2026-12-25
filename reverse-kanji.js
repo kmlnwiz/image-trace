@@ -26,6 +26,7 @@ const elements = {
   easing: document.querySelector("#easing"),
   guideOpacity: document.querySelector("#guideOpacity"),
   guideOpacityValue: document.querySelector("#guideOpacityValue"),
+  guideColor: document.querySelector("#guideColor"),
   inkColor: document.querySelector("#inkColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
@@ -127,6 +128,7 @@ function saveSettings() {
     strokeInterval: elements.strokeInterval.value,
     easing: elements.easing.value,
     guideOpacity: elements.guideOpacity.value,
+    guideColor: elements.guideColor.value,
     inkColor: elements.inkColor.value,
     backgroundColor: elements.backgroundColor.value,
     previewSpeed: elements.previewSpeed.value,
@@ -149,6 +151,7 @@ function restoreSettings() {
     strokeInterval: elements.strokeInterval,
     easing: elements.easing,
     guideOpacity: elements.guideOpacity,
+    guideColor: elements.guideColor,
     inkColor: elements.inkColor,
     backgroundColor: elements.backgroundColor,
     previewSpeed: elements.previewSpeed,
@@ -513,7 +516,7 @@ function render(progress = state.playhead) {
     const guideOpacity = Number(elements.guideOpacity.value) / 100;
     if (guideOpacity > 0) {
       state.strokes.forEach((stroke) => {
-        drawCompleteStroke(context, stroke, elements.inkColor.value, guideOpacity);
+        drawCompleteStroke(context, stroke, elements.guideColor.value, guideOpacity);
       });
     }
 

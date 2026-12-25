@@ -5,8 +5,8 @@
     <header class="app-header tool-header"><a class="brand-block tool-brand" href="./index.html" aria-label="ホームへ戻る"><span class="brand-mark tool-mark" aria-hidden="true">↔</span><div><h1>Flip Panels</h1><p>両面文字パネルを回転して確定</p></div></a></header>
     <main class="workspace tool-workspace tool-shell">
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="表裏文字列の設定">
-        <section class="control-section"><div class="section-heading"><h2>表文字列</h2><output id="frontCount" class="meta-value">0 / 24</output></div><textarea id="frontText" aria-label="表の文字列" class="text-area" rows="2" spellcheck="false">MOTION LAB&#10;FLIP PANELS</textarea><p class="field-hint">最大2行・各行12文字</p></section>
-        <section class="control-section"><div class="section-heading"><h2>裏文字列</h2><output id="backCount" class="meta-value">0 / 24</output></div><textarea id="backText" aria-label="裏の文字列" class="text-area" rows="2" spellcheck="false">DUMMY TEXT&#10;0123456789</textarea><p class="field-hint">回転中だけ見える文字</p><button id="randomDummyButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>ダミーを自動生成</button></section>
+        <section class="control-section"><div class="section-heading"><h2 data-help="最大2行・各行12文字">表文字列</h2><output id="frontCount" class="meta-value">0 / 24</output></div><textarea id="frontText" aria-label="表の文字列" class="text-area" rows="2" spellcheck="false">MOTION LAB&#10;FLIP PANELS</textarea></section>
+        <section class="control-section"><div class="section-heading"><h2 data-help="回転中だけ見える文字">裏文字列</h2><output id="backCount" class="meta-value">0 / 24</output></div><textarea id="backText" aria-label="裏の文字列" class="text-area" rows="2" spellcheck="false">DUMMY TEXT&#10;0123456789</textarea><button id="randomDummyButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>ダミーを自動生成</button></section>
         <section class="control-section"><div class="section-heading"><h2>パネル</h2></div>
           <label class="field-row" for="panelGap"><span>間隔</span><output id="panelGapValue">12 px</output></label><input id="panelGap" class="range" type="range" min="0" max="36" step="1" value="12" />
           <label class="field-row" for="cornerRadius"><span>角丸</span><output id="cornerRadiusValue">0 px</output></label><input id="cornerRadius" class="range" type="range" min="0" max="28" step="1" value="0" />
@@ -26,7 +26,7 @@
         </section>
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <label class="field-row" for="settleDuration"><span>そろえるのにかける時間</span><output id="settleDurationValue">4.0 秒</output></label><input id="settleDuration" class="range" type="range" min="0" max="90" step="0.1" value="4" />
+          <label class="field-row" for="settleDuration"><span data-help="そろい始めてから最後の1枚がそろうまで">そろえる時間</span><output id="settleDurationValue">4.0 秒</output></label><input id="settleDuration" class="range" type="range" min="0" max="90" step="0.1" value="4" />
           <div class="field-row select-row"><label for="timingMode">確定の決め方</label><select id="timingMode"><option value="automatic" selected>自動</option><option value="individual">パネル別</option></select></div>
           <div id="autoTimingControls">
             <div class="field-row select-row"><label for="settleOrder">順番</label><select id="settleOrder"><option value="random" selected>ランダム</option><option value="sequence">左上から</option><option value="center">中央から</option><option value="simultaneous">同時</option></select></div>
@@ -38,7 +38,7 @@
             <input id="panelSettleTime" class="range" type="range" min="0" max="7" step="0.1" value="1" />
             <div class="timing-actions"><button id="copyAutomaticButton" type="button">自動から反映</button><button id="evenTimingButton" type="button">均等</button><button id="randomTimingButton" type="button">ランダム</button></div>
           </div>
-          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>
         </section>
 

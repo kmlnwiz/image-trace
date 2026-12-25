@@ -30,6 +30,7 @@ const elements = {
   sequencePreview: document.querySelector("#sequencePreview"),
   guideOpacity: document.querySelector("#guideOpacity"),
   guideOpacityValue: document.querySelector("#guideOpacityValue"),
+  guideColor: document.querySelector("#guideColor"),
   inkColor: document.querySelector("#inkColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
@@ -121,6 +122,7 @@ function saveSettings() {
     revealStyle: elements.revealStyle.value,
     autoShuffle: elements.autoShuffle.checked,
     guideOpacity: elements.guideOpacity.value,
+    guideColor: elements.guideColor.value,
     inkColor: elements.inkColor.value,
     backgroundColor: elements.backgroundColor.value,
     previewSpeed: elements.previewSpeed.value,
@@ -144,6 +146,7 @@ function restoreSettings() {
     displayMode: elements.displayMode,
     revealStyle: elements.revealStyle,
     guideOpacity: elements.guideOpacity,
+    guideColor: elements.guideColor,
     inkColor: elements.inkColor,
     backgroundColor: elements.backgroundColor,
     previewSpeed: elements.previewSpeed,
@@ -394,11 +397,11 @@ function resizeOutputCanvas() {
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, OUTPUT_WIDTH, OUTPUT_HEIGHT);
 }
 
-function drawStroke(stroke, alpha = 1) {
+function drawStroke(stroke, alpha = 1, color = elements.inkColor.value) {
   context.save();
   applyCharacterTransform(context);
   context.globalAlpha = clamp(alpha, 0, 1);
-  context.fillStyle = elements.inkColor.value;
+  context.fillStyle = color;
   context.fill(stroke.shape);
   context.restore();
 }
@@ -450,7 +453,7 @@ function render(progress = state.playhead) {
   if (state.strokes.length) {
     const guideOpacity = Number(elements.guideOpacity.value) / 100;
     if (guideOpacity > 0) {
-      state.strokes.forEach((stroke) => drawStroke(stroke, guideOpacity));
+      state.strokes.forEach((stroke) => drawStroke(stroke, guideOpacity, elements.guideColor.value));
     }
 
     strokeAmounts(progress).forEach((amount, index) => { if (amount > 0) drawStroke(state.strokes[index], amount); });

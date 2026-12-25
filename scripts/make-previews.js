@@ -36,7 +36,7 @@ const WIDE = { outputSize: "1920x1080" };
 const SCENES = {
   "outline": { controls: { lineWidth: "14" } },
   "color-focus": { clicks: ["red", "orange", "yellow", "green", "cyan", "blue"].map((name) => `[data-family="${name}"]`), still: 0 },
-  "radical-highlight": { controls: WIDE, clicks: ["#clearButton", ...[1, 2, 3, 4, 5, 6, 7].map((number) => `#strokePicker button:nth-child(${number})`)], still: 1 },
+  "radical-highlight": { controls: WIDE, clicks: [1, 2, 3, 4, 5, 6, 7].map((number) => `#strokePicker button:nth-child(${number})`), still: 1 },
   // Thousands of crayon strokes compress badly.
   "pencil-hatch": { frames: 24, quality: 0.45, still: 0.6 },
   "slide-puzzle": { controls: { sourceMode: "tiles", moveCount: "24", moveInterval: "0.3", moveDuration: "0.24" }, still: 0.4 },

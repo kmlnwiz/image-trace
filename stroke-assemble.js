@@ -35,6 +35,7 @@ const elements = {
   shuffle: document.querySelector("#shuffleButton"),
   guideOpacity: document.querySelector("#guideOpacity"),
   guideOpacityValue: document.querySelector("#guideOpacityValue"),
+  guideColor: document.querySelector("#guideColor"),
   inkColor: document.querySelector("#inkColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   moveDuration: document.querySelector("#moveDuration"),
@@ -116,6 +117,7 @@ function saveSettings() {
     strokesPerPiece: elements.strokesPerPiece.value,
     manualGroups: state.manualGroups,
     guideOpacity: elements.guideOpacity.value,
+    guideColor: elements.guideColor.value,
     inkColor: elements.inkColor.value,
     backgroundColor: elements.backgroundColor.value,
     moveDuration: elements.moveDuration.value,
@@ -138,7 +140,7 @@ function restoreSettings() {
     elements.character.value = state.character;
   }
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
-  const controls = ["regionSize", "rotation", "scaleVariation", "pieceGap", "grouping", "strokesPerPiece", "partCount", "guideOpacity", "inkColor", "backgroundColor", "moveDuration", "returnOrder", "easing", "outputSize", "previewSpeed", "imageTime"];
+  const controls = ["regionSize", "rotation", "scaleVariation", "pieceGap", "grouping", "strokesPerPiece", "partCount", "guideOpacity", "guideColor", "inkColor", "backgroundColor", "moveDuration", "returnOrder", "easing", "outputSize", "previewSpeed", "imageTime"];
   controls.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Number.isFinite(Number(settings.startInterval))) {
     MotionStorage.restoreControl(elements.stagger, settings.startInterval);
@@ -411,7 +413,7 @@ function render(progress = player?.state.playhead || 0) {
   context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
   if (state.placements.length) {
     const guide = Number(elements.guideOpacity.value) / 100;
-    if (guide > 0) state.pieces.forEach((piece) => drawPiece(piece, { dx: 0, dy: 0, angle: 0, scale: 1 }, 1, guide));
+    if (guide > 0) state.pieces.forEach((piece) => drawPiece(piece, { dx: 0, dy: 0, angle: 0, scale: 1 }, 1, guide, elements.guideColor.value));
     state.pieces.forEach((piece, index) => {
       const amount = strokeAmount(index, progress);
       drawPiece(piece, state.placements[index], amount, 1, amount >= 0.999 ? SETTLED_COLOR : elements.inkColor.value);

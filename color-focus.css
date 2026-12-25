@@ -426,21 +426,6 @@ a {
   grid-column: 1 / -1;
 }
 
-.pick-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 12px 0 0;
-  color: #78858c;
-  font-size: 8px;
-  line-height: 1.5;
-}
-
-.pick-hint span {
-  color: var(--accent);
-  font-size: 12px;
-}
-
 .stage-panel {
   min-width: 0;
   min-height: 0;

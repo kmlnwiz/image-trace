@@ -7,7 +7,6 @@ const elements = {
   canvas: document.querySelector("#previewCanvas"), character: document.querySelector("#characterInput"),
   strokeCount: document.querySelector("#strokeCount"), dataStatus: document.querySelector("#dataStatus"),
   canvasMessage: document.querySelector("#canvasMessage"), strokePicker: document.querySelector("#strokePicker"),
-  selectPart: document.querySelector("#selectPartButton"),
   selectAll: document.querySelector("#selectAllButton"), clear: document.querySelector("#clearButton"),
   baseColor: document.querySelector("#baseColor"), baseOpacity: document.querySelector("#baseOpacity"),
   baseOpacityValue: document.querySelector("#baseOpacityValue"), highlightColor: document.querySelector("#highlightColor"),
@@ -16,7 +15,7 @@ const elements = {
   imageExport: document.querySelector("#imageExportButton"), toast: document.querySelector("#toast"),
 };
 const context = elements.canvas.getContext("2d");
-const state = { character: "語", strokes: [], parts: [], selected: new Set(), loading: false, requestId: 0, controller: null, loadTimer: 0 };
+const state = { character: "語", strokes: [], selected: new Set(), loading: false, requestId: 0, controller: null, loadTimer: 0 };
 let toastTimer = 0;
 
 function saveSettings() {
@@ -101,7 +100,7 @@ function renderPicker() {
       selectionChanged();
     },
   });
-  elements.selectPart.disabled = elements.selectAll.disabled = !state.strokes.length;
+  elements.selectAll.disabled = !state.strokes.length;
   elements.clear.disabled = !state.selected.size;
 }
 
@@ -140,22 +139,12 @@ function exportImage() {
   }, "image/png");
 }
 
-// The Japanese stroke data does not name the radical, so the parts are found
-// from the shape and every press moves on to the next one.
-function selectNextPart() {
-  if (!state.parts.length) return;
-  const current = state.parts.findIndex((part) => part.length === state.selected.size && part.every((index) => state.selected.has(index)));
-  state.selected = new Set(state.parts[(current + 1) % state.parts.length]);
-  selectionChanged();
-}
-
 async function loadCharacter(character, restoredSelection = null) {
   const requestId = ++state.requestId;
   state.controller?.abort();
   state.controller = new AbortController();
   state.loading = true;
   state.strokes = [];
-  state.parts = [];
   state.selected.clear();
   renderPicker();
   updateLabels();
@@ -166,17 +155,10 @@ async function loadCharacter(character, restoredSelection = null) {
     const parsed = KanjiMotionData.parse(await KanjiMotionData.fetchCharacter(character, state.controller.signal));
     if (requestId !== state.requestId) return;
     state.strokes = parsed.strokes;
-    state.parts = KanjiStrokes.partGroups(state.strokes, 2)
-      .map((part) => part.sort((a, b) => a - b))
-      .sort((a, b) => a[0] - b[0]);
     state.loading = false;
-    if (Array.isArray(restoredSelection)) {
-      state.selected = new Set(restoredSelection.filter((index) => index >= 0 && index < state.strokes.length));
-      renderPicker();
-      saveSettings();
-    } else {
-      selectNextPart();
-    }
+    state.selected = new Set((restoredSelection || []).filter((index) => index >= 0 && index < state.strokes.length));
+    renderPicker();
+    saveSettings();
     setStatus(`${state.strokes.length}画を読み込みました`, "ready");
     setMessage();
     updateLabels();
@@ -198,7 +180,6 @@ elements.character.addEventListener("input", () => {
   clearTimeout(state.loadTimer);
   state.controller?.abort();
   state.strokes = [];
-  state.parts = [];
   state.selected.clear();
   renderPicker();
   updateLabels();
@@ -213,7 +194,6 @@ elements.character.addEventListener("input", () => {
   }
   state.loadTimer = window.setTimeout(() => loadCharacter(character), 220);
 });
-elements.selectPart.addEventListener("click", selectNextPart);
 elements.selectAll.addEventListener("click", () => { state.selected = new Set(state.strokes.map((_, index) => index)); selectionChanged(); });
 elements.clear.addEventListener("click", () => { state.selected.clear(); selectionChanged(); });
 elements.baseOpacity.addEventListener("input", () => { updateLabels(); saveSettings(); render(); });

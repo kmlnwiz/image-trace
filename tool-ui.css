@@ -375,7 +375,7 @@
   margin: 0;
 }
 
-.tool-page .tool-sidebar :is(.field-hint, .field-help, .section-help, .data-credit, .pick-hint, .field-block small, .data-status, .status-row, .loop-note, .local-font-row > span) {
+.tool-page .tool-sidebar :is(.field-hint, .field-help, .section-help, .data-credit, .field-block small, .data-status, .status-row, .loop-note, .local-font-row > span) {
   color: var(--muted);
   font-size: var(--ui-note);
   line-height: 1.6;
@@ -425,7 +425,7 @@
   margin-top: calc(2px - var(--ui-gap));
 }
 
-.tool-page .tool-sidebar :is(.control-section, .panel-section) :is(.field-hint, .field-help, .data-status, .status-row, .pick-hint, .palette-grid, .script-note):not(.section-heading + *) {
+.tool-page .tool-sidebar :is(.control-section, .panel-section) :is(.field-hint, .field-help, .data-status, .status-row, .palette-grid, .script-note):not(.section-heading + *) {
   margin-top: calc(7px - var(--ui-gap));
 }
 
@@ -1068,6 +1068,58 @@
   }
 }
 
+/* --- help: the "?" beside a label and its bubble ---------------------------- */
+
+.tool-page .help-button {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  display: inline-grid;
+  place-items: center;
+  margin-left: 5px;
+  padding: 0;
+  border: 1px solid #b4bfc5;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+  vertical-align: middle;
+  background: white;
+  cursor: help;
+}
+
+/* The mark is drawn here so that it never becomes part of the label's text. */
+.tool-page .help-button::before { content: "?"; }
+
+/* A larger area to hit than the circle that is drawn. */
+.tool-page .help-button::after {
+  position: absolute;
+  inset: -7px;
+  content: "";
+}
+
+.tool-page .help-button:is(:hover, :focus-visible, [aria-describedby]) {
+  color: white;
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.help-bubble {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: white;
+  font-size: 12px;
+  line-height: 1.6;
+  text-wrap: pretty;
+  background: #172128;
+  box-shadow: var(--ui-shadow);
+  pointer-events: none;
+}
+
 /* Phones: the name gets its own row, otherwise the buttons are squeezed over it.
    A second window is of no use there. */
 @media (max-width: 720px) {
@@ -1096,6 +1148,9 @@
    smaller when it takes focus. */
 
 @media (pointer: coarse) {
+  .tool-page .help-button { width: 20px; height: 20px; margin-left: 7px; font-size: 12px; }
+  .tool-page .help-button::after { inset: -10px; }
+  .help-bubble { font-size: 14px; max-width: min(280px, calc(100vw - 16px)); }
   :root { --ui-control-height: 44px; }
   .tool-page { --ui-gap: 16px; --ui-row-height: 36px; --ui-text: 14px; --ui-note: 12px; }
 

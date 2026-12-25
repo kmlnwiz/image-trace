@@ -60,12 +60,12 @@
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
           <div id="finishEndingControl" class="field-row select-row"><label for="finishEnding">終わり方</label><select id="finishEnding"><option value="loop" selected>ループ</option><option value="slow">中央で止まる</option><option value="fade">色で消える</option></select></div>
-          <div id="finishAtControl" hidden><label class="field-row" for="finishAt"><span>仕上げに入る位置</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" /></div>
+          <div id="finishAtControl" hidden><label class="field-row" for="finishAt"><span data-help="途中の動きをどこで抜けるか。100%なら最後まで動いてから">仕上げに入る位置</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" /></div>
           <div id="finishLoopDetails" hidden>
             <label class="field-row" for="finishDuration"><span>止まる・消えるまで</span><output id="finishDurationValue">3.0 秒</output></label><input id="finishDuration" class="range" type="range" min="0.5" max="30" step="0.1" value="3" />
             <div id="finishColorControl" class="field-row color-row" hidden><label for="finishColor">消えたあとの色</label><span class="color-control"><input id="finishColor" type="color" value="#ffffff" /><output>#FFFFFF</output></span></div>
           </div>
-          <div id="finishLengthControl" hidden><label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">0.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="0" /></div>
+          <div id="finishLengthControl" hidden><label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">0.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="0" /></div>
           <p id="finishSummary" class="field-hint"></p>
         </section>
 

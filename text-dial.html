@@ -39,16 +39,15 @@
 
         <section class="control-section">
           <div class="section-heading">
-            <h2>初期位置</h2>
+            <h2 data-help="「前後」をもう一度押すとシャッフル">初期位置</h2>
           </div>
           <div class="segmented-control" role="radiogroup" aria-label="初期位置">
             <label><input type="radio" name="direction" value="before" /><span>前の文字</span></label>
             <label id="alternateDirectionLabel"><input type="radio" name="direction" value="alternate" checked /><span>前後</span></label>
             <label><input type="radio" name="direction" value="after" /><span>後の文字</span></label>
           </div>
-          <p class="field-hint">「前後」をもう一度押すとシャッフル</p>
           <label class="field-row compact-field" for="shiftAmount">
-            <span>ずらす文字数</span>
+            <span data-help="元の文字から何文字ずらした位置で始めるか">ずらす文字数</span>
             <output id="shiftAmountValue">1 文字</output>
           </label>
           <input id="shiftAmount" class="range" type="range" min="1" max="3" step="1" value="1" />
@@ -81,7 +80,7 @@
           <input id="duration" class="range" type="range" min="0.5" max="90" step="0.1" value="2.6" />
 
           <label class="field-row" for="stagger">
-            <span>動き出す間隔</span>
+            <span data-help="前が動き出してから次が動き出すまで。移動時間より短いと重なって動きます">動き出す間隔</span>
             <output id="staggerValue">0.15 秒</output>
           </label>
           <input id="stagger" class="range" type="range" min="0" max="20" step="0.05" value="0.15" />
@@ -99,10 +98,10 @@
 
         <section class="control-section finish-section tool-panel-right">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
-          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
-          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <div class="field-row select-row"><label for="finishStyle" data-help="「残りを一度に」は、まだ動いていない分を同時に動かします">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishAt"><span data-help="ここまでが「途中」。残りの動きは「仕上げ」で完成させます">仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>
         </section>
 
