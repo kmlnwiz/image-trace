@@ -30,7 +30,7 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 | `motion-fonts.js` | `MotionFonts.createFontStore(assetKey)` / `registerFontFile`。ローカルフォントの IndexedDB 保存と `FontFace` 登録 |
 | `motion-order.js` | `MotionOrder.createOrderPicker`。「指定」順モードのピッカーと順位付け。項目に `draw()` を渡すと番号の代わりに図を出す（パーツは図で選ばせる。Slice Motion だけは断片が60個を超えると番号に切り替える） |
 | `motion-pattern.js` | `window.MotionPattern`。背景系5ツールと 立体系3ツールが使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain`、立体のまわりの黒い光彩 `drawWithGlow` |
-| `solid-mesh.js` | `window.SolidMesh`。Dice Type と Twist Cube が使う平らな面の立体。多面体・角柱の生成、展開図の木と開閉、面のアトラス描画、WebGL2 の描画、面を選ぶ展開図 `renderNet` |
+| `solid-mesh.js` | `window.SolidMesh`。Dice Type と Twist Cube が使う平らな面の立体。正多面体の生成、展開図の木と開閉、面のアトラス描画、WebGL2 の描画、面を選ぶ展開図 `renderNet` |
 | `motion-finish.js` | `MotionFinish.createFinish`。「仕上げ」欄の部品（`#finish*`）と、動画の時刻 → 描画内容の時刻の変換 |
 | `motion-controls.js` | スライダーの値表示を数値入力へ置き換え（`upgradeNumericFields`）、`.color-control` の hex 表示を自動同期（`syncColorOutputs`） |
 | `motion-popout.js` | ヘッダーの「別ウィンドウ」ボタン。プレビュー canvas（`#previewCanvas` / `#kanjiCanvas` / `#dialCanvas` / `#reelCanvas`）を別ウィンドウへ contain 描画し、余白は `#backgroundColor`（無ければ canvas 左上の色）で埋める。操作は元ページの `#playButton` / `#restartButton` / `#timeline` をクリック・`input` 発火で動かすだけなので、ツール側の対応は不要。別ウィンドウが表示中は元ページの `requestAnimationFrame` を別ウィンドウ側で回す（全画面で元ページが隠れても再生が止まらないように） |

@@ -6,7 +6,7 @@ const { multiply, axisAngle, slerp, rotate, add, scale, IDENTITY } = SolidMesh;
 
 const element = (id) => document.querySelector(`#${id}`);
 const elements = Object.fromEntries([
-  "kind", "kindPicker", "sides", "sidesValue", "sidesControl", "bodyLength", "bodyLengthValue", "count", "countValue",
+  "kind", "kindPicker", "count", "countValue",
   "textInput", "fontStyle", "fontSize", "fontSizeValue", "autoTextColor", "textColor", "textColorControl",
   "net", "faceSettings", "faceName", "faceColor", "faceText", "faceTextControl", "frontButton", "repaintButton",
   "colorCount", "palette", "color1", "color2", "color3", "color4", "color5", "color6", "lineWidth", "lineWidthValue", "lineColor", "backgroundColor",
@@ -20,10 +20,10 @@ const renderer = SolidMesh.createRenderer();
 // Colours and texts chosen for single faces win over the palette and the sentence.
 const state = { solid: null, front: 0, selected: 0, colors: {}, texts: {}, pictures: [], picturesKey: "", net: null, tree: null };
 
-const SETTING_CONTROLS = ["kind", "sides", "bodyLength", "count", "fontStyle", "fontSize", "textColor", "colorCount", "color1", "color2", "color3", "color4", "color5", "color6",
+const SETTING_CONTROLS = ["kind", "count", "fontStyle", "fontSize", "textColor", "colorCount", "color1", "color2", "color3", "color4", "color5", "color6",
   "lineWidth", "lineColor", "backgroundColor", "size", "tilt", "yaw", "perspective", "shade", "glow", "startFrom", "motion", "duration", "turns", "easing", "stagger",
   "ending", "foldTime", "foldOrder", "previewSpeed", "imageTime", "outputSize"];
-const KINDS = { tetra: "4面体", cube: "6面体", octa: "8面体", dodeca: "12面体", icosa: "20面体", prism: "角柱" };
+const KINDS = { tetra: "4面体", cube: "6面体", octa: "8面体", dodeca: "12面体", icosa: "20面体" };
 
 const number = (name) => Number(elements[name].value);
 const openingTime = () => (elements.startFrom.value === "net" ? number("foldTime") : 0);
@@ -58,7 +58,7 @@ function restoreSettings() {
 // --- the solid and its faces ----------------------------------------------------
 
 function buildSolid() {
-  state.solid = SolidMesh.buildSolid(elements.kind.value, { sides: number("sides"), length: number("bodyLength") / 100 });
+  state.solid = SolidMesh.buildSolid(elements.kind.value);
   const { faces } = state.solid;
   const { front, colors, texts } = readFaces();
   const facing = faces.reduce((best, face, index) => (face.normal[2] > faces[best].normal[2] + 1e-6 ? index : best), 0);
@@ -70,19 +70,17 @@ function buildSolid() {
 
 // What was chosen for single faces sits in one hidden field, so that presets and
 // resets carry it. It names its solid: face 3 of a cube means nothing elsewhere.
-const solidName = () => (elements.kind.value === "prism" ? `prism${elements.sides.value}` : elements.kind.value);
-
 function readFaces() {
   try {
     const saved = JSON.parse(elements.faceSettings.value || "null");
-    return saved?.solid === solidName() ? saved : {};
+    return saved?.solid === elements.kind.value ? saved : {};
   } catch {
     return {};
   }
 }
 
 function writeFaces() {
-  elements.faceSettings.value = JSON.stringify({ solid: solidName(), front: state.front, colors: state.colors, texts: state.texts });
+  elements.faceSettings.value = JSON.stringify({ solid: elements.kind.value, front: state.front, colors: state.colors, texts: state.texts });
 }
 
 function setFront(index) {
@@ -137,7 +135,7 @@ function updatePictures() {
   const { faces } = state.solid;
   const colors = faceColors();
   const copies = Array.from({ length: number("count") }, (_, copy) => faces.map((_, face) => textOf(face, copy)));
-  const key = JSON.stringify([elements.kind.value, number("sides"), number("bodyLength"), colors, copies, colors.map(textColorOn), fontFamily(), number("fontSize"), number("lineWidth"), elements.lineColor.value]);
+  const key = JSON.stringify([elements.kind.value, colors, copies, colors.map(textColorOn), fontFamily(), number("fontSize"), number("lineWidth"), elements.lineColor.value]);
   if (key === state.picturesKey) return;
   state.picturesKey = key;
   copies.forEach((texts, copy) => {
@@ -261,7 +259,7 @@ function buildKindPicker() {
   const accent = getComputedStyle(document.body).getPropertyValue("--tool-accent").trim();
   const view = multiply(axisAngle([1, 0, 0], 0.42), axisAngle([0, 1, 0], -0.5));
   elements.kindPicker.replaceChildren(...Object.entries(KINDS).map(([kind, label]) => {
-    const { faces } = SolidMesh.buildSolid(kind, { sides: 6, length: 0.9 });
+    const { faces } = SolidMesh.buildSolid(kind);
     const shapes = faces.flatMap((face) => {
       const normal = rotate(view, face.normal);
       if (normal[2] < 0.01) return [];
@@ -302,10 +300,8 @@ function updateLabels() {
     button.classList.toggle("is-selected", button.dataset.value === elements.kind.value);
     button.setAttribute("aria-pressed", String(button.dataset.value === elements.kind.value));
   });
-  elements.sidesControl.hidden = elements.kind.value !== "prism";
-  elements.sidesValue.value = `${elements.sides.value} 角`;
   elements.countValue.value = `${elements.count.value} 個`;
-  ["bodyLength", "fontSize", "lineWidth", "size", "shade", "glow"].forEach((name) => { elements[`${name}Value`].value = `${elements[name].value}%`; });
+  ["fontSize", "lineWidth", "size", "shade", "glow"].forEach((name) => { elements[`${name}Value`].value = `${elements[name].value}%`; });
   ["tilt", "yaw", "perspective"].forEach((name) => { elements[`${name}Value`].value = `${elements[name].value}°`; });
   ["duration", "foldTime", "stagger"].forEach((name) => { elements[`${name}Value`].value = `${number(name).toFixed(1)} 秒`; });
   elements.turnsValue.value = `${elements.turns.value} 周`;
@@ -345,15 +341,11 @@ function refresh() {
   player.render();
 }
 
-["kind", "sides", "bodyLength"].forEach((name) => elements[name].addEventListener(name === "kind" ? "change" : "input", () => {
+[[elements.kind, "change"], [elements.faceSettings, "input"]].forEach(([control, event]) => control.addEventListener(event, () => {
   buildSolid();
   refresh();
 }));
-elements.faceSettings.addEventListener("input", () => {
-  buildSolid();
-  refresh();
-});
-SETTING_CONTROLS.filter((name) => !["kind", "sides", "bodyLength", "previewSpeed", "imageTime", "outputSize"].includes(name)).forEach((name) => {
+SETTING_CONTROLS.filter((name) => !["kind", "previewSpeed", "imageTime", "outputSize"].includes(name)).forEach((name) => {
   elements[name].addEventListener(elements[name].tagName === "SELECT" ? "change" : "input", refresh);
 });
 elements.textInput.addEventListener("input", refresh);

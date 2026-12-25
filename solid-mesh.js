@@ -65,17 +65,13 @@ window.SolidMesh = (() => {
   const GOLDEN = (1 + Math.sqrt(5)) / 2;
   const SIGNS = [-1, 1];
 
-  function vertexList(kind, sides, length) {
+  function vertexList(kind) {
     if (kind === "tetra") return [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
     if (kind === "cube") return SIGNS.flatMap((x) => SIGNS.flatMap((y) => SIGNS.map((z) => [x, y, z])));
     if (kind === "octa") return SIGNS.flatMap((s) => [[s, 0, 0], [0, s, 0], [0, 0, s]]);
     const pairs = (a, b) => SIGNS.flatMap((s) => SIGNS.flatMap((t) => [[0, s * a, t * b], [s * a, t * b, 0], [t * b, 0, s * a]]));
     if (kind === "dodeca") return [...vertexList("cube"), ...pairs(1 / GOLDEN, GOLDEN)];
-    if (kind === "icosa") return pairs(1, GOLDEN);
-    return Array.from({ length: sides }, (_, index) => {
-      const angle = (index + 0.5) / sides * TURN;
-      return SIGNS.map((y) => [Math.sin(angle), y * length, Math.cos(angle)]);
-    }).flat();
+    return pairs(1, GOLDEN);
   }
 
   // Every plane through three corners that leaves the rest on one side is a face.
@@ -109,8 +105,8 @@ window.SolidMesh = (() => {
   }
 
   // Corners lie on the unit sphere. Faces are counterclockwise from outside.
-  function buildSolid(kind, { sides = 6, length = 1 } = {}) {
-    const raw = vertexList(kind, sides, length);
+  function buildSolid(kind) {
+    const raw = vertexList(kind);
     const radius = Math.hypot(...raw[0]);
     const vertices = raw.map((vertex) => scale(vertex, 1 / radius));
     const faces = findFaces(vertices).map(({ normal, corners }) => {
@@ -140,13 +136,13 @@ window.SolidMesh = (() => {
         return otherIndex !== index && shared.length === 2 ? [{ face: otherIndex, edge: shared }] : [];
       });
     });
-    return { kind, vertices, faces, banded: kind === "cube" || kind === "prism" };
+    return { kind, vertices, faces };
   }
 
   // The tree of hinges: which face hangs on which. Spreading from the root keeps
-  // the net round; a box or prism reads better as a strip with two lids.
+  // the net round; a box reads better as a strip with two lids.
   function netTree(solid, root) {
-    const { faces, banded } = solid;
+    const { faces, kind } = solid;
     const parents = new Map([[root, null]]);
     const upright = (index) => Math.abs(faces[index].normal[1]) < 0.5;
     const queue = [root];
@@ -159,7 +155,7 @@ window.SolidMesh = (() => {
         });
       }
     };
-    if (banded && upright(root)) {
+    if (kind === "cube" && upright(root)) {
       visit(upright);
       queue.splice(1);
     }

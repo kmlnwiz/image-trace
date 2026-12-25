@@ -9,9 +9,8 @@
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="立体と文字の設定">
         <section class="control-section">
           <div class="section-heading"><h2>立体</h2></div>
-          <select id="kind" aria-label="立体の形" hidden><option value="tetra">4面体</option><option value="cube" selected>6面体</option><option value="octa">8面体</option><option value="dodeca">12面体</option><option value="icosa">20面体</option><option value="prism">角柱</option></select>
+          <select id="kind" aria-label="立体の形" hidden><option value="tetra">4面体</option><option value="cube" selected>6面体</option><option value="octa">8面体</option><option value="dodeca">12面体</option><option value="icosa">20面体</option></select>
           <div id="kindPicker" class="solid-picker" role="group" aria-label="立体の形"></div>
-          <div id="sidesControl" hidden><label class="field-row" for="sides"><span>底面の角</span><output id="sidesValue">6 角</output></label><input id="sides" class="range" type="range" min="3" max="12" step="1" value="6" /><label class="field-row" for="bodyLength"><span>長さ</span><output id="bodyLengthValue">90%</output></label><input id="bodyLength" class="range" type="range" min="30" max="250" step="1" value="90" /></div>
           <label class="field-row" for="count"><span data-help="2個以上なら、正面の文字が左から順に文章になります">個数</span><output id="countValue">1 個</output></label><input id="count" class="range" type="range" min="1" max="8" step="1" value="1" />
         </section>
         <section class="control-section">
@@ -25,16 +24,16 @@
           <div class="section-heading"><h2 data-help="展開図の面を押して、色と文字を1面ずつ変えられます">面</h2></div>
           <svg id="net" class="net-picker" role="group" aria-label="展開図"></svg>
           <input id="faceSettings" type="text" aria-label="面ごとの指定" hidden />
-          <div class="field-row color-row"><label id="faceName" for="faceColor">正面</label><span class="color-control"><input id="faceColor" type="color" value="#E0041D" data-view-only /><output>#E0041D</output></span></div>
+          <div class="field-row color-row"><label id="faceName" for="faceColor">正面</label><span class="color-control"><input id="faceColor" type="color" value="#FFFFFF" data-view-only /><output>#FFFFFF</output></span></div>
           <div id="faceTextControl" class="field-row"><label for="faceText">この面の文字</label><input id="faceText" class="text-input face-text" type="text" maxlength="12" autocomplete="off" spellcheck="false" data-view-only /></div>
           <div class="group-actions"><button id="frontButton" class="button button-secondary" type="button">この面を正面に</button><button id="repaintButton" class="button button-secondary" type="button">面の指定を戻す</button></div>
         </section>
         <section class="control-section">
           <div class="section-heading"><h2>見た目</h2></div>
-          <div class="field-row select-row"><label for="colorCount" data-help="となり合う面がなるべく違う色になるように塗り分けます">色数</label><select id="colorCount"><option value="1">1色</option><option value="2">2色</option><option value="3">3色</option><option value="4" selected>4色</option><option value="5">5色</option><option value="6">6色</option></select></div>
-          <div id="palette" class="layer-colors"><span class="color-control"><input id="color1" type="color" aria-label="1色目" value="#E0041D" /><output>#E0041D</output></span><span class="color-control"><input id="color2" type="color" aria-label="2色目" value="#F2B544" /><output>#F2B544</output></span><span class="color-control"><input id="color3" type="color" aria-label="3色目" value="#1F7A8C" /><output>#1F7A8C</output></span><span class="color-control"><input id="color4" type="color" aria-label="4色目" value="#2B3A67" /><output>#2B3A67</output></span><span class="color-control"><input id="color5" type="color" aria-label="5色目" value="#F4F1EA" /><output>#F4F1EA</output></span><span class="color-control"><input id="color6" type="color" aria-label="6色目" value="#5FAE7C" /><output>#5FAE7C</output></span></div>
+          <div class="field-row select-row"><label for="colorCount" data-help="となり合う面がなるべく違う色になるように塗り分けます">色数</label><select id="colorCount"><option value="1" selected>1色</option><option value="2">2色</option><option value="3">3色</option><option value="4">4色</option><option value="5">5色</option><option value="6">6色</option></select></div>
+          <div id="palette" class="layer-colors"><span class="color-control"><input id="color1" type="color" aria-label="1色目" value="#FFFFFF" /><output>#FFFFFF</output></span><span class="color-control"><input id="color2" type="color" aria-label="2色目" value="#E0041D" /><output>#E0041D</output></span><span class="color-control"><input id="color3" type="color" aria-label="3色目" value="#F2B544" /><output>#F2B544</output></span><span class="color-control"><input id="color4" type="color" aria-label="4色目" value="#1F7A8C" /><output>#1F7A8C</output></span><span class="color-control"><input id="color5" type="color" aria-label="5色目" value="#2B3A67" /><output>#2B3A67</output></span><span class="color-control"><input id="color6" type="color" aria-label="6色目" value="#5FAE7C" /><output>#5FAE7C</output></span></div>
           <label class="field-row" for="lineWidth"><span>ふちの太さ</span><output id="lineWidthValue">2%</output></label><input id="lineWidth" class="range" type="range" min="0" max="12" step="0.5" value="2" />
-          <div class="field-row color-row"><label for="lineColor">ふちの色</label><span class="color-control"><input id="lineColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
+          <div class="field-row color-row"><label for="lineColor">ふちの色</label><span class="color-control"><input id="lineColor" type="color" value="#172128" /><output>#172128</output></span></div>
           <label class="field-row" for="size"><span>大きさ</span><output id="sizeValue">100%</output></label><input id="size" class="range" type="range" min="30" max="150" step="1" value="100" />
           <label class="field-row" for="tilt"><span>見下ろす角度</span><output id="tiltValue">18°</output></label><input id="tilt" class="range" type="range" min="-60" max="60" step="1" value="18" />
           <label class="field-row" for="yaw"><span>横の角度</span><output id="yawValue">-24°</output></label><input id="yaw" class="range" type="range" min="-60" max="60" step="1" value="-24" />

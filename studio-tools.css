@@ -597,7 +597,7 @@ body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
 }
 
 .net-picker polygon {
-  stroke: white;
+  stroke: #9aa5ab;
   stroke-width: 2px;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
