@@ -36,16 +36,20 @@
 
         <section class="control-section tool-panel-right">
           <div class="section-heading">
-            <h2>途中</h2>
+            <h2>途中の動き</h2>
           </div>
-          <label class="field-row" for="spinDuration"><span>最初の列が止まるまで</span><output id="spinDurationValue">4.0 秒</output></label><input id="spinDuration" class="range" type="range" min="0.1" max="90" step="0.1" value="4" />
+          <label class="field-row" for="spinDuration"><span data-help="1ループで継ぎ目なくつながるよう、各列の速さは少しだけ調整されます">回り続ける時間</span><output id="spinDurationValue">4.0 秒</output></label><input id="spinDuration" class="range" type="range" min="0.1" max="90" step="0.1" value="4" />
+          <div id="loopCountControl" hidden><label class="field-row" for="loopCount"><span data-help="途中の動きをこの回数だけくり返してから仕上げに進みます。列ごとの止まり始めは最後の1回での時刻です">くり返す回数</span><output id="loopCountValue">1 回</output></label><input id="loopCount" class="range" type="range" min="1" max="10" step="1" value="1" /></div>
         </section>
 
         <section class="control-section finish-section tool-panel-right">
-          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <label class="field-row" for="stopInterval"><span>次の列が止まる間隔</span><output id="stopIntervalValue">0.70 秒</output></label><input id="stopInterval" class="range" type="range" min="0" max="20" step="0.05" value="0.7" />
-          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
-          <p id="finishSummary" class="field-hint"></p>
+          <div class="section-heading"><h2>仕上げの動き</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <label class="check-row" for="finishOn"><input id="finishOn" type="checkbox" checked /><span data-help="オフにすると途中の動きだけになります。回り続ける動きは、継ぎ目のないループになります">仕上げを付ける</span></label>
+          <div id="finishBody">
+            <label class="field-row" for="stopInterval"><span>次の列が止まる間隔</span><output id="stopIntervalValue">0.70 秒</output></label><input id="stopInterval" class="range" type="range" min="0" max="20" step="0.05" value="0.7" />
+            <label class="field-row" for="finishLength"><span data-help="途中の後ろに、この秒数をそのまま足します。動き終わったあとは、そのまま止まります">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0.1" max="90" step="0.1" value="5" />
+            <p id="finishSummary" class="field-hint"></p>
+          </div>
         </section>
 
         <section class="control-section design-section">
@@ -82,14 +86,14 @@
         <section class="control-section export-section tool-panel-right">
           <div class="section-heading"><h2>出力</h2></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
-          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat" data-help="連番PNGは毎秒60枚を1つのZIPにまとめます">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option><option value="png">連番PNG</option></select></div><label class="check-row" for="transparentPng"><input id="transparentPng" type="checkbox" /><span>PNGの背景を透明にする</span></label>
           <label class="field-row" for="imageTime">
             <span>画像の時刻</span>
             <output id="imageTimeValue">6.0 秒</output>
           </label>
           <input id="imageTime" class="range" type="range" min="0" max="12" step="0.1" value="6" />
           <button id="imageExportButton" class="button button-secondary export-image-button" type="button"><span aria-hidden="true">▣</span><span>PNGを書き出す</span></button>
-          <button id="exportButton" class="button button-export" type="button"><span aria-hidden="true">↓</span><span id="exportButtonLabel">動画を書き出す</span></button>
+          <button id="exportButton" class="button button-export" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button>
           <div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div>
         </section>
       </aside>
@@ -128,7 +132,7 @@
     </main>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <script src="motion-storage.js"></script>
+    <script src="motion-storage.js"></script><script src="motion-history.js"></script>
     <script src="tool-nav.js"></script>
     <script src="motion-toolkit.js"></script><script src="motion-finish.js"></script>
     <script src="motion-fonts.js"></script><script src="text-reel.js"></script>

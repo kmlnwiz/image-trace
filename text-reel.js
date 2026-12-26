@@ -26,22 +26,9 @@ const elements = {
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
   stageStatus: document.querySelector("#stageStatus"),
-  restartButton: document.querySelector("#restartButton"),
-  playButton: document.querySelector("#playButton"),
-  timeline: document.querySelector("#timeline"),
-  currentTime: document.querySelector("#currentTime"),
-  totalTime: document.querySelector("#totalTime"),
   previewSpeed: document.querySelector("#previewSpeed"),
-  imageTime: document.querySelector("#imageTime"),
-  imageTimeValue: document.querySelector("#imageTimeValue"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
-  imageExportButton: document.querySelector("#imageExportButton"),
-  exportButton: document.querySelector("#exportButton"),
-  exportButtonLabel: document.querySelector("#exportButtonLabel"),
-  exportProgress: document.querySelector("#exportProgress"),
-  exportProgressBar: document.querySelector("#exportProgressBar"),
-  toast: document.querySelector("#toast"),
 };
 
 const context = elements.canvas.getContext("2d");
@@ -61,37 +48,37 @@ const state = {
   stopTimes: [],
   stopMotions: [],
   randomDirections: [],
-  playhead: 0,
-  isPlaying: false,
-  isExporting: false,
-  startedAt: 0,
-  pausedAt: 0,
-  rafId: 0,
-  toastTimer: 0,
   localFontFamily: "",
   localFontName: "",
 };
 
+let player = null;
+
 const finish = MotionFinish.createFinish({
   getPlan() {
-    const stops = settledStops();
-    if (!stops.length) return { end: Number(elements.spinDuration.value), finishStart: Number(elements.spinDuration.value), empty: !state.columns.length, continues: true };
+    const finishStart = middleSeconds();
     // A column set to loop keeps turning, even while the others are held.
-    return { end: Math.max(...stops), finishStart: Math.min(...stops), continues: true };
+    return { end: finishStart + brakeSeconds() + stopSpread(), finishStart, continues: true, loops: true, idle: !settledStops().length, empty: !state.columns.length };
   },
   onChange() {
     saveSettings();
-    updateUI();
+    player.update();
   },
-  seek(seconds, thenPlay) {
-    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
-    stopPlayback();
-    if (thenPlay) startPlayback();
-  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
 
 function settledStops() {
   return state.stopTimes.filter((_, index) => state.settleColumns[index]);
+}
+
+// Every column turns until the first of them starts to stop.
+function middleSeconds() {
+  return Math.min(...settledStops(), ...(settledStops().length ? [] : [Number(elements.spinDuration.value)]));
+}
+
+function stopSpread() {
+  const stops = settledStops();
+  return stops.length ? Math.max(...stops) - Math.min(...stops) : 0;
 }
 
 function defaultStop(index) {
@@ -99,10 +86,8 @@ function defaultStop(index) {
 }
 
 function restartWithNewStops() {
-  state.columns.forEach((_, index) => ensureStartReachable(index));
-  state.playhead = 0;
   rebuildColumnControls();
-  stopPlayback();
+  player.reset();
   saveSettings();
 }
 
@@ -209,7 +194,6 @@ function rebuildColumns(nextColumns, preserve = true) {
       ? previousRandomDirections[index]
       : randomDirection()
   ));
-  state.columns.forEach((_, index) => ensureStartReachable(index));
   rebuildColumnControls();
 }
 
@@ -236,8 +220,7 @@ function createSetting(labelText, control) {
 }
 
 function resetColumnPlayback() {
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveSettings();
 }
 
@@ -325,7 +308,7 @@ function rebuildColumnControls() {
     timeInput.max = String(MAX_STOP_SECONDS);
     timeInput.step = "0.1";
     timeInput.value = Number(state.stopTimes[index]).toFixed(1);
-    timeInput.setAttribute("aria-label", `${index + 1}列目の確定時刻`);
+    timeInput.setAttribute("aria-label", `${index + 1}列目が止まり始める時刻`);
     timeControl.append(timeInput, " 秒");
     const motionSelect = createSelect(
       [["instant", "即停止"], ["smooth", "なめらか"], ["bounce", "少し弾む"]],
@@ -339,7 +322,7 @@ function rebuildColumnControls() {
       createSetting("方向", directionSelect),
       createSetting("速度", speedControl),
       createSetting("確定文字", targetSelect),
-      createSetting("確定時刻", timeControl),
+      createSetting("止まり始め", timeControl),
       createSetting("停止動作", motionSelect),
     );
     wrapper.append(head, settings);
@@ -358,48 +341,41 @@ function rebuildColumnControls() {
       const characters = splitReelCharacters(reelInput.value);
       if (!characters.length) {
         reelInput.value = state.columns[index].join("");
-        showToast("リール文字列を1文字以上入力してください");
+        player.showToast("リール文字列を1文字以上入力してください");
         return;
       }
       state.columns[index] = characters;
       state.targetRows[index] = clamp(state.targetRows[index] || 0, 0, characters.length - 1);
       state.startRows[index] = randomStart(characters.length);
-      ensureStartReachable(index);
       rebuildColumnControls();
       resetColumnPlayback();
     });
     checkbox.addEventListener("change", () => {
       state.settleColumns[index] = checkbox.checked;
-      ensureStartReachable(index);
       updateDisabled();
       resetColumnPlayback();
     });
     directionSelect.addEventListener("change", () => {
       state.columnDirections[index] = directionSelect.value;
       if (directionSelect.value === "random") state.randomDirections[index] = randomDirection();
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     speedInput.addEventListener("change", () => {
       state.columnSpeeds[index] = clamp(Number(speedInput.value) || 0.5, 0.5, 15);
       speedInput.value = state.columnSpeeds[index].toFixed(1);
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     targetSelect.addEventListener("change", () => {
       state.targetRows[index] = Number(targetSelect.value);
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     timeInput.addEventListener("change", () => {
       state.stopTimes[index] = clamp(Number(timeInput.value) || 0.1, 0.1, MAX_STOP_SECONDS);
       timeInput.value = state.stopTimes[index].toFixed(1);
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     motionSelect.addEventListener("change", () => {
       state.stopMotions[index] = motionSelect.value;
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     removeButton.addEventListener("click", () => removeColumn(index));
@@ -421,12 +397,12 @@ function removeColumn(index) {
   ].forEach((values) => values.splice(index, 1));
   rebuildColumnControls();
   resetColumnPlayback();
-  showToast(`${index + 1}列目を削除しました`);
+  player.showToast(`${index + 1}列目を削除しました`);
 }
 
 function addColumn() {
   if (state.columns.length >= MAX_COLUMNS) {
-    showToast(`列は最大${MAX_COLUMNS}列です`);
+    player.showToast(`列は最大${MAX_COLUMNS}列です`);
     return;
   }
   const index = state.columns.length;
@@ -440,140 +416,54 @@ function addColumn() {
   state.stopTimes.push(defaultStop(index));
   state.stopMotions.push("smooth");
   state.randomDirections.push(randomDirection());
-  ensureStartReachable(index);
   rebuildColumnControls();
   resetColumnPlayback();
-  showToast(`${index + 1}列目を追加しました`);
+  player.showToast(`${index + 1}列目を追加しました`);
 }
 
-function syncTimingLimits() {
-  const duration = finish.total();
-  elements.imageTime.max = String(duration);
-  elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
+// Rows a column passes each second. Nudged so that the middle holds whole rounds
+// of the reel: that is what lets it run on for ever without a seam.
+function cruiseSpeed(index) {
+  const rounds = (Number(state.columnSpeeds[index]) || 0.5) * middleSeconds() / state.columns[index].length;
+  return Math.max(1, Math.round(rounds)) * state.columns[index].length / middleSeconds();
 }
 
-function orientedDistance(index, startRow = state.startRows[index]) {
-  const rowCount = state.columns[index]?.length || 1;
-  const target = clamp(state.targetRows[index] || 0, 0, rowCount - 1);
-  return directionForIndex(index) > 0
-    ? modulo(target - startRow, rowCount)
-    : modulo(startRow - target, rowCount);
+// From starting to stop until standing still. All columns share it, which keeps
+// their stops as far apart as they were set.
+function brakeSeconds() {
+  const gentle = state.columns.flatMap((column, index) => (
+    state.settleColumns[index] && state.stopMotions[index] !== "instant" ? [MotionFinish.brakeTime(column.length / cruiseSpeed(index), 2.5)] : []
+  ));
+  return Math.max(0, ...gentle);
 }
 
-function stopMotionDurations(index) {
-  const stopTime = clamp(Number(state.stopTimes[index]) || 0.1, 0.1, MAX_STOP_SECONDS);
-  if (state.stopMotions[index] === "bounce") {
-    return {
-      preferred: Math.min(1.45, stopTime),
-      minimum: Math.min(0.85, stopTime),
-    };
-  }
-  if (state.stopMotions[index] === "smooth") {
-    return {
-      preferred: Math.min(1.1, stopTime),
-      minimum: Math.min(0.55, stopTime),
-    };
-  }
-  return { preferred: 0, minimum: 0 };
-}
-
-function ensureStartReachable(index) {
-  if (!state.settleColumns[index] || state.stopMotions[index] === "instant") return;
-  const rowCount = state.columns[index]?.length || 1;
-  const speed = Number(state.columnSpeeds[index] || 0.5);
-  const stopTime = Number(state.stopTimes[index] || 0.1);
-  const availableDistance = speed * stopTime;
-  const durations = stopMotionDurations(index);
-  const baseDistance = orientedDistance(index);
-  const minimumDistance = availableDistance / 2;
-  const maximumDistance = speed * (stopTime - durations.minimum / 2);
-  const firstCycle = Math.max(0, Math.ceil((minimumDistance - baseDistance - 0.000001) / rowCount));
-  const lastCycle = Math.floor((maximumDistance - baseDistance + 0.000001) / rowCount);
-  if (firstCycle <= lastCycle) return;
-
-  const target = clamp(state.targetRows[index] || 0, 0, rowCount - 1);
-  const direction = directionForIndex(index);
-  const distance = speed * (stopTime - durations.preferred / 2);
-  state.startRows[index] = modulo(target - direction * distance, rowCount);
-}
-
-function motionPlan(index) {
-  const rowCount = state.columns[index]?.length || 1;
-  const speed = clamp(Number(state.columnSpeeds[index]) || 0.5, 0.5, 15);
-  const stopTime = clamp(Number(state.stopTimes[index]) || 0.1, 0.1, MAX_STOP_SECONDS);
-  const baseDistance = orientedDistance(index);
-  const motion = state.stopMotions[index] || "smooth";
-  const availableDistance = speed * stopTime;
-  if (motion === "instant") {
-    const cycles = Math.max(0, Math.floor((availableDistance - baseDistance) / rowCount));
-    return {
-      speed,
-      stopTime,
-      totalDistance: baseDistance + cycles * rowCount,
-      slowDistance: 0,
-      slowDuration: 0,
-      cruiseDistance: availableDistance,
-      cruiseDuration: stopTime,
-      startTime: 0,
-      slowStart: stopTime,
-      motion,
-    };
-  }
-
-  const durations = stopMotionDurations(index);
-  const desiredDistance = speed * (stopTime - durations.preferred / 2);
-  const minimumDistance = availableDistance / 2;
-  const maximumDistance = speed * (stopTime - durations.minimum / 2);
-  const firstCycle = Math.max(0, Math.ceil((minimumDistance - baseDistance - 0.000001) / rowCount));
-  const lastCycle = Math.max(firstCycle, Math.floor((maximumDistance - baseDistance + 0.000001) / rowCount));
-  const idealCycle = Math.round((desiredDistance - baseDistance) / rowCount);
-  const cycles = clamp(idealCycle, firstCycle, lastCycle);
-  const totalDistance = baseDistance + cycles * rowCount;
-  const slowDuration = clamp(2 * (stopTime - totalDistance / speed), 0, stopTime);
-  const slowDistance = speed * slowDuration / 2;
-  const cruiseDistance = Math.max(0, totalDistance - slowDistance);
-  const cruiseDuration = cruiseDistance / speed;
-  return {
-    speed,
-    stopTime,
-    totalDistance,
-    slowDistance,
-    slowDuration,
-    cruiseDistance,
-    cruiseDuration,
-    startTime: 0,
-    slowStart: cruiseDuration,
-    motion,
-  };
+function stoppedAt(index) {
+  return Number(state.stopTimes[index]) + brakeSeconds();
 }
 
 function positionAt(index, time) {
-  const column = state.columns[index];
   const direction = directionForIndex(index);
   const start = state.startRows[index] || 0;
-  const speed = clamp(Number(state.columnSpeeds[index]) || 0.5, 0.5, 15);
-  if (!state.settleColumns[index]) return start + direction * speed * time;
+  const speed = cruiseSpeed(index);
+  const stopTime = Number(state.stopTimes[index]);
+  const instant = state.stopMotions[index] === "instant";
+  if (!state.settleColumns[index] || time < (instant ? stoppedAt(index) : stopTime)) return start + direction * speed * time;
 
-  const plan = motionPlan(index);
-  if (time >= plan.stopTime) return start + direction * plan.totalDistance;
-  if (plan.motion === "instant") return start + direction * speed * time;
-  if (!plan.slowDuration || time <= plan.slowStart) {
-    return start + direction * speed * time;
-  }
-
-  const progress = clamp((time - plan.slowStart) / plan.slowDuration, 0, 1);
-  const eased = 2 * progress - progress * progress;
-  const bounceOffset = plan.motion === "bounce"
-    ? (plan.slowDistance * 0.13 + clamp(0.14 + plan.speed * 0.004, 0.15, 0.2))
-      * Math.pow(Math.sin(Math.PI * progress), 2)
+  if (instant) return clamp(state.targetRows[index] || 0, 0, state.columns[index].length - 1);
+  const rowCount = state.columns[index].length;
+  const left = start + direction * speed * stopTime;
+  const missing = modulo(direction * ((state.targetRows[index] || 0) - left), rowCount);
+  const duration = brakeSeconds();
+  const distance = MotionFinish.brakeDistance(missing / speed, rowCount / speed, duration);
+  const progress = clamp((time - stopTime) / duration, 0, 1);
+  const bounce = state.stopMotions[index] === "bounce"
+    ? (Math.min(1, distance * speed * 0.13) + clamp(0.14 + speed * 0.004, 0.15, 0.2)) * Math.sin(Math.PI * progress) ** 2
     : 0;
-  const distance = plan.cruiseDistance + plan.slowDistance * eased + bounceOffset;
-  return start + direction * distance;
+  return left + direction * (speed * MotionFinish.brake(time - stopTime, distance, duration) + bounce);
 }
 
 function hasStopped(index, time) {
-  return state.settleColumns[index]
-    && time >= Number(state.stopTimes[index]);
+  return state.settleColumns[index] && time >= stoppedAt(index);
 }
 
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
@@ -591,22 +481,22 @@ async function applyLocalFont(buffer, name) {
   state.localFontName = name;
   elements.fontFileName.textContent = name;
   saveSettings();
-  render();
+  player.render();
 }
 
 async function loadLocalFont(file) {
   if (!file) return;
   if (file.size > 30 * 1024 * 1024) {
-    showToast("30MB以下のフォントを選択してください");
+    player.showToast("30MB以下のフォントを選択してください");
     return;
   }
   try {
     const buffer = await file.arrayBuffer();
     await applyLocalFont(buffer, file.name);
     await fontStore.write({ buffer, name: file.name });
-    showToast(`${file.name}を適用しました`);
+    player.showToast(`${file.name}を適用しました`);
   } catch {
-    showToast("フォントを読み込めませんでした");
+    player.showToast("フォントを読み込めませんでした");
   }
 }
 
@@ -709,13 +599,12 @@ function drawReel(x, y, width, height, rowHeight, index, time) {
   context.stroke();
 }
 
-function render(playhead = state.playhead) {
+function render(playhead) {
   const outputWidth = elements.canvas.width;
   const outputHeight = elements.canvas.height;
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, outputWidth, outputHeight);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   const count = state.columns.length;
   if (!count) {
@@ -745,7 +634,7 @@ function render(playhead = state.playhead) {
   const rowHeight = clamp(reelWidth * 0.82, 92, 186);
   const reelHeight = rowHeight * 3;
   const startY = (outputHeight - reelHeight) / 2;
-  const time = finish.contentAt(playhead * finish.total());
+  const time = playhead * finish.end();
 
   state.columns.forEach((_, index) => {
     drawReel(startX + index * (reelWidth + gap), startY, reelWidth, reelHeight, rowHeight, index, time);
@@ -767,19 +656,10 @@ function render(playhead = state.playhead) {
   context.restore();
 }
 
-function formatTime(seconds) {
-  const safe = Math.max(0, Number(seconds) || 0);
-  const minutes = Math.floor(safe / 60);
-  const remainder = safe - minutes * 60;
-  return `${minutes}:${remainder.toFixed(1).padStart(4, "0")}`;
-}
-
-function updateUI() {
+function updateLabels(playhead) {
   finish.update();
-  syncTimingLimits();
-  const duration = finish.total();
-  const seconds = finish.contentAt(state.playhead * duration);
-  const settledCount = state.stopTimes.filter((time, index) => state.settleColumns[index] && time <= seconds + 0.001).length;
+  const seconds = playhead * finish.end();
+  const settledCount = state.columns.filter((_, index) => hasStopped(index, seconds + 0.001)).length;
   elements.columnCount.value = `${state.columns.length} / ${MAX_COLUMNS}列`;
   elements.addColumnButton.disabled = state.columns.length >= MAX_COLUMNS;
   const stops = settledStops();
@@ -787,21 +667,6 @@ function updateUI() {
   elements.spinDurationValue.value = `${Number(elements.spinDuration.value).toFixed(1)} 秒`;
   elements.stopIntervalValue.value = `${Number(elements.stopInterval.value).toFixed(2)} 秒`;
   elements.stageStatus.textContent = `${settledCount} / ${state.columns.length}列 停止`;
-  elements.timeline.value = String(Math.round(state.playhead * 1000));
-  elements.currentTime.value = formatTime(state.playhead * duration);
-  elements.totalTime.value = formatTime(duration);
-  elements.imageTime.max = String(duration);
-  elements.imageTime.value = String(clamp(state.playhead * duration, 0, duration));
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
-}
-
-function showToast(message) {
-  clearTimeout(state.toastTimer);
-  elements.toast.textContent = message;
-  elements.toast.hidden = false;
-  state.toastTimer = window.setTimeout(() => {
-    elements.toast.hidden = true;
-  }, 3200);
 }
 
 function saveSettings() {
@@ -823,7 +688,6 @@ function saveSettings() {
     reelColor: elements.reelColor.value,
     backgroundColor: elements.backgroundColor.value,
     previewSpeed: elements.previewSpeed.value,
-    imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
     finish: finish.values(),
   });
@@ -859,108 +723,22 @@ function resizeOutputCanvas() {
 function randomizeMotion(showMessage = true) {
   state.startRows = state.columns.map((column) => randomStart(column.length));
   state.randomDirections = state.columns.map(() => randomDirection());
-  state.columns.forEach((_, index) => ensureStartReachable(index));
   rebuildColumnControls();
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveSettings();
-  if (showMessage) showToast("開始位置とランダム方向をシャッフルしました");
+  if (showMessage) player.showToast("開始位置とランダム方向をシャッフルしました");
 }
 
-function animate(timestamp) {
-  if (!state.isPlaying) return;
-  const durationMs = finish.total() * 1000;
-  const previewSpeed = Number(elements.previewSpeed.value);
-  state.playhead = clamp(state.pausedAt + (timestamp - state.startedAt) * previewSpeed / durationMs, 0, 1);
-  render();
-  updateUI();
-  if (state.playhead >= 1) {
-    stopPlayback(false);
-    return;
-  }
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function startPlayback() {
-  if (state.isExporting || !state.columns.length) return;
-  if (state.playhead >= 1) state.playhead = 0;
-  state.isPlaying = true;
-  state.pausedAt = state.playhead;
-  state.startedAt = performance.now();
-  MotionToolkit.setPlayButton(elements.playButton, true);
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function stopPlayback(renderFrame = true) {
-  state.isPlaying = false;
-  cancelAnimationFrame(state.rafId);
-  MotionToolkit.setPlayButton(elements.playButton, false);
-  updateUI();
-  if (renderFrame) render();
-}
-
-async function exportVideo() {
-  if (state.isExporting || !state.columns.length) return;
-  state.isExporting = true;
-  stopPlayback();
-  elements.exportButton.disabled = true;
-  elements.exportButtonLabel.textContent = "書き出し中";
-  elements.exportProgress.hidden = false;
-  elements.exportProgressBar.style.width = "0%";
-  try {
-    const wanted = MotionToolkit.exportFormat();
-    const blob = await MotionToolkit.renderWebm({
-      format: wanted,
-      canvas: elements.canvas,
-      totalFrames: Math.round(finish.total() * 60),
-      render(playhead) {
-        state.playhead = playhead;
-        render(playhead);
-      },
-      onProgress(progress) {
-        elements.exportProgressBar.style.width = `${progress * 100}%`;
-        updateUI();
-      },
-    });
-    // What came back is what gets written: a browser that cannot encode H.264
-    // still produces a file, and the toast says which one it is.
-    const made = blob.type.includes("mp4") ? "mp4" : "webm";
-    MotionToolkit.downloadBlob(blob, `text-reel.${made}`);
-    showToast(made === wanted
-      ? `${made === "mp4" ? "MP4" : "WebM"}を書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`
-      : `MP4に対応していないためWebMで書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`);
-  } catch (error) {
-    showToast(error?.message || "動画を書き出せませんでした");
-  } finally {
-    state.isExporting = false;
-    elements.exportButton.disabled = false;
-    elements.exportButtonLabel.textContent = "動画を書き出す";
-    elements.exportProgress.hidden = true;
-    updateUI();
-  }
-}
-
-function exportImage() {
-  if (!state.columns.length) return;
-  stopPlayback(false);
-  const duration = finish.total();
-  const seconds = state.playhead * duration;
-  render(state.playhead);
-  updateUI();
-  elements.canvas.toBlob((blob) => {
-    if (!blob) {
-      showToast("PNGを作成できませんでした");
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `text-reel-${seconds.toFixed(1)}s.png`;
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast(`${elements.imageTimeValue.value}のPNGを書き出しました`);
-  }, "image/png");
-}
+player = MotionToolkit.createPlayer({
+  canvas: elements.canvas,
+  getDuration: () => finish.end(),
+  finish,
+  isReady: () => state.columns.length > 0,
+  render,
+  onUpdate: updateLabels,
+  onControlChange: saveSettings,
+  getFileBase: () => "text-reel",
+});
 
 elements.addColumnButton.addEventListener("click", addColumn);
 elements.randomizeButton.addEventListener("click", () => randomizeMotion(true));
@@ -986,7 +764,7 @@ elements.fontStyle.addEventListener("change", () => {
   elements.fontFileName.textContent = "端末内のフォント";
   fontStore.remove();
   saveSettings();
-  render();
+  player.render();
 });
 
 elements.fontFile.addEventListener("change", async () => {
@@ -998,49 +776,17 @@ elements.colorControls.forEach((input) => {
   input.addEventListener("input", () => {
     input.nextElementSibling.value = input.value.toUpperCase();
     saveSettings();
-    render();
+    player.render();
   });
 });
 
-elements.playButton.addEventListener("click", () => state.isPlaying ? stopPlayback() : startPlayback());
-elements.restartButton.addEventListener("click", () => {
-  state.playhead = 0;
-  stopPlayback();
-});
-elements.timeline.addEventListener("input", () => {
-  state.playhead = Number(elements.timeline.value) / 1000;
-  stopPlayback();
-});
-elements.previewSpeed.addEventListener("change", () => {
-  saveSettings();
-  if (state.isPlaying) {
-    stopPlayback();
-    startPlayback();
-  }
-});
-elements.imageTime.addEventListener("input", () => {
-  const duration = finish.total();
-  state.playhead = duration ? clamp(Number(elements.imageTime.value) / duration, 0, 1) : 0;
-  stopPlayback();
-  saveSettings();
-});
-elements.exportButton.addEventListener("click", exportVideo);
-elements.imageExportButton.addEventListener("click", exportImage);
 elements.outputSize.addEventListener("change", () => {
   resizeOutputCanvas();
   saveSettings();
-  render();
+  player.render();
 });
 
-window.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && !["INPUT", "SELECT", "BUTTON", "TEXTAREA"].includes(document.activeElement.tagName)) {
-    event.preventDefault();
-    if (state.isPlaying) stopPlayback();
-    else startPlayback();
-  }
-});
-
-(async function init() {
+function restoreEverything() {
   const restoredSettings = restoreSettings();
   resizeOutputCanvas();
   const storedColumns = Array.isArray(restoredSettings?.columns)
@@ -1092,15 +838,17 @@ window.addEventListener("keydown", (event) => {
         ? restoredSettings.stopMotions[index]
         : "smooth"
     ));
-    state.columns.forEach((_, index) => ensureStartReachable(index));
   }
 
-  syncTimingLimits();
-  if (restoredSettings) {
-    MotionStorage.restoreControl(elements.imageTime, restoredSettings.imageTime);
-  }
   rebuildColumnControls();
-  updateUI();
-  render();
-  await restoreLocalFont(restoredSettings);
-})();
+  player.update();
+  player.render();
+  return restoredSettings;
+}
+
+restoreLocalFont(restoreEverything());
+
+MotionHistory.register({
+  save: saveSettings,
+  restore: restoreEverything,
+});

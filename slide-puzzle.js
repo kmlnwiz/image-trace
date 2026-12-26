@@ -444,8 +444,7 @@ function render(playhead = 0) {
   const width = elements.canvas.width;
   const height = elements.canvas.height;
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, width, height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   const board = boardRect();
   const gap = Number(elements.tileGap.value);
@@ -762,3 +761,18 @@ updateLabels();
 player.update();
 render(0);
 restoreLocalFont(restoredSettings);
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+    updateSourceMode();
+    buildPuzzle();
+    refreshSource();
+    renderHolePicker();
+    updateLabels();
+    player.update();
+    player.render();
+  },
+});

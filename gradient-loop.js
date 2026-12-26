@@ -26,7 +26,7 @@ let player = null;
 const SETTING_CONTROLS = ["blobCount", "blobSize", "softness", "density", "colorCount", "backgroundColor", "blend", "orbit", "spread", "cycles", "jitter", "grain", "duration", "previewSpeed", "imageTime", "outputSize"];
 
 const finish = MotionFinish.createFinish({
-  getLoop: () => ({ length: Number(elements.duration.value) }),
+  getLoop: () => ({ length: Number(elements.duration.value), framed: true }),
   onChange: () => refresh(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
@@ -41,7 +41,7 @@ function saveSettings() {
 function restoreSettings() {
   const settings = MotionStorage.read(GRADIENT_LOOP_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
-  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
+  finish.restore(settings);
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -86,8 +86,7 @@ function draw(playhead) {
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
   context.globalCompositeOperation = "source-over";
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, width, height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   const phase = MotionPattern.loopPhase(playhead, elements.duration.value);
   const colors = MotionPattern.readPalette(colorInputs, elements.colorCount.value);
@@ -142,7 +141,6 @@ player = MotionToolkit.createPlayer({
   onControlChange: saveSettings,
   finish,
   getFileBase: () => "gradient-loop",
-  get loop() { return finish.isLoop(); },
 });
 
 function refresh({ rebuild = false } = {}) {
@@ -166,3 +164,14 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   updateLabels();
   player.seek(Number(elements.imageTime.value));
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
+    rebuildBlobs();
+    player.update();
+    player.render();
+  },
+});

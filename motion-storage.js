@@ -1,5 +1,8 @@
 "use strict";
 
+// While a tool is asked for its settings, what it writes is caught here instead.
+let capturedSettings = null;
+
 const MotionStorage = Object.freeze({
   read(key) {
     try {
@@ -11,10 +14,26 @@ const MotionStorage = Object.freeze({
   },
 
   write(key, value) {
+    if (capturedSettings) {
+      capturedSettings.value = value;
+      return;
+    }
     try {
       localStorage.setItem(key, JSON.stringify(value));
     } catch {
       // The tools remain usable when storage is unavailable.
+    }
+    window.dispatchEvent(new CustomEvent("motion-lab:write", { detail: key }));
+  },
+
+  // What `save` would write, without writing it.
+  capture(save) {
+    capturedSettings = { value: null };
+    try {
+      save();
+      return JSON.stringify(capturedSettings.value);
+    } finally {
+      capturedSettings = null;
     }
   },
 

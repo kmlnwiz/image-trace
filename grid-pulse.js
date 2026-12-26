@@ -40,7 +40,7 @@ const SETTING_CONTROLS = ["columns", "rows", "cellSize", "shape", "fillMode", "c
 const SETTING_CHECKS = ["linkSize", "linkOpacity", "linkRotation", "linkColor"];
 
 const finish = MotionFinish.createFinish({
-  getLoop: () => ({ length: Number(elements.duration.value) }),
+  getLoop: () => ({ length: Number(elements.duration.value), framed: true }),
   onChange: () => refresh(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
@@ -56,7 +56,7 @@ function saveSettings() {
 function restoreSettings() {
   const settings = MotionStorage.read(GRID_PULSE_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
-  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
+  finish.restore(settings);
   if (["square", "stagger", "diagonal"].includes(settings.layout)) state.layout = settings.layout;
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   SETTING_CONTROLS.forEach((name) => { if (elements[name]) MotionStorage.restoreControl(elements[name], settings[name]); });
@@ -157,8 +157,7 @@ function draw(playhead) {
   const height = elements.canvas.height;
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, width, height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   const phase = MotionPattern.loopPhase(playhead, elements.duration.value);
   const columns = Number(elements.columns.value);
@@ -261,7 +260,6 @@ player = MotionToolkit.createPlayer({
   onControlChange: saveSettings,
   finish,
   getFileBase: () => "grid-pulse",
-  get loop() { return finish.isLoop(); },
 });
 
 function refresh({ rebuild = false } = {}) {
@@ -287,3 +285,14 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   // The stored still frame time is only meaningful once the grid exists.
   player.seek(Number(elements.imageTime.value));
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
+    rebuildCells();
+    player.update();
+    player.render();
+  },
+});

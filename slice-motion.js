@@ -176,7 +176,7 @@ function imageRect() {
 function drawImageAt(rect) { context.drawImage(state.image, rect.x, rect.y, rect.width, rect.height); }
 
 function render(progress = player?.state.playhead || 0) {
-  context.save(); context.setTransform(1, 0, 0, 1, 0, 0); context.globalAlpha = 1; context.fillStyle = elements.backgroundColor.value; context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  context.save(); context.setTransform(1, 0, 0, 1, 0, 0); context.globalAlpha = 1; MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   if (!state.image) { context.restore(); return; }
   const rect = imageRect();
   if (progress >= 1 && Number(elements.gap.value) === 0) { drawImageAt(rect); context.restore(); return; }
@@ -283,3 +283,17 @@ elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebu
 elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); updateOrderPicture(); player.reset(); saveSettings(); render(); });
 
 (async function init() { restoreSettings(); MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); rebuildPieces(); migrateLegacyTiming(); updateLabels(); render(); await setImage(await makeSample(), "sample-slices.png"); })();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
+    rebuildPieces();
+    syncOrderPicker();
+    updateOrderPicture();
+    updateLabels();
+    player.update();
+    player.render();
+  },
+});

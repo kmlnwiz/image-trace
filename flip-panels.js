@@ -16,17 +16,26 @@ let player = null;
 
 const finish = MotionFinish.createFinish({
   getPlan() {
-    const stops = state.panels.map((panel) => panelStopAt(panel) * motionSeconds());
-    return stops.length ? { end: Math.max(...stops), finishStart: Math.min(...stops) } : { end: 0, finishStart: 0, empty: true };
+    const finishStart = spinSeconds();
+    return { end: finishStart + settleSeconds() + brakeSeconds(), finishStart, loops: true, idle: !state.panels.length, empty: !state.panels.length };
   },
   onChange: () => refreshTiming(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
 
-// The turns are spread over the time from the start until the last panel stops.
-function motionSeconds() {
-  const settling = elements.timingMode.value === "automatic" && elements.settleOrder.value === "simultaneous" ? 0 : Number(elements.settleDuration.value);
-  return Number(elements.spinDuration.value) + settling;
+// The panels all turn steadily for this long, in whole turns.
+function spinSeconds() {
+  return Number(elements.spinDuration.value);
+}
+
+// From the first panel that starts to stop until the last one does.
+function settleSeconds() {
+  return elements.timingMode.value === "automatic" && elements.settleOrder.value === "simultaneous" ? 0 : Number(elements.settleDuration.value);
+}
+
+// Every panel takes this long to stop, so the slowest one sets it.
+function brakeSeconds() {
+  return Math.max(0, ...state.panels.map((panel) => MotionFinish.brakeTime(spinSeconds() / panel.turns)));
 }
 
 function refreshTiming() {
@@ -74,6 +83,13 @@ function restoreSettings() {
   MotionStorage.restoreControl(elements.panelColor, settings.panelColor ?? settings.frontPanelColor);
   MotionStorage.restoreControl(elements.textColor, settings.textColor ?? settings.frontTextColor);
   MotionStorage.restoreControl(elements.settledColor, settings.settledColor ?? settings.backPanelColor);
+  // Turns used to be spread over the settling as well; keep the panels at that pace.
+  if (typeof settings.finish?.finishOn !== "boolean") {
+    const spinning = Number(elements.spinDuration.value);
+    const settling = Number(elements.settleDuration.value);
+    ["minTurns", "maxTurns"].forEach((name) => { elements[name].value = String(Math.max(1, Math.round(Number(elements[name].value) * spinning / (spinning + settling)))); });
+    if (Array.isArray(settings.customTimes)) settings.customTimes = settings.customTimes.map((time) => Math.max(0, Number(time) - spinning));
+  }
   if (typeof settings.randomDirection === "boolean") elements.randomDirection.checked = settings.randomDirection;
   if (Array.isArray(settings.customTimes)) state.customTimes = settings.customTimes.map(Number);
   if (Number.isInteger(Number(settings.selectedPanel))) state.selectedPanel = Number(settings.selectedPanel);
@@ -107,12 +123,13 @@ function rebuildPanels() {
       index, row, column,
       front: state.frontLines[row]?.[column] || "",
       back: state.backLines[row]?.[column] || "",
-      turns: MotionToolkit.lerp(minTurns, maxTurns, random()),
+      turns: minTurns + Math.floor(random() * (maxTurns - minTurns + 1)),
+      phase: random(),
       direction: elements.randomDirection.checked && random() < 0.5 ? -1 : 1,
       randomRank: randomRanks.indexOf(index),
     };
   });
-  const duration = motionSeconds();
+  const duration = Number(elements.settleDuration.value);
   state.customTimes = state.panels.map((panel, index) => {
     const saved = Number(state.customTimes[index]);
     if (Number.isFinite(saved)) return MotionToolkit.clamp(saved, 0, duration);
@@ -136,26 +153,22 @@ function rankFor(panel) {
   return panel.index;
 }
 
+// When a panel starts to stop, as a share of the settling.
 function automaticStopAt(panel) {
-  if (elements.settleOrder.value === "simultaneous") return 1;
-  const maxRank = Math.max(1, ...state.panels.map(rankFor));
-  return MotionToolkit.lerp(Number(elements.spinDuration.value) / motionSeconds(), 1, rankFor(panel) / maxRank);
+  if (elements.settleOrder.value === "simultaneous") return 0;
+  return rankFor(panel) / Math.max(1, ...state.panels.map(rankFor));
 }
 
-function panelProgress(panel, progress) {
-  const stopAt = panelStopAt(panel);
-  if (stopAt <= 0) return 1;
-  return MotionToolkit.clamp(progress / stopAt, 0, 1);
-}
-
+// Seconds into the finish at which a panel starts to stop.
 function panelStopAt(panel) {
-  if (elements.timingMode.value === "individual") {
-    const settleSeconds = Number(state.customTimes[panel.index]);
-    if (!Number.isFinite(settleSeconds)) return 1;
-    const duration = Math.max(0.001, motionSeconds());
-    return MotionToolkit.clamp(settleSeconds / duration, 0, 1);
-  }
-  return automaticStopAt(panel);
+  const spread = settleSeconds();
+  if (elements.timingMode.value !== "individual") return automaticStopAt(panel) * spread;
+  const chosen = Number(state.customTimes[panel.index]);
+  return Number.isFinite(chosen) ? MotionToolkit.clamp(chosen, 0, spread) : spread;
+}
+
+function isSettled(panel, seconds) {
+  return seconds >= spinSeconds() + panelStopAt(panel) + brakeSeconds() - 0.001;
 }
 
 function selectedPanelDescription(panel) {
@@ -191,7 +204,7 @@ function syncTimingEditor() {
   const isIndividual = elements.timingMode.value === "individual";
   elements.autoTimingControls.hidden = isIndividual;
   elements.individualTiming.hidden = !isIndividual;
-  const duration = motionSeconds();
+  const duration = Number(elements.settleDuration.value);
   elements.panelSettleTime.max = String(duration);
   const panel = state.panels[state.selectedPanel];
   const value = panel ? MotionToolkit.clamp(Number(state.customTimes[panel.index]) || 0, 0, duration) : 0;
@@ -209,7 +222,7 @@ function syncTimingEditor() {
 function setSelectedPanelTime(value) {
   const panel = state.panels[state.selectedPanel];
   if (!panel || value === "") return;
-  const seconds = Math.round(MotionToolkit.clamp(Number(value) || 0, 0, motionSeconds()) * 10) / 10;
+  const seconds = Math.round(MotionToolkit.clamp(Number(value) || 0, 0, Number(elements.settleDuration.value)) * 10) / 10;
   state.customTimes[panel.index] = seconds;
   renderTimingGrid();
   syncTimingEditor();
@@ -219,7 +232,7 @@ function setSelectedPanelTime(value) {
 }
 
 function applyTimingPreset(mode) {
-  const duration = motionSeconds();
+  const duration = Number(elements.settleDuration.value);
   const random = MotionToolkit.seededRandom(Date.now());
   state.customTimes = state.panels.map((panel, index) => {
     if (mode === "automatic") return Math.round(automaticStopAt(panel) * duration * 10) / 10;
@@ -234,9 +247,17 @@ function applyTimingPreset(mode) {
   render();
 }
 
-function panelAngle(panel, progress) {
-  const remaining = Math.max(0, panelStopAt(panel) - progress);
-  return panel.direction * panel.turns * Math.PI * 2 * remaining;
+// Turns steadily, then brakes onto the front, which comes round once a turn.
+function panelAngle(panel, seconds) {
+  const period = spinSeconds() / panel.turns;
+  const leaving = spinSeconds() + panelStopAt(panel);
+  let turned = panel.phase + Math.min(seconds, leaving) / period;
+  if (seconds > leaving) {
+    const time = brakeSeconds();
+    const missing = (1 - (turned % 1)) * period;
+    turned += MotionFinish.brake(seconds - leaving, MotionFinish.brakeDistance(missing, period, time), time) / period;
+  }
+  return panel.direction * turned * Math.PI * 2;
 }
 
 function roundRect(ctx, x, y, width, height, radius) {
@@ -309,7 +330,8 @@ async function restoreLocalFont(settings) {
 
 function render(progress = player?.state.playhead || 0) {
   context.save(); context.setTransform(1, 0, 0, 1, 0, 0); context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value; context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
+  const seconds = progress * finish.end();
   const outerX = 86; const outerY = 112;
   const availableWidth = elements.canvas.width - outerX * 2;
   const availableHeight = elements.canvas.height - outerY * 2;
@@ -321,8 +343,8 @@ function render(progress = player?.state.playhead || 0) {
   const startX = (elements.canvas.width - gridWidth) / 2;
   const startY = (elements.canvas.height - gridHeight) / 2;
   state.panels.forEach((panel) => {
-    const settled = panelProgress(panel, progress) >= 0.999;
-    const angle = panelAngle(panel, progress);
+    const settled = isSettled(panel, seconds);
+    const angle = panelAngle(panel, seconds);
     const cosine = Math.cos(angle);
     const widthScale = Math.max(0.035, Math.abs(cosine));
     const front = cosine >= 0;
@@ -369,11 +391,12 @@ function updateLabels(progress = player?.state.playhead || 0) {
   elements.minTurnsValue.value = `${elements.minTurns.value} 回`;
   elements.maxTurnsValue.value = `${elements.maxTurns.value} 回`;
   document.querySelectorAll('.color-control input[type="color"]').forEach((input) => { input.nextElementSibling.value = input.value.toUpperCase(); });
-  const fixed = state.panels.filter((panel) => panelProgress(panel, progress) >= 0.999).length;
+  const seconds = progress * finish.end();
+  const fixed = state.panels.filter((panel) => isSettled(panel, seconds)).length;
   elements.stageStatus.textContent = `${fixed} / ${state.panels.length}パネル 確定`;
   [...elements.panelTimingGrid.children].forEach((button) => {
     const panel = state.panels[Number(button.dataset.panelIndex)];
-    const settled = panel ? panelProgress(panel, progress) >= 0.999 : false;
+    const settled = panel ? isSettled(panel, seconds) : false;
     button.classList.toggle("is-settled", settled);
     button.style.setProperty("--settled-color", elements.settledColor.value);
   });
@@ -384,7 +407,7 @@ function resizeOutputCanvas() {
 }
 
 player = MotionToolkit.createPlayer({
-  canvas: elements.canvas, getDuration: motionSeconds, finish,
+  canvas: elements.canvas, getDuration: finish.end, finish,
   isReady: () => state.panels.length, render, onUpdate: updateLabels,
   onControlChange: saveSettings, getFileBase: () => "flip-panels",
 });
@@ -410,7 +433,7 @@ elements.randomDummy.addEventListener("click", () => {
 [elements.panelGap, elements.cornerRadius, elements.spinDuration, elements.minTurns, elements.maxTurns, elements.settleDuration].forEach((control) => control.addEventListener("input", () => {
   if (control === elements.minTurns || control === elements.maxTurns) { state.seed = Date.now(); rebuildPanels(); }
   if (control === elements.spinDuration || control === elements.settleDuration) {
-    const duration = motionSeconds();
+    const duration = Number(elements.settleDuration.value);
     state.customTimes = state.customTimes.map((time) => MotionToolkit.clamp(Number(time) || 0, 0, duration));
     renderTimingGrid();
     syncTimingEditor();
@@ -429,9 +452,9 @@ elements.fontFile.addEventListener("change", async () => {
 elements.fontClear.addEventListener("click", () => clearLocalFont(true, true));
 elements.timingMode.addEventListener("change", () => { syncTimingEditor(); player.reset(); saveSettings(); render(); });
 elements.panelSettleTime.addEventListener("input", () => setSelectedPanelTime(elements.panelSettleTime.value));
-elements.copyAutomatic.addEventListener("click", () => { applyTimingPreset("automatic"); player.showToast("自動の確定時刻を個別設定へ反映しました"); });
-elements.evenTiming.addEventListener("click", () => { applyTimingPreset("even"); player.showToast("確定時刻を均等に配置しました"); });
-elements.randomTiming.addEventListener("click", () => { applyTimingPreset("random"); player.showToast("確定時刻をランダムに配置しました"); });
+elements.copyAutomatic.addEventListener("click", () => { applyTimingPreset("automatic"); player.showToast("自動の止まり始める時刻を個別設定へ反映しました"); });
+elements.evenTiming.addEventListener("click", () => { applyTimingPreset("even"); player.showToast("止まり始める時刻を均等に配置しました"); });
+elements.randomTiming.addEventListener("click", () => { applyTimingPreset("random"); player.showToast("止まり始める時刻をランダムに配置しました"); });
 elements.randomDirection.addEventListener("change", () => { state.seed = Date.now(); rebuildPanels(); player.reset(); saveSettings(); render(); });
 elements.outputSize.addEventListener("change", () => { resizeOutputCanvas(); player.reset(); saveSettings(); render(); });
 document.querySelectorAll('.color-control input[type="color"]').forEach((input) => input.addEventListener("input", () => { updateLabels(); saveSettings(); render(); }));
@@ -445,3 +468,14 @@ elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebu
   rebuildPanels(); updateLabels(); render();
   await restoreLocalFont(restoredSettings);
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    resizeOutputCanvas();
+    rebuildPanels();
+    player.update();
+    player.render();
+  },
+});

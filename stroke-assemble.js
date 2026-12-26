@@ -417,8 +417,7 @@ function render(progress = player?.state.playhead || 0) {
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   if (state.placements.length) {
     const guide = Number(elements.guideOpacity.value) / 100;
     if (guide > 0) state.pieces.forEach((piece) => drawPiece(piece, { dx: 0, dy: 0, angle: 0, scale: 1 }, 1, guide, elements.guideColor.value));
@@ -586,3 +585,24 @@ elements.outputSize.addEventListener("change", () => {
   render();
   await loadCharacter(state.character);
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  isBusy: () => state.loading,
+  restore() {
+    const { character } = state;
+    state.manualGroups = null;
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, 800, 800);
+    if (state.character !== character || !state.strokes.length) {
+      loadCharacter(state.character);
+      return;
+    }
+    buildPieces();
+    if (state.pendingOrder) orderPicker.setOrder(state.pendingOrder);
+    state.pendingOrder = null;
+    buildPlacements();
+    player.update();
+    player.render();
+  },
+});

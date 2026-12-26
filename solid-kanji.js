@@ -27,15 +27,21 @@ const SETTING_CONTROLS = ["layout", "letterGap", "fontStyle", "bold", "pose", "d
   "backgroundColor", "cameraMode", "startElevation", "middleElevation", "endElevation", "finalMove", "turns", "direction", "heading", "duration", "hold", "previewSpeed", "imageTime", "outputSize"];
 
 const finish = MotionFinish.createFinish({
-  getLoop(startShare) {
+  // The bouncing camera stops at the top, the spinning one wherever the word is upright.
+  getLoop() {
     const length = Number(elements.duration.value);
-    const mode = elements.cameraMode.value;
-    return { length, landing: mode === "loop" ? secondsToTop(startShare, length) : undefined };
+    const loop = MotionPattern.secondsAtPhase(1, length);
+    const turns = Number(elements.turns.value);
+    if (elements.cameraMode.value === "loop") {
+      const top = elements.pauseSpin.checked ? climbShare() : 0.5;
+      return { length, landing: loop * (1 + top) - length, period: loop, framed: true };
+    }
+    return { length, landing: turns ? loop - length : undefined, period: loop / turns, framed: true };
   },
   // The one-way camera goes on from the middle's last angle to the final one.
   getPlan() {
     if (elements.cameraMode.value !== "once") return null;
-    return { end: contentSeconds(), finishStart: Number(elements.duration.value) * Number(element("finishAt").value) / 100, fit: true };
+    return { end: contentSeconds(), finishStart: Number(elements.duration.value) };
   },
   onChange: () => refresh(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
@@ -49,16 +55,6 @@ function finalMoveSeconds() {
 
 function contentSeconds() {
   return Number(elements.duration.value) + finalMoveSeconds();
-}
-
-// The bouncing camera stops at the next top it comes to.
-function secondsToTop(startShare, length) {
-  const top = elements.pauseSpin.checked ? climbShare() : 0.5;
-  const position = MotionPattern.loopPhase(startShare, length);
-  if (elements.pauseSpin.checked && position >= top && position <= 1 - top) return 0.001;
-  const start = startShare * length;
-  const [here, next] = [0, 1].map((loops) => MotionPattern.secondsAtPhase(loops + top, length) - start);
-  return here > 0.01 ? here : next;
 }
 
 function holdSeconds() {
@@ -89,7 +85,6 @@ function restoreSettings() {
   // There used to be one end angle, reached within the middle.
   if (settings.middleElevation === undefined) MotionStorage.restoreControl(elements.middleElevation, settings.endElevation);
   if (!finish.restore(settings, elements.cameraMode.value === "once" ? settings.duration : null)) {
-    document.querySelector("#finishEnding").value = "loop";
     // The rest at the top used to be part of the overall length.
     if (elements.cameraMode.value === "once") elements.duration.value = String(Math.max(1, Number(elements.duration.value) - holdSeconds()));
   }
@@ -129,12 +124,11 @@ function cameraAt(playhead) {
   const end = Number(elements.middleElevation.value);
   const turns = Number(elements.turns.value);
   const duration = Number(elements.duration.value);
-  const position = mode === "once" ? playhead : MotionPattern.loopPhase(playhead, duration);
-  if (mode === "spin") {
-    // Counting the spin back from where it stops leaves the word readable there.
-    const rest = finish.isSlowing() ? MotionPattern.loopPhase(finish.landing() / duration, duration) : 0;
-    return { elevation: end, spin: (position - rest) * turns };
-  }
+  // The one-way camera is done turning when the middle ends. Only its height may
+  // still change after that, so the finish leaves everything before it alone.
+  const seconds = playhead * contentSeconds();
+  const position = mode === "once" ? Math.min(1, seconds / duration) : MotionPattern.loopPhase(playhead, duration);
+  if (mode === "spin") return { elevation: end, spin: position * turns };
 
   const peak = mode === "once" ? 1 : 0.5;
   const climb = climbShare();
@@ -143,9 +137,6 @@ function cameraAt(playhead) {
   const between = (from, to, share) => MotionToolkit.lerp(from, to, (1 - Math.cos(MotionToolkit.clamp(share, 0, 1) * Math.PI)) / 2);
   let elevation = between(start, end, lift);
   if (mode === "once") {
-    // Only the height changes course where the middle ends. The spin is one
-    // motion across both parts, so it still comes to rest upright at the very end.
-    const seconds = playhead * contentSeconds();
     elevation = seconds <= duration ? between(start, end, seconds / duration)
       : between(end, Number(elements.endElevation.value), (seconds - duration) / finalMoveSeconds());
   }
@@ -175,8 +166,7 @@ function render(playhead) {
 
 function draw(playhead) {
   const { width, height } = canvas;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, width, height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   const camera = cameraAt(playhead);
   const solid = renderer?.render({
     width,
@@ -235,8 +225,6 @@ const player = MotionToolkit.createPlayer({
   getDuration: contentSeconds,
   isReady: () => Boolean(renderer && state.mesh),
   render,
-  // Read on every tick: the one-way camera should stop at the top, not restart.
-  get loop() { return elements.cameraMode.value !== "once" && finish.isLoop(); },
   finish,
   onControlChange: saveSettings,
   getFileBase: () => `${characters().join("") || "kanji"}-solid`,
@@ -343,3 +331,12 @@ rebuildMesh();
 updateLabels();
 player.seek(Number(elements.imageTime.value));
 restoreLocalFont(restoredSettings);
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(canvas, elements.outputSize.value, elements.stageDimensions);
+    refreshShape();
+  },
+});

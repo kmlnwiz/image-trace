@@ -74,6 +74,37 @@
     return String(value || fallback).replace(/[\\/:*?"<>|]/g, "").trim() || fallback;
   }
 
+  // Tools paint their background through here, so that a PNG can leave it out.
+  let backgroundHidden = false;
+
+  function paintBackground(context, color) {
+    const { width, height } = context.canvas;
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = "source-over";
+    if (backgroundHidden) context.clearRect(0, 0, width, height);
+    else {
+      context.fillStyle = color;
+      context.fillRect(0, 0, width, height);
+    }
+    context.restore();
+  }
+
+  // Draws and hands the canvas over as a PNG, without the background if
+  // `#transparentPng` is ticked. toBlob keeps the picture it is called on, so the
+  // preview can be put back straight away.
+  function takePng(canvas, render, keepHidden = false) {
+    backgroundHidden = wantsTransparency();
+    render();
+    const blob = new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (backgroundHidden && !keepHidden) {
+      backgroundHidden = false;
+      render();
+    }
+    return blob;
+  }
+
   function supportedMimeType() {
     const types = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
     return types.find((type) => window.MediaRecorder?.isTypeSupported(type)) || "";
@@ -477,7 +508,8 @@
   // `format` is "webm" or "mp4". MP4 needs H.264, which not every browser will
   // encode; when it cannot, the export falls back to WebM rather than failing, and
   // the returned blob says which one it is.
-  async function renderWebm({ canvas, totalFrames, render, onProgress, videoBitsPerSecond, format }) {
+  // `signal` stops it: the promise is then rejected with an AbortError.
+  async function renderWebm({ canvas, totalFrames, render, onProgress, videoBitsPerSecond, format, signal }) {
     const frames = Math.max(2, Math.round(totalFrames));
     const bitrate = videoBitsPerSecond || 12_000_000;
     const wanted = VIDEO_FORMATS[format] ? format : "webm";
@@ -485,15 +517,16 @@
       const codec = await pickVideoCodec(canvas.width, canvas.height, bitrate, attempt);
       if (!codec) continue;
       try {
-        return await encodeWithWebCodecs({ canvas, totalFrames: frames, render, onProgress, bitrate, codec, format: attempt });
+        return await encodeWithWebCodecs({ canvas, totalFrames: frames, render, onProgress, bitrate, codec, format: attempt, signal });
       } catch (error) {
+        if (signal?.aborted) throw error;
         console.warn("WebCodecsでの書き出しに失敗したため別の方式に切り替えます", error);
       }
     }
-    return recordWithMediaRecorder({ canvas, totalFrames: frames, render, onProgress, bitrate });
+    return recordWithMediaRecorder({ canvas, totalFrames: frames, render, onProgress, bitrate, signal });
   }
 
-  async function encodeWithWebCodecs({ canvas, totalFrames, render, onProgress, bitrate, codec, format }) {
+  async function encodeWithWebCodecs({ canvas, totalFrames, render, onProgress, bitrate, codec, format, signal }) {
     const width = canvas.width;
     const height = canvas.height;
     const encoded = [];
@@ -527,6 +560,7 @@
     try {
       for (let frame = 0; frame < totalFrames; frame += 1) {
         if (encoderError) throw encoderError;
+        signal?.throwIfAborted();
         render(frame / (totalFrames - 1));
         const videoFrame = new VideoFrame(canvas, {
           timestamp: Math.round((frame * 1_000_000) / EXPORT_FPS),
@@ -578,7 +612,7 @@
     });
   }
 
-  async function recordWithMediaRecorder({ canvas, totalFrames, render, onProgress, bitrate }) {
+  async function recordWithMediaRecorder({ canvas, totalFrames, render, onProgress, bitrate, signal }) {
     if (!canvas.captureStream || !window.MediaRecorder) {
       throw new Error("このブラウザはWebM書き出しに対応していません");
     }
@@ -617,7 +651,8 @@
           onProgress?.((frame + 1) / totalFrames);
           frame += 1;
         }
-        if (frame < totalFrames) requestAnimationFrame(recordFrame);
+        if (signal?.aborted) resolve();
+        else if (frame < totalFrames) requestAnimationFrame(recordFrame);
         // Hold the last frame for its own display time before closing the file.
         else window.setTimeout(resolve, FRAME_MS);
       }
@@ -627,20 +662,113 @@
     recorder.stop();
     await finished;
     stream.getTracks().forEach((track) => track.stop());
+    signal?.throwIfAborted();
     return new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+  }
+
+  // --- numbered PNGs in a ZIP ------------------------------------------------
+
+  const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? (value >>> 1) ^ 0xEDB88320 : value >>> 1;
+    return value;
+  });
+
+  function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (let index = 0; index < bytes.length; index += 1) crc = crcTable[(crc ^ bytes[index]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // PNGs are compressed already, so the files are stored as they are.
+  function createZip() {
+    const parts = [];
+    const directory = [];
+    let offset = 0;
+    let directorySize = 0;
+    const record = (size, write) => {
+      const bytes = new Uint8Array(size);
+      write(new DataView(bytes.buffer));
+      return bytes;
+    };
+    return {
+      add(name, data) {
+        const label = textEncoder.encode(name);
+        const crc = crc32(data);
+        // The fields both kinds of header share, from the version on. The names are UTF-8.
+        const shared = (view, start) => {
+          view.setUint16(start, 20, true);
+          view.setUint16(start + 2, 0x0800, true);
+          view.setUint16(start + 8, 0x21, true);
+          view.setUint32(start + 10, crc, true);
+          view.setUint32(start + 14, data.length, true);
+          view.setUint32(start + 18, data.length, true);
+          view.setUint16(start + 22, label.length, true);
+        };
+        const header = record(30, (view) => {
+          view.setUint32(0, 0x04034B50, true);
+          shared(view, 4);
+        });
+        const entry = record(46, (view) => {
+          view.setUint32(0, 0x02014B50, true);
+          view.setUint16(4, 20, true);
+          shared(view, 6);
+          view.setUint32(42, offset, true);
+        });
+        // As a Blob the picture may leave the memory of the page.
+        parts.push(header, label, new Blob([data]));
+        directory.push(entry, label);
+        offset += header.length + label.length + data.length;
+        directorySize += entry.length + label.length;
+        if (offset + directorySize > 0xFFFF0000) throw new Error("連番PNGが4GBを超えました。時間かサイズを小さくしてください");
+      },
+      finish() {
+        const count = directory.length / 2;
+        const end = record(22, (view) => {
+          view.setUint32(0, 0x06054B50, true);
+          view.setUint16(8, count, true);
+          view.setUint16(10, count, true);
+          view.setUint32(12, directorySize, true);
+          view.setUint32(16, offset, true);
+        });
+        return new Blob([...parts, ...directory, end], { type: "application/zip" });
+      },
+    };
+  }
+
+  // The same frames as the video, each in a file of its own.
+  async function renderPngSequence({ canvas, totalFrames, render, onProgress, baseName, signal }) {
+    const frames = Math.max(2, Math.round(totalFrames));
+    if (frames > 65535) throw new Error("連番PNGは65,535枚までです。時間を短くしてください");
+    const zip = createZip();
+    const digits = Math.max(4, String(frames).length);
+    try {
+      for (let frame = 0; frame < frames; frame += 1) {
+        signal?.throwIfAborted();
+        const blob = await takePng(canvas, () => render(frame / (frames - 1)), true);
+        if (!blob) throw new Error("PNGを作成できませんでした");
+        zip.add(`${baseName}_${String(frame + 1).padStart(digits, "0")}.png`, new Uint8Array(await blob.arrayBuffer()));
+        onProgress?.((frame + 1) / frames);
+      }
+    } finally {
+      backgroundHidden = false;
+    }
+    return zip.finish();
   }
 
   // The chosen container is a preference of the workshop rather than of one tool,
   // so it is remembered once and every page picks it up.
   const EXPORT_FORMAT_KEY = "motion-lab:export-format:v1";
+  const TRANSPARENT_PNG_KEY = "motion-lab:transparent-png:v1";
+  const EXPORT_FORMATS = [...Object.keys(VIDEO_FORMATS), "png"];
 
   function exportFormat(select) {
     const control = select || document.querySelector("#outputFormat");
     const value = control?.value;
-    if (VIDEO_FORMATS[value]) return value;
+    if (EXPORT_FORMATS.includes(value)) return value;
     try {
       const stored = window.localStorage?.getItem(EXPORT_FORMAT_KEY);
-      if (VIDEO_FORMATS[stored]) return stored;
+      if (EXPORT_FORMATS.includes(stored)) return stored;
     } catch {
       // The tools remain usable when storage is unavailable.
     }
@@ -648,7 +776,7 @@
   }
 
   function rememberExportFormat(value) {
-    if (!VIDEO_FORMATS[value]) return;
+    if (!EXPORT_FORMATS.includes(value)) return;
     try {
       window.localStorage?.setItem(EXPORT_FORMAT_KEY, value);
     } catch {
@@ -662,14 +790,37 @@
     if (!control) return;
     try {
       const stored = window.localStorage?.getItem(EXPORT_FORMAT_KEY);
-      if (VIDEO_FORMATS[stored]) control.value = stored;
+      if (EXPORT_FORMATS.includes(stored)) control.value = stored;
     } catch {
       // The tools remain usable when storage is unavailable.
     }
     control.addEventListener("change", () => rememberExportFormat(control.value));
   }
 
+  function wantsTransparency() {
+    return Boolean(document.querySelector("#transparentPng")?.checked);
+  }
+
+  // Shared by all tools, like the format.
+  function bindTransparentPng() {
+    const control = document.querySelector("#transparentPng");
+    if (!control) return;
+    try {
+      control.checked = window.localStorage?.getItem(TRANSPARENT_PNG_KEY) === "on";
+    } catch {
+      // The tools remain usable when storage is unavailable.
+    }
+    control.addEventListener("change", () => {
+      try {
+        window.localStorage?.setItem(TRANSPARENT_PNG_KEY, control.checked ? "on" : "off");
+      } catch {
+        // The tools remain usable when storage is unavailable.
+      }
+    });
+  }
+
   bindExportFormat();
+  bindTransparentPng();
 
   function createPlayer(options) {
     const canvas = options.canvas;
@@ -706,9 +857,16 @@
       rafId: 0,
       toastTimer: 0,
     };
+    let exportRun = null;
+    let exportStatus = null;
 
     function duration() {
       return finish ? finish.total() : Math.max(0.1, Number(options.getDuration()) || 0.1);
+    }
+
+    // Asked on every tick, as switching the finish on or off changes it.
+    function loops() {
+      return Boolean(finish?.isLoop());
     }
 
     function available() {
@@ -749,7 +907,7 @@
         elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
       }
       if (elements.imageExport) elements.imageExport.disabled = !available() || state.isExporting;
-      if (elements.videoExport) elements.videoExport.disabled = !available() || state.isExporting;
+      if (elements.videoExport) elements.videoExport.disabled = !available();
       if (elements.outputSize) elements.outputSize.disabled = state.isExporting;
       options.onUpdate?.(state.playhead, state);
     }
@@ -769,14 +927,17 @@
       if (!state.isPlaying) return;
       const speed = Number(elements.speed?.value || 1);
       const rawPlayhead = (timestamp - state.startedAt) * speed / (duration() * 1000);
-      state.position = options.loop ? rawPlayhead % 1 : clamp(rawPlayhead, 0, 1);
+      const loop = loops();
+      state.position = loop ? rawPlayhead % 1 : clamp(rawPlayhead, 0, 1);
+      if (loop && rawPlayhead >= 1) {
+        state.startedAt += Math.floor(rawPlayhead) * duration() * 1000 / speed;
+        // Before drawing, so that a tool which changes something for every round
+        // never shows one frame of the old one.
+        options.onLoop?.();
+      }
       render();
       update();
-      if (options.loop) {
-        if (rawPlayhead >= 1) {
-          state.startedAt += Math.floor(rawPlayhead) * duration() * 1000 / speed;
-          options.onLoop?.();
-        }
+      if (loop) {
         state.rafId = requestAnimationFrame(tick);
       } else if (state.position >= 1) {
         state.isPlaying = false;
@@ -825,15 +986,48 @@
       state.isExporting = true;
       stop(false);
       update();
-      if (elements.videoExport?.lastChild) elements.videoExport.lastChild.textContent = " 書き出し中";
-      if (elements.progress) elements.progress.hidden = false;
-      setExportProgress(0);
+      exportRun = new AbortController();
+      exportRun.startedAt = performance.now();
+      exportRun.leftFrom = state.position;
+      document.body.toggleAttribute("data-exporting", true);
+      showExportName();
+      if (elements.progress) {
+        elements.progress.hidden = false;
+        if (!exportStatus) {
+          exportStatus = document.createElement("p");
+          exportStatus.className = "export-status";
+          elements.progress.after(exportStatus);
+        }
+        exportStatus.hidden = false;
+      }
+      showExportProgress(0);
+    }
+
+    // While an export runs the same button stops it.
+    function showExportName() {
+      const label = elements.videoExport?.lastChild;
+      if (!label) return;
+      elements.videoExport.toggleAttribute("data-stop", state.isExporting);
+      if (state.isExporting) label.textContent = " 書き出しを中止";
+      else label.textContent = exportFormat(elements.outputFormat) === "png" ? " 連番PNGを書き出す" : " 動画を書き出す";
+    }
+
+    // The time left is only worth telling once the pace has settled.
+    function showExportProgress(progress) {
+      setExportProgress(progress);
+      if (!exportStatus) return;
+      const elapsed = (performance.now() - exportRun.startedAt) / 1000;
+      const left = Math.ceil(elapsed * (1 - progress) / Math.max(0.001, progress));
+      const time = left >= 60 ? `${Math.floor(left / 60)}分${left % 60}秒` : `${left}秒`;
+      exportStatus.textContent = `${Math.round(progress * 100)}%${elapsed > 1 && progress > 0 ? `・残り約${time}` : ""}`;
     }
 
     function endExport() {
       state.isExporting = false;
-      if (elements.videoExport?.lastChild) elements.videoExport.lastChild.textContent = " 動画を書き出す";
+      document.body.toggleAttribute("data-exporting", false);
+      showExportName();
       if (elements.progress) elements.progress.hidden = true;
+      if (exportStatus) exportStatus.hidden = true;
       update();
     }
 
@@ -848,38 +1042,55 @@
     }
 
     async function exportVideo() {
-      if (!available() || state.isExporting) return;
+      if (state.isExporting) {
+        exportRun.abort();
+        return;
+      }
+      if (!available()) return;
       // Claim the export before the first await so a double click cannot start two runs.
       beginExport();
       const totalFrames = frameCount();
       const wanted = exportFormat(elements.outputFormat);
+      const baseName = safeFileName(options.getFileBase?.(), "motion");
+      const work = {
+        canvas,
+        totalFrames,
+        signal: exportRun.signal,
+        render(playhead) {
+          state.position = playhead;
+          render();
+        },
+        onProgress(progress) {
+          showExportProgress(progress);
+          update();
+        },
+      };
       try {
-        const blob = await renderWebm({
-          canvas,
-          totalFrames,
-          format: wanted,
-          videoBitsPerSecond: options.videoBitsPerSecond,
-          render(playhead) {
-            state.position = playhead;
-            render();
-          },
-          onProgress(progress) {
-            setExportProgress(progress);
-            update();
-          },
-        });
+        if (wanted === "png") {
+          const archive = await renderPngSequence({ ...work, baseName });
+          downloadBlob(archive, `${baseName}.zip`);
+          endExport();
+          render();
+          showToast(`連番PNG ${totalFrames}枚を書き出しました (${(archive.size / 1024 / 1024).toFixed(1)} MB)`);
+          return;
+        }
+        const blob = await renderWebm({ ...work, format: wanted, videoBitsPerSecond: options.videoBitsPerSecond });
         // What came back is what gets written: asking for MP4 on a browser that
         // cannot encode H.264 still produces a file, and the toast says which.
         const made = blob.type.includes("mp4") ? "mp4" : "webm";
-        downloadBlob(blob, `${safeFileName(options.getFileBase?.(), "motion")}.${made}`);
+        downloadBlob(blob, `${baseName}.${made}`);
         endExport();
         const size = `${(blob.size / 1024 / 1024).toFixed(1)} MB`;
         showToast(made === wanted
           ? `${VIDEO_FORMATS[made].label}を書き出しました (${size})`
           : `MP4に対応していないため${VIDEO_FORMATS[made].label}で書き出しました (${size})`);
       } catch (error) {
+        const stopped = exportRun.signal.aborted;
+        if (stopped) state.position = exportRun.leftFrom;
         endExport();
-        showToast(error?.message || "動画を書き出せませんでした");
+        render();
+        if (stopped) showToast("書き出しを中止しました");
+        else showToast(error?.message || "動画を書き出せませんでした");
       }
     }
 
@@ -887,9 +1098,8 @@
       if (!available() || state.isExporting) return;
       stop(false);
       const seconds = state.position * duration();
-      render();
       update();
-      canvas.toBlob((blob) => {
+      takePng(canvas, render).then((blob) => {
         if (!blob) {
           showToast("PNGを作成できませんでした");
           return;
@@ -897,7 +1107,7 @@
         const base = safeFileName(options.getFileBase?.(), "motion");
         downloadBlob(blob, `${base}-${seconds.toFixed(1)}s.png`);
         showToast(`${seconds.toFixed(1)} 秒のPNGを書き出しました`);
-      }, "image/png");
+      });
     }
 
     elements.play?.addEventListener("click", () => state.isPlaying ? stop() : play());
@@ -946,6 +1156,8 @@
     });
     elements.imageExport?.addEventListener("click", exportImage);
     elements.videoExport?.addEventListener("click", exportVideo);
+    elements.outputFormat?.addEventListener("change", showExportName);
+    showExportName();
     window.addEventListener("keydown", (event) => {
       if (event.code === "Space" && !["INPUT", "SELECT", "BUTTON", "TEXTAREA"].includes(document.activeElement.tagName)) {
         event.preventDefault();
@@ -983,7 +1195,9 @@
     downloadBlob,
     renderWebm,
     exportFormat,
-    rememberExportFormat,
+    paintBackground,
+    takePng,
+    hidesBackground: () => backgroundHidden,
     createPlayer,
   };
 })();

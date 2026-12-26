@@ -130,6 +130,7 @@
     // display text does not always change when the value does.
     range.addEventListener("input", pull);
     range.addEventListener("change", pull);
+    window.addEventListener("motion-lab:restored", pull);
     pull();
   }
 
@@ -149,6 +150,7 @@
       const write = () => { output.value = control.value.toUpperCase(); };
       control.addEventListener("input", write);
       control.addEventListener("change", write);
+      window.addEventListener("motion-lab:restored", write);
       write();
     });
   }

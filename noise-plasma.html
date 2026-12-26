@@ -38,29 +38,32 @@
       </section>
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>途中</h2></div>
+          <div class="section-heading"><h2>途中の動き</h2></div>
           <label class="field-row" for="duration"><span>1ループの時間</span><output id="durationValue">8.0 秒</output></label><input id="duration" class="range" type="range" min="0.5" max="90" step="0.5" value="8" />
+          <div id="loopCountControl" hidden><label class="field-row" for="loopCount"><span data-help="途中の動きをこの回数だけくり返してから仕上げに進みます">くり返す回数</span><output id="loopCountValue">1 回</output></label><input id="loopCount" class="range" type="range" min="1" max="10" step="1" value="1" /></div>
           <label class="field-row" for="cycles"><span data-help="1ループの間に同じ動きを繰り返す回数">1ループで巡る回数</span><output id="cyclesValue">1周</output></label><input id="cycles" class="range" type="range" min="1" max="6" step="1" value="1" />
         </section>
         <section class="control-section finish-section">
-          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <div id="finishEndingControl" class="field-row select-row"><label for="finishEnding">終わり方</label><select id="finishEnding"><option value="loop" selected>ループ</option><option value="slow">止まる</option><option value="fade">色で消える</option></select></div>
-          <div id="finishAtControl" hidden><label class="field-row" for="finishAt"><span data-help="途中の動きをどこで抜けるか。100%なら最後まで動いてから">仕上げに入る位置</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" /></div>
-          <div id="finishLoopDetails" hidden>
-            <label class="field-row" for="finishDuration"><span>止まる・消えるまで</span><output id="finishDurationValue">3.0 秒</output></label><input id="finishDuration" class="range" type="range" min="0.5" max="30" step="0.1" value="3" />
-            <div id="finishColorControl" class="field-row color-row" hidden><label for="finishColor">消えたあとの色</label><span class="color-control"><input id="finishColor" type="color" value="#ffffff" /><output>#FFFFFF</output></span></div>
+          <div class="section-heading"><h2>仕上げの動き</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <label class="check-row" for="finishOn"><input id="finishOn" type="checkbox" /><span data-help="オフにすると途中の動きだけになります。回り続ける動きは、継ぎ目のないループになります">仕上げを付ける</span></label>
+          <div id="finishBody" hidden>
+            <div id="finishEndingControl" class="field-row select-row"><label for="finishEnding">終わり方</label><select id="finishEnding"><option value="slow" selected>止まる</option><option value="fade">色で消える</option></select></div>
+            <div id="finishLoopDetails">
+              <label class="field-row" for="finishDuration"><span>止まる・消えるまで</span><output id="finishDurationValue">3.0 秒</output></label><input id="finishDuration" class="range" type="range" min="0.5" max="30" step="0.1" value="3" />
+              <div id="finishColorControl" class="field-row color-row" hidden><label for="finishColor">消えたあとの色</label><span class="color-control"><input id="finishColor" type="color" value="#ffffff" /><output>#FFFFFF</output></span></div>
+            </div>
+            <label class="field-row" for="finishLength"><span data-help="途中の後ろに、この秒数をそのまま足します。動き終わったあとは、そのまま止まります">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0.1" max="90" step="0.1" value="5" />
+            <p id="finishSummary" class="field-hint"></p>
           </div>
-          <div id="finishLengthControl" hidden><label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">0.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="0" /></div>
-          <p id="finishSummary" class="field-hint"></p>
         </section>
 
         <section class="control-section export-section"><div class="section-heading"><h2>出力</h2></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
-          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">4.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="8" step="0.1" value="4" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
+          <div class="field-row select-row"><label for="outputFormat" data-help="連番PNGは毎秒60枚を1つのZIPにまとめます">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option><option value="png">連番PNG</option></select></div><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">4.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="8" step="0.1" value="4" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
       </aside>
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <script src="motion-storage.js"></script>
+    <script src="motion-storage.js"></script><script src="motion-history.js"></script>
     <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-pattern.js"></script><script src="noise-plasma.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

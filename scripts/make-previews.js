@@ -168,14 +168,20 @@ async function film(context, origin, tool) {
   // The rest on the last picture is added below, so the clip itself ends with
   // the motion.
   await page.evaluate((controls) => {
-    if (document.getElementById("finishLength")) controls = { finishLength: "0", ...controls };
-    Object.entries(controls).forEach(([id, value]) => {
+    const set = (id, value) => {
       const control = document.getElementById(id);
       if (!control) throw new Error(`#${id} does not exist`);
-      control.value = value;
+      if (control.type === "checkbox") control.checked = value;
+      else control.value = value;
       control.dispatchEvent(new Event("input", { bubbles: true }));
       control.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    };
+    Object.entries(controls).forEach(([id, value]) => set(id, value));
+    // A finish that only rests is left out; otherwise it lasts as long as it moves.
+    if (!document.getElementById("finishOn")?.checked) return;
+    const needed = Number(document.getElementById("finishLength").dataset.needed);
+    if (needed < 0.1) set("finishOn", false);
+    else set("finishLength", String(Math.ceil(needed * 10) / 10));
   }, scene.controls || {});
   await page.waitForTimeout(500);
 
