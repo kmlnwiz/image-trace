@@ -45,7 +45,12 @@ let player = null;
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
 
 const finish = MotionFinish.createFinish({
-  getLoop: () => ({ length: Number(elements.duration.value) }),
+  // It may only stop with a sentence in the middle, which comes round once a loop.
+  getLoop() {
+    const length = Number(elements.duration.value);
+    const centred = beltDirection() * elements.canvas.width / 2 / textGeometry(conveyorText()).pitch - state.startOffset;
+    return { length, landing: (centred - Math.floor(centred)) * length, period: length };
+  },
   onChange: () => {
     player.update();
     saveSettings();
@@ -96,7 +101,7 @@ function restoreSettings() {
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
   ["direction", "sentenceGap", "fontStyle", "fontSize", "textColor", "cardColor", "beltColor", "backgroundColor", "duration", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
-  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
+  finish.restore(settings);
   state.lastFontStyle = elements.fontStyle.value;
   return settings;
 }
@@ -158,13 +163,11 @@ function textGeometry(text) {
 }
 
 function loopShift(progress, pitch) {
-  const direction = elements.direction.value === "right" ? 1 : -1;
-  // When the belt stops, the start is chosen backwards from the end so that a
-  // sentence comes to rest in the middle of the picture.
-  const start = finish.isSlowing()
-    ? direction * elements.canvas.width / 2 / pitch - finish.landing() / Number(elements.duration.value)
-    : state.startOffset;
-  return direction * (start + progress) * pitch;
+  return beltDirection() * (state.startOffset + progress) * pitch;
+}
+
+function beltDirection() {
+  return elements.direction.value === "right" ? 1 : -1;
 }
 
 function drawBackground() {
@@ -323,7 +326,6 @@ player = MotionToolkit.createPlayer({
   isReady: () => Boolean(conveyorText().trim()),
   render,
   finish,
-  get loop() { return finish.isLoop(); },
   onUpdate: updateLabels,
   onControlChange: saveSettings,
   getFileBase: () => `${conveyorText() || "word"}-conveyor-loop`,

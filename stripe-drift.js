@@ -27,7 +27,7 @@ let player = null;
 const SETTING_CONTROLS = ["count", "duty", "angle", "emboss", "embossAngle", "amplitude", "waveCount", "lineShift", "colorCount", "arrangement", "backgroundColor", "direction", "cycles", "duration", "previewSpeed", "imageTime", "outputSize"];
 
 const finish = MotionFinish.createFinish({
-  getLoop: () => ({ length: Number(elements.duration.value) }),
+  getLoop: () => ({ length: Number(elements.duration.value), framed: true }),
   onChange: () => refresh(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
@@ -42,7 +42,7 @@ function saveSettings() {
 function restoreSettings() {
   const settings = MotionStorage.read(STRIPE_DRIFT_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
-  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
+  finish.restore(settings);
   if (["stripe", "rings", "wave"].includes(settings.pattern)) state.pattern = settings.pattern;
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -257,7 +257,6 @@ player = MotionToolkit.createPlayer({
   onControlChange: saveSettings,
   finish,
   getFileBase: () => "stripe-drift",
-  get loop() { return finish.isLoop(); },
 });
 
 function refresh() {

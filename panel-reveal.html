@@ -50,7 +50,7 @@ TYPE PANEL 1</textarea>
 
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="復帰順と出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>途中</h2></div>
+          <div class="section-heading"><h2>途中の動き</h2></div>
           <div class="field-row select-row"><label for="orderMode">順番</label><select id="orderMode"><option value="type" selected>文字種ごと</option><option value="specified">指定</option><option value="random">ランダム</option></select></div>
           <div id="specifiedOrderEditor" class="order-picker" hidden>
             <div class="order-picker-heading"><strong>パネルを順番に選択</strong><output id="specifiedCount">0 / 0</output></div>
@@ -61,15 +61,20 @@ TYPE PANEL 1</textarea>
           <label class="field-row" for="flipDuration"><span>1枚の反転時間</span><output id="flipDurationValue">0.8 秒</output></label><input id="flipDuration" class="range" type="range" min="0.2" max="3" step="0.1" value="0.8" />
           <label class="field-row" for="startInterval"><span>めくり始める間隔</span><output id="startIntervalValue">1.10 秒</output></label><input id="startInterval" class="range" type="range" min="0" max="5" step="0.01" value="1.1" />
           <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="linear">一定</option><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option></select></div>
+          <label class="field-row" for="finishAt"><span data-help="100%未満にすると途中で切り上げ、残りは「仕上げ」で完成させます">途中で進める割合</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" />
         </section>
 
         <section class="control-section finish-section">
-          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <div class="field-row select-row"><label for="finishStyle" data-help="「残りを一度に」は、まだ動いていない分を同時に動かします">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
-          <label class="field-row" for="finishAt"><span data-help="ここまでが「途中」。残りの動きは「仕上げ」で完成させます">仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
-          <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
-          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
-          <p id="finishSummary" class="field-hint"></p>
+          <div class="section-heading"><h2>仕上げの動き</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <label class="check-row" for="finishOn"><input id="finishOn" type="checkbox" checked /><span data-help="オフにすると途中の動きだけになります。回り続ける動きは、継ぎ目のないループになります">仕上げを付ける</span></label>
+          <div id="finishBody">
+            <div id="finishRest">
+              <div class="field-row select-row"><label for="finishStyle" data-help="「残りを一度に」は、まだ動いていない分を同時に動かします">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+              <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+            </div>
+            <label class="field-row" for="finishLength"><span data-help="途中の後ろに、この秒数をそのまま足します。動き終わったあとは、そのまま止まります">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0.1" max="90" step="0.1" value="5" />
+            <p id="finishSummary" class="field-hint"></p>
+          </div>
         </section>
 
         <section class="control-section export-section">

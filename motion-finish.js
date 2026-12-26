@@ -1,13 +1,16 @@
 (() => {
   "use strict";
 
-  // A clip has two parts: the middle, which keeps going the way the tool set it
-  // up, and the finish, which leaves that pattern and heads for the last picture.
+  // A clip has two parts: the middle, which is the tool's own motion, and an
+  // optional finish of exactly `#finishLength` seconds joined on behind it. Nothing
+  // set for the finish may change the middle. With the finish off the clip is the
+  // middle alone, and motion that keeps going then joins itself as a loop.
   // Tools keep drawing in their own seconds ("content time"); this module owns
   // the finish controls and turns seconds of the clip into content time.
-  const CONTROL_IDS = ["finishStyle", "finishMode", "finishAt", "finishSpeed", "finishEnding", "finishDuration", "finishColor", "finishLength"];
+  const CONTROL_IDS = ["finishOn", "finishStyle", "finishMode", "finishAt", "finishSpeed", "finishEnding", "finishDuration", "finishColor", "finishLength"];
   const MIN_TOTAL = 0.5;
   const RAMP_SECONDS = 0.4;
+  const EXPORT_FPS = 60;
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const seconds = (value) => `${value.toFixed(1)} 秒`;
@@ -39,26 +42,48 @@
     return high;
   }
 
-  // `#finishAt` is where the middle is left, as a share of the content. Whatever
-  // is still missing from there is brought to its last state by the finish.
+  // Braking from steady motion to a standstill, all measured in seconds of that
+  // steady motion: `local` seconds in, how much of `distance` has been covered.
+  // It leaves at exactly the speed the motion already had.
+  function brake(local, distance, time) {
+    if (time <= 0) return distance;
+    const u = clamp(local / time, 0, 1);
+    return time * u * (1 - u) ** 2 + distance * u * u * (3 - 2 * u);
+  }
+
+  // Where to come to rest when that is only right at `first`, and again every
+  // `period`. Nearer than a third of the braking time would mean turning back.
+  function brakeDistance(first, period, time) {
+    return first + Math.max(0, Math.ceil((time / 3 - first) / period - 1e-6)) * period;
+  }
+
+  // Long enough for the next right place to come up without rushing to it.
+  const brakeTime = (period, max = 2) => clamp(period * 1.5, Math.min(1.1, max), max);
+
+  // `#finishAt` belongs to the middle: how far it takes the content. Whatever is
+  // still missing from there is brought to its last state by the finish.
   // One of these describes the content:
   //   getPieces() -> { ranks, interval, moveTime }  things that land one by one
-  //   getLoop(startShare) -> { length, landing? }  a seamless loop, left at that share
-  //   getPlan()   -> { end, finishStart?, continues?, fit? }  anything else
+  //   getLoop()   -> { length, landing?, period?, framed? }  a seamless loop; if it may only
+  //                  rest in certain places, the seconds from its end to the first
+  //                  of them and from each to the next. framed: it leaves out the
+  //                  repeated last frame itself, through MotionPattern.loopPhase
+  //   getPlan()   -> { end, finishStart?, continues?, loops?, idle? }  anything else.
+  //                  loops: the middle joins itself. idle: there is nothing to finish
   // getPlan may return null to fall back to getLoop.
   function createFinish(options) {
     const controls = {};
     CONTROL_IDS.forEach((id) => { controls[id] = document.querySelector(`#${id}`); });
     const outputs = {
       at: document.querySelector("#finishAtValue"),
-      atControl: document.querySelector("#finishAtControl"),
       speed: document.querySelector("#finishSpeedValue"),
       duration: document.querySelector("#finishDurationValue"),
       length: document.querySelector("#finishLengthValue"),
       summary: document.querySelector("#finishSummary"),
+      body: document.querySelector("#finishBody"),
+      rest: document.querySelector("#finishRest"),
       ending: document.querySelector("#finishEndingControl"),
       details: document.querySelector("#finishLoopDetails"),
-      lengthControl: document.querySelector("#finishLengthControl"),
       colorControl: document.querySelector("#finishColorControl"),
       preview: document.querySelector("#finishPreview"),
     };
@@ -70,101 +95,109 @@
 
     const number = (name, fallback) => (controls[name] ? Number(controls[name].value) : fallback);
 
+    const share = () => number("finishAt", 100) / 100;
+
     function piecesPlan() {
       const { ranks, interval, moveTime } = options.getPieces();
       if (!ranks.length) return { end: 0, finishStart: 0, empty: true };
-      const last = Math.max(...ranks);
-      const first = clamp(Math.round((last + 1) * number("finishAt", 0) / 100), 0, last);
+      const last = Math.max(...ranks) * interval;
+      const finishStart = (last + moveTime) * share();
       const together = controls.finishStyle?.value === "together";
       return {
-        end: (together ? first : last) * interval + moveTime,
-        finishStart: first * interval,
-        delay: (rank) => interval * (together ? Math.min(rank, first) : rank),
+        end: (together ? Math.min(last, finishStart) : last) + moveTime,
+        finishStart,
+        delay: (rank) => (together ? Math.min(rank * interval, finishStart) : rank * interval),
       };
     }
 
     function loopPlan() {
-      const share = number("finishAt", 100) / 100;
-      const { length, landing } = options.getLoop(share);
-      const start = length * share;
+      const { length, landing, period, framed } = options.getLoop();
       const ending = controls.finishEnding.value;
-      if (ending === "loop") return { ending, end: length, finishStart: length, finish: 0, hold: 0, continues: true };
-      let finish = number("finishDuration", 2);
-      const distance = landing ?? finish / 2;
-      // Slower than this and the curve would overshoot the landing and come back.
-      if (ending === "slow") finish = Math.min(finish, distance * 3);
-      return { ending, end: start + finish, finishStart: start, finish, distance, continues: true };
+      const available = number("finishLength", 0);
+      let finish = Math.min(number("finishDuration", 2), available);
+      let distance = finish / 2;
+      if (ending === "slow" && landing !== undefined) {
+        distance = brakeDistance(landing, period, finish);
+        // Covering more than it would have at full speed looks like a push.
+        finish = Math.min(available, Math.max(finish, distance));
+      }
+      return { ending, end: length + finish, finishStart: length, finish, distance, continues: true, loops: true, framed };
     }
 
     function plan() {
       const next = options.getPieces ? piecesPlan() : { ...options.getPlan?.() ?? loopPlan() };
-      next.finishStart ??= next.end * number("finishAt", 100) / 100;
-      const length = Math.max(0, next.end - next.finishStart);
-      const speed = number("finishSpeed", 100) / 100;
-      next.ramp = Math.max(0.001, Math.min(RAMP_SECONDS, length / 2));
-      if (legacyTotal !== null && !next.empty && controls.finishLength) {
-        controls.finishLength.value = String(Math.round(clamp(legacyTotal - next.finishStart, 0, 90) * 10) / 10);
+      next.finishStart ??= next.end * share();
+      if (legacyTotal !== null && !next.empty) {
+        const rest = Math.round((legacyTotal - next.finishStart) * 10) / 10;
+        if (rest > 0) controls.finishLength.value = String(Math.min(90, rest));
+        else controls.finishOn.checked = false;
         legacyTotal = null;
       }
-      next.speed = length > 0.01 ? speed : 1;
-      // Leaving early means more is missing, so it hurries as much as it takes to be
-      // complete within the finish. A finish of zero takes the time it needs.
-      const available = number("finishLength", 0);
-      if ((controls.finishSpeed || next.fit) && available > 0 && warpedLength(length, next.speed, next.ramp) > available) {
+      // Clips are filmed with both ends included, so a loop has to end one frame
+      // short of its beginning. It is paced the same with a finish behind it.
+      // `framed` loops see to that themselves.
+      const frames = Math.max(2, Math.round(next.finishStart * EXPORT_FPS));
+      next.pace = next.loops && !next.framed ? (frames - 1) / frames : 1;
+      next.leftAt = next.finishStart * next.pace;
+      const length = Math.max(0, next.end - next.leftAt);
+      next.on = controls.finishOn.checked && !next.idle;
+      next.ramp = Math.max(0.001, Math.min(RAMP_SECONDS, length / 2));
+      next.speed = length > 0.01 ? number("finishSpeed", 100) / 100 : 1;
+      next.needed = next.finish ?? warpedLength(length, next.speed, next.ramp);
+      // The finish is as long as it was set to be, so motion that would take
+      // longer hurries as much as it must.
+      const available = next.on ? number("finishLength", 0) : 0;
+      if (next.on && next.finish === undefined && next.needed > available) {
         next.speed = speedToFit(length, available, next.ramp);
       }
-      next.finish ??= warpedLength(length, next.speed, next.ramp);
-      // Rests on the last picture for whatever remains of the finish.
-      next.hold ??= Math.max(0, number("finishLength", 0) - next.finish);
-      next.total = Math.max(MIN_TOTAL, next.finishStart + next.finish + next.hold);
+      next.total = Math.max(MIN_TOTAL, next.finishStart + available);
       current = next;
       return next;
     }
 
     // Content time shown at `time` seconds into the clip.
     function contentAt(time) {
-      const { ending, end, finishStart, finish, speed, ramp, distance, continues } = plan();
-      if (time <= finishStart || ending === "loop" || ending === "fade") return continues ? time : Math.min(time, end);
+      const { on, pace, leftAt, ending, end, finishStart, finish, speed, ramp, distance, continues } = plan();
       const local = time - finishStart;
-      if (ending === "slow") {
-        // Leaves at the loop's own speed and arrives at `distance` standing still.
-        const u = clamp(local / finish, 0, 1);
-        return finishStart + finish * u * (1 - u) ** 2 + distance * u * u * (3 - 2 * u);
-      }
-      const content = finishStart + warped(local, speed, ramp);
+      if (local <= 0 || !on) return Math.min(time, finishStart) * pace;
+      if (ending === "fade") return leftAt + local;
+      if (ending === "slow") return leftAt + brake(local, distance + finishStart - leftAt, finish);
+      const content = leftAt + warped(local, speed, ramp);
       return continues ? content : Math.min(content, end);
     }
 
-    function describe({ finishStart, finish, hold, speed }) {
-      const text = `途中 ${seconds(finishStart)} → 仕上げ ${seconds(finish + hold)}`;
+    function describe({ finishStart, total, speed, needed }) {
+      const text = `途中 ${seconds(finishStart)} ＋ 仕上げ ${seconds(total - finishStart)}`;
       // Otherwise the speed slider would seem to do nothing while it is overruled.
-      const hurried = controls.finishSpeed && speed > number("finishSpeed", 100) / 100 + 0.01;
+      const hurried = speed > number("finishSpeed", 100) / 100 + 0.02;
       return hurried ? `${text}（長さに合わせて速さ${Math.round(speed * 100)}%）` : text;
     }
 
     function update() {
       const next = plan();
       if (outputs.at) outputs.at.value = `${controls.finishAt.value}%`;
-      if (outputs.atControl) outputs.atControl.hidden = next.ending === "loop";
       if (outputs.speed) outputs.speed.value = `${controls.finishSpeed.value}%`;
       if (outputs.duration) outputs.duration.value = seconds(number("finishDuration", 0));
       if (outputs.length) outputs.length.value = seconds(number("finishLength", 0));
+      // The switch shows what was chosen; its options go only when it is off.
+      outputs.body.hidden = !controls.finishOn.checked;
+      outputs.preview.hidden = !next.on;
+      if (outputs.rest) outputs.rest.hidden = next.end - next.finishStart < 0.01;
       if (outputs.ending) outputs.ending.hidden = !next.ending;
-      if (outputs.details) outputs.details.hidden = !next.ending || next.ending === "loop";
-      if (outputs.lengthControl) outputs.lengthControl.hidden = next.ending === "loop";
+      if (outputs.details) outputs.details.hidden = !next.ending;
       if (outputs.colorControl) outputs.colorControl.hidden = next.ending !== "fade";
-      if (outputs.preview) outputs.preview.hidden = next.ending === "loop";
-      if (outputs.summary) outputs.summary.hidden = next.ending === "loop";
-      const text = describe(next);
-      if (outputs.summary && outputs.summary.textContent !== text) outputs.summary.textContent = text;
+      // Read by scripts/make-previews.js, which films the motion without the rest.
+      controls.finishLength.dataset.needed = String(next.needed);
+      const text = next.on ? describe(next) : "";
+      if (outputs.summary.textContent !== text) outputs.summary.textContent = text;
       return next;
     }
 
     // Covers the picture with the finish colour. Loop tools call it last.
     function paint(context, contentSeconds) {
-      const { ending, finishStart, finish } = plan();
-      if (ending !== "fade" || contentSeconds <= finishStart) return;
-      const amount = clamp((contentSeconds - finishStart) / Math.max(0.001, finish), 0, 1);
+      const { on, ending, leftAt, finish } = plan();
+      if (!on || ending !== "fade" || contentSeconds <= leftAt) return;
+      const amount = clamp((contentSeconds - leftAt) / Math.max(0.001, finish), 0, 1);
       context.save();
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.globalCompositeOperation = "source-over";
@@ -176,7 +209,7 @@
 
     function values() {
       const saved = {};
-      CONTROL_IDS.forEach((id) => { if (controls[id]) saved[id] = controls[id].value; });
+      CONTROL_IDS.forEach((id) => { if (controls[id]) saved[id] = id === "finishOn" ? controls[id].checked : controls[id].value; });
       if (legacyTotal !== null) saved.legacyTotal = legacyTotal;
       return saved;
     }
@@ -185,25 +218,44 @@
     function restore(settings, oldTotal = null) {
       const saved = settings?.finish;
       if (saved && typeof saved === "object") {
-        CONTROL_IDS.forEach((id) => { if (controls[id]) MotionStorage.restoreControl(controls[id], saved[id]); });
-        // Used to be the share that was left rather than the share that had passed.
-        if (saved.finishAt === undefined && saved.finishShare !== undefined && controls.finishAt) controls.finishAt.value = String(100 - Number(saved.finishShare));
+        CONTROL_IDS.slice(1).forEach((id) => { if (controls[id]) MotionStorage.restoreControl(controls[id], saved[id]); });
+        if (typeof saved.finishOn === "boolean") controls.finishOn.checked = saved.finishOn;
+        else restoreWithoutSwitch(saved);
         if (Number.isFinite(saved.legacyTotal)) legacyTotal = saved.legacyTotal;
         return true;
       }
       if (settings && oldTotal !== null && Number.isFinite(Number(oldTotal))) legacyTotal = Number(oldTotal);
+      else if (settings) controls.finishOn.checked = false;
       return false;
+    }
+
+    // The finish used to be always there: "loop" was one of its endings, a length
+    // of zero meant as long as it takes, and it cut the middle short at 70 percent
+    // unless told otherwise.
+    function restoreWithoutSwitch(saved) {
+      if (controls.finishAt) {
+        const old = Number(saved.finishAt ?? (saved.finishShare === undefined ? 70 : 100 - saved.finishShare));
+        controls.finishAt.value = old === 70 ? "100" : String(old);
+      }
+      const length = Number(saved.finishLength) || 0;
+      if (saved.finishEnding) {
+        controls.finishOn.checked = saved.finishEnding !== "loop";
+        controls.finishLength.value = String(Math.max(length, Number(saved.finishDuration) || 0) || controls.finishLength.defaultValue);
+      } else if (!length) {
+        controls.finishLength.value = controls.finishLength.defaultValue;
+        controls.finishOn.checked = !controls.finishAt || controls.finishAt.value !== "100";
+      }
     }
 
     function handleChange() {
       options.onChange();
       const next = plan();
-      if (next.ending !== "loop") options.seek(next.finishStart, false);
+      options.seek(next.on ? next.finishStart : 0, false);
     }
     Object.values(controls).forEach((control) => {
-      control?.addEventListener(control.tagName === "SELECT" ? "change" : "input", handleChange);
+      control?.addEventListener(control.tagName === "SELECT" || control.type === "checkbox" ? "change" : "input", handleChange);
     });
-    outputs.preview?.addEventListener("click", () => options.seek(plan().finishStart, true));
+    outputs.preview.addEventListener("click", () => options.seek(plan().finishStart, true));
 
     return {
       update,
@@ -214,17 +266,14 @@
       mode: () => controls.finishMode?.value,
       duration: () => number("finishDuration", 0),
       total: () => plan().total,
-      // Content time at which a slowing loop comes to rest.
-      landing: () => { const { finishStart, distance = 0 } = plan(); return finishStart + distance; },
       end: () => Math.max(0.001, plan().end),
       // Uses the plan measured by the last update, so drawing many pieces does not
       // rank all of them again for each one.
       delay: (rank) => (current?.delay ? current : plan()).delay?.(rank) ?? 0,
-      isLoop: () => plan().ending === "loop",
-      isSlowing: () => plan().ending === "slow",
-      plan,
+      // Whether the clip, as it is set up now, runs on into its own beginning.
+      isLoop: () => { const { on, loops } = plan(); return !on && Boolean(loops); },
     };
   }
 
-  window.MotionFinish = { createFinish };
+  window.MotionFinish = { createFinish, brake, brakeDistance, brakeTime };
 })();

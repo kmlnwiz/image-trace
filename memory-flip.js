@@ -173,8 +173,8 @@ function syncMatchPairLimit() {
   if (Number(elements.matchPairCount.value) > maximum) elements.matchPairCount.value = String(maximum);
 }
 
-// Finishing early leaves room for fewer pairs. The chosen number is kept, so it
-// comes back when the finish is moved later again.
+// A short middle leaves room for fewer pairs. The chosen number is kept, so it
+// comes back when the middle is made longer again.
 function matchedPairCount() {
   return MotionToolkit.clamp(
     Number(elements.matchPairCount.value) || 0,
@@ -764,7 +764,7 @@ function updateStatus(seconds) {
   }
   const targetMatches = matchedPairCount();
   const collected = collectedPairs(seconds);
-  if (seconds >= state.allRevealAt) {
+  if (seconds > state.allRevealAt) {
     elements.stageStatus.textContent = `すべて表示 · ${collected} / ${targetMatches}組を回収`;
     return;
   }

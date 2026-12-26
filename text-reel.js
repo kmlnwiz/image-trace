@@ -74,10 +74,9 @@ const state = {
 
 const finish = MotionFinish.createFinish({
   getPlan() {
-    const stops = settledStops();
-    if (!stops.length) return { end: Number(elements.spinDuration.value), finishStart: Number(elements.spinDuration.value), empty: !state.columns.length, continues: true };
+    const finishStart = middleSeconds();
     // A column set to loop keeps turning, even while the others are held.
-    return { end: Math.max(...stops), finishStart: Math.min(...stops), continues: true };
+    return { end: finishStart + brakeSeconds() + stopSpread(), finishStart, continues: true, loops: true, idle: !settledStops().length, empty: !state.columns.length };
   },
   onChange() {
     saveSettings();
@@ -94,12 +93,21 @@ function settledStops() {
   return state.stopTimes.filter((_, index) => state.settleColumns[index]);
 }
 
+// Every column turns until the first of them starts to stop.
+function middleSeconds() {
+  return Math.min(...settledStops(), ...(settledStops().length ? [] : [Number(elements.spinDuration.value)]));
+}
+
+function stopSpread() {
+  const stops = settledStops();
+  return stops.length ? Math.max(...stops) - Math.min(...stops) : 0;
+}
+
 function defaultStop(index) {
   return Math.min(MAX_STOP_SECONDS, Number(elements.spinDuration.value) + index * Number(elements.stopInterval.value));
 }
 
 function restartWithNewStops() {
-  state.columns.forEach((_, index) => ensureStartReachable(index));
   state.playhead = 0;
   rebuildColumnControls();
   stopPlayback();
@@ -209,7 +217,6 @@ function rebuildColumns(nextColumns, preserve = true) {
       ? previousRandomDirections[index]
       : randomDirection()
   ));
-  state.columns.forEach((_, index) => ensureStartReachable(index));
   rebuildColumnControls();
 }
 
@@ -325,7 +332,7 @@ function rebuildColumnControls() {
     timeInput.max = String(MAX_STOP_SECONDS);
     timeInput.step = "0.1";
     timeInput.value = Number(state.stopTimes[index]).toFixed(1);
-    timeInput.setAttribute("aria-label", `${index + 1}列目の確定時刻`);
+    timeInput.setAttribute("aria-label", `${index + 1}列目が止まり始める時刻`);
     timeControl.append(timeInput, " 秒");
     const motionSelect = createSelect(
       [["instant", "即停止"], ["smooth", "なめらか"], ["bounce", "少し弾む"]],
@@ -339,7 +346,7 @@ function rebuildColumnControls() {
       createSetting("方向", directionSelect),
       createSetting("速度", speedControl),
       createSetting("確定文字", targetSelect),
-      createSetting("確定時刻", timeControl),
+      createSetting("止まり始め", timeControl),
       createSetting("停止動作", motionSelect),
     );
     wrapper.append(head, settings);
@@ -364,42 +371,35 @@ function rebuildColumnControls() {
       state.columns[index] = characters;
       state.targetRows[index] = clamp(state.targetRows[index] || 0, 0, characters.length - 1);
       state.startRows[index] = randomStart(characters.length);
-      ensureStartReachable(index);
       rebuildColumnControls();
       resetColumnPlayback();
     });
     checkbox.addEventListener("change", () => {
       state.settleColumns[index] = checkbox.checked;
-      ensureStartReachable(index);
       updateDisabled();
       resetColumnPlayback();
     });
     directionSelect.addEventListener("change", () => {
       state.columnDirections[index] = directionSelect.value;
       if (directionSelect.value === "random") state.randomDirections[index] = randomDirection();
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     speedInput.addEventListener("change", () => {
       state.columnSpeeds[index] = clamp(Number(speedInput.value) || 0.5, 0.5, 15);
       speedInput.value = state.columnSpeeds[index].toFixed(1);
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     targetSelect.addEventListener("change", () => {
       state.targetRows[index] = Number(targetSelect.value);
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     timeInput.addEventListener("change", () => {
       state.stopTimes[index] = clamp(Number(timeInput.value) || 0.1, 0.1, MAX_STOP_SECONDS);
       timeInput.value = state.stopTimes[index].toFixed(1);
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     motionSelect.addEventListener("change", () => {
       state.stopMotions[index] = motionSelect.value;
-      ensureStartReachable(index);
       resetColumnPlayback();
     });
     removeButton.addEventListener("click", () => removeColumn(index));
@@ -440,7 +440,6 @@ function addColumn() {
   state.stopTimes.push(defaultStop(index));
   state.stopMotions.push("smooth");
   state.randomDirections.push(randomDirection());
-  ensureStartReachable(index);
   rebuildColumnControls();
   resetColumnPlayback();
   showToast(`${index + 1}列目を追加しました`);
@@ -452,128 +451,49 @@ function syncTimingLimits() {
   elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
 }
 
-function orientedDistance(index, startRow = state.startRows[index]) {
-  const rowCount = state.columns[index]?.length || 1;
-  const target = clamp(state.targetRows[index] || 0, 0, rowCount - 1);
-  return directionForIndex(index) > 0
-    ? modulo(target - startRow, rowCount)
-    : modulo(startRow - target, rowCount);
+// Rows a column passes each second. Nudged so that the middle holds whole rounds
+// of the reel: that is what lets it run on for ever without a seam.
+function cruiseSpeed(index) {
+  const rounds = (Number(state.columnSpeeds[index]) || 0.5) * middleSeconds() / state.columns[index].length;
+  return Math.max(1, Math.round(rounds)) * state.columns[index].length / middleSeconds();
 }
 
-function stopMotionDurations(index) {
-  const stopTime = clamp(Number(state.stopTimes[index]) || 0.1, 0.1, MAX_STOP_SECONDS);
-  if (state.stopMotions[index] === "bounce") {
-    return {
-      preferred: Math.min(1.45, stopTime),
-      minimum: Math.min(0.85, stopTime),
-    };
-  }
-  if (state.stopMotions[index] === "smooth") {
-    return {
-      preferred: Math.min(1.1, stopTime),
-      minimum: Math.min(0.55, stopTime),
-    };
-  }
-  return { preferred: 0, minimum: 0 };
+// From starting to stop until standing still. All columns share it, which keeps
+// their stops as far apart as they were set.
+function brakeSeconds() {
+  const gentle = state.columns.flatMap((column, index) => (
+    state.settleColumns[index] && state.stopMotions[index] !== "instant" ? [MotionFinish.brakeTime(column.length / cruiseSpeed(index), 2.5)] : []
+  ));
+  return Math.max(0, ...gentle);
 }
 
-function ensureStartReachable(index) {
-  if (!state.settleColumns[index] || state.stopMotions[index] === "instant") return;
-  const rowCount = state.columns[index]?.length || 1;
-  const speed = Number(state.columnSpeeds[index] || 0.5);
-  const stopTime = Number(state.stopTimes[index] || 0.1);
-  const availableDistance = speed * stopTime;
-  const durations = stopMotionDurations(index);
-  const baseDistance = orientedDistance(index);
-  const minimumDistance = availableDistance / 2;
-  const maximumDistance = speed * (stopTime - durations.minimum / 2);
-  const firstCycle = Math.max(0, Math.ceil((minimumDistance - baseDistance - 0.000001) / rowCount));
-  const lastCycle = Math.floor((maximumDistance - baseDistance + 0.000001) / rowCount);
-  if (firstCycle <= lastCycle) return;
-
-  const target = clamp(state.targetRows[index] || 0, 0, rowCount - 1);
-  const direction = directionForIndex(index);
-  const distance = speed * (stopTime - durations.preferred / 2);
-  state.startRows[index] = modulo(target - direction * distance, rowCount);
-}
-
-function motionPlan(index) {
-  const rowCount = state.columns[index]?.length || 1;
-  const speed = clamp(Number(state.columnSpeeds[index]) || 0.5, 0.5, 15);
-  const stopTime = clamp(Number(state.stopTimes[index]) || 0.1, 0.1, MAX_STOP_SECONDS);
-  const baseDistance = orientedDistance(index);
-  const motion = state.stopMotions[index] || "smooth";
-  const availableDistance = speed * stopTime;
-  if (motion === "instant") {
-    const cycles = Math.max(0, Math.floor((availableDistance - baseDistance) / rowCount));
-    return {
-      speed,
-      stopTime,
-      totalDistance: baseDistance + cycles * rowCount,
-      slowDistance: 0,
-      slowDuration: 0,
-      cruiseDistance: availableDistance,
-      cruiseDuration: stopTime,
-      startTime: 0,
-      slowStart: stopTime,
-      motion,
-    };
-  }
-
-  const durations = stopMotionDurations(index);
-  const desiredDistance = speed * (stopTime - durations.preferred / 2);
-  const minimumDistance = availableDistance / 2;
-  const maximumDistance = speed * (stopTime - durations.minimum / 2);
-  const firstCycle = Math.max(0, Math.ceil((minimumDistance - baseDistance - 0.000001) / rowCount));
-  const lastCycle = Math.max(firstCycle, Math.floor((maximumDistance - baseDistance + 0.000001) / rowCount));
-  const idealCycle = Math.round((desiredDistance - baseDistance) / rowCount);
-  const cycles = clamp(idealCycle, firstCycle, lastCycle);
-  const totalDistance = baseDistance + cycles * rowCount;
-  const slowDuration = clamp(2 * (stopTime - totalDistance / speed), 0, stopTime);
-  const slowDistance = speed * slowDuration / 2;
-  const cruiseDistance = Math.max(0, totalDistance - slowDistance);
-  const cruiseDuration = cruiseDistance / speed;
-  return {
-    speed,
-    stopTime,
-    totalDistance,
-    slowDistance,
-    slowDuration,
-    cruiseDistance,
-    cruiseDuration,
-    startTime: 0,
-    slowStart: cruiseDuration,
-    motion,
-  };
+function stoppedAt(index) {
+  return Number(state.stopTimes[index]) + brakeSeconds();
 }
 
 function positionAt(index, time) {
-  const column = state.columns[index];
   const direction = directionForIndex(index);
   const start = state.startRows[index] || 0;
-  const speed = clamp(Number(state.columnSpeeds[index]) || 0.5, 0.5, 15);
-  if (!state.settleColumns[index]) return start + direction * speed * time;
+  const speed = cruiseSpeed(index);
+  const stopTime = Number(state.stopTimes[index]);
+  const instant = state.stopMotions[index] === "instant";
+  if (!state.settleColumns[index] || time < (instant ? stoppedAt(index) : stopTime)) return start + direction * speed * time;
 
-  const plan = motionPlan(index);
-  if (time >= plan.stopTime) return start + direction * plan.totalDistance;
-  if (plan.motion === "instant") return start + direction * speed * time;
-  if (!plan.slowDuration || time <= plan.slowStart) {
-    return start + direction * speed * time;
-  }
-
-  const progress = clamp((time - plan.slowStart) / plan.slowDuration, 0, 1);
-  const eased = 2 * progress - progress * progress;
-  const bounceOffset = plan.motion === "bounce"
-    ? (plan.slowDistance * 0.13 + clamp(0.14 + plan.speed * 0.004, 0.15, 0.2))
-      * Math.pow(Math.sin(Math.PI * progress), 2)
+  if (instant) return clamp(state.targetRows[index] || 0, 0, state.columns[index].length - 1);
+  const rowCount = state.columns[index].length;
+  const left = start + direction * speed * stopTime;
+  const missing = modulo(direction * ((state.targetRows[index] || 0) - left), rowCount);
+  const duration = brakeSeconds();
+  const distance = MotionFinish.brakeDistance(missing / speed, rowCount / speed, duration);
+  const progress = clamp((time - stopTime) / duration, 0, 1);
+  const bounce = state.stopMotions[index] === "bounce"
+    ? (Math.min(1, distance * speed * 0.13) + clamp(0.14 + speed * 0.004, 0.15, 0.2)) * Math.sin(Math.PI * progress) ** 2
     : 0;
-  const distance = plan.cruiseDistance + plan.slowDistance * eased + bounceOffset;
-  return start + direction * distance;
+  return left + direction * (speed * MotionFinish.brake(time - stopTime, distance, duration) + bounce);
 }
 
 function hasStopped(index, time) {
-  return state.settleColumns[index]
-    && time >= Number(state.stopTimes[index]);
+  return state.settleColumns[index] && time >= stoppedAt(index);
 }
 
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
@@ -779,7 +699,7 @@ function updateUI() {
   syncTimingLimits();
   const duration = finish.total();
   const seconds = finish.contentAt(state.playhead * duration);
-  const settledCount = state.stopTimes.filter((time, index) => state.settleColumns[index] && time <= seconds + 0.001).length;
+  const settledCount = state.columns.filter((_, index) => hasStopped(index, seconds + 0.001)).length;
   elements.columnCount.value = `${state.columns.length} / ${MAX_COLUMNS}列`;
   elements.addColumnButton.disabled = state.columns.length >= MAX_COLUMNS;
   const stops = settledStops();
@@ -859,7 +779,6 @@ function resizeOutputCanvas() {
 function randomizeMotion(showMessage = true) {
   state.startRows = state.columns.map((column) => randomStart(column.length));
   state.randomDirections = state.columns.map(() => randomDirection());
-  state.columns.forEach((_, index) => ensureStartReachable(index));
   rebuildColumnControls();
   state.playhead = 0;
   stopPlayback();
@@ -871,10 +790,12 @@ function animate(timestamp) {
   if (!state.isPlaying) return;
   const durationMs = finish.total() * 1000;
   const previewSpeed = Number(elements.previewSpeed.value);
-  state.playhead = clamp(state.pausedAt + (timestamp - state.startedAt) * previewSpeed / durationMs, 0, 1);
+  const loop = finish.isLoop();
+  const position = state.pausedAt + (timestamp - state.startedAt) * previewSpeed / durationMs;
+  state.playhead = loop ? position % 1 : clamp(position, 0, 1);
   render();
   updateUI();
-  if (state.playhead >= 1) {
+  if (!loop && state.playhead >= 1) {
     stopPlayback(false);
     return;
   }
@@ -1092,7 +1013,6 @@ window.addEventListener("keydown", (event) => {
         ? restoredSettings.stopMotions[index]
         : "smooth"
     ));
-    state.columns.forEach((_, index) => ensureStartReachable(index));
   }
 
   syncTimingLimits();

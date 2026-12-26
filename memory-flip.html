@@ -47,7 +47,8 @@
 
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="ペア成立と出力の設定">
         <section class="control-section">
-          <div class="section-heading"><h2>途中</h2></div>
+          <div class="section-heading"><h2>途中の動き</h2></div>
+          <label class="field-row" for="revealTurn"><span data-help="このターンに入ったところまでが途中です">途中が終わるターン</span><output id="revealTurnValue">21 ターン目</output></label><input id="revealTurn" class="range" type="range" min="1" max="60" step="1" value="21" />
           <label class="field-row" for="turnInterval"><span>1ターンの間隔</span><output id="turnIntervalValue">0.40 秒</output></label><input id="turnInterval" class="range" type="range" min="0.15" max="5" step="0.05" value="0.4" />
           <label class="field-row" for="openLimit"><span>同時にめくる枚数</span><output id="openLimitValue">3 枚</output></label><input id="openLimit" class="range" type="range" min="2" max="6" step="1" value="3" />
           <label class="field-row" for="matchTurnInterval"><span>ペアが揃う間隔</span><output id="matchTurnIntervalValue">4 ターンごと</output></label><input id="matchTurnInterval" class="range" type="range" min="1" max="12" step="1" value="4" />
@@ -59,14 +60,16 @@
         </section>
 
         <section class="control-section finish-section">
-          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <label class="field-row" for="revealTurn"><span>仕上げに入るターン</span><output id="revealTurnValue">21 ターン目</output></label><input id="revealTurn" class="range" type="range" min="1" max="60" step="1" value="21" />
-          <div class="field-row select-row"><label for="finishMode">残りのめくり方</label><select id="finishMode"><option value="together" selected>すべて一度に</option><option value="order">左上から順に</option><option value="random">ランダムに</option></select></div>
-          <div id="finishDurationControl">
-            <label class="field-row" for="finishDuration"><span data-help="仕上げに入ってから最後の1枚をめくり始めるまで">最後の1枚をめくるまで</span><output id="finishDurationValue">1.5 秒</output></label><input id="finishDuration" class="range" type="range" min="0.1" max="20" step="0.1" value="1.5" />
+          <div class="section-heading"><h2>仕上げの動き</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <label class="check-row" for="finishOn"><input id="finishOn" type="checkbox" checked /><span data-help="オフにすると途中の動きだけになります。回り続ける動きは、継ぎ目のないループになります">仕上げを付ける</span></label>
+          <div id="finishBody">
+            <div class="field-row select-row"><label for="finishMode">残りのめくり方</label><select id="finishMode"><option value="together" selected>すべて一度に</option><option value="order">左上から順に</option><option value="random">ランダムに</option></select></div>
+            <div id="finishDurationControl">
+              <label class="field-row" for="finishDuration"><span data-help="仕上げに入ってから最後の1枚をめくり始めるまで">最後の1枚をめくるまで</span><output id="finishDurationValue">1.5 秒</output></label><input id="finishDuration" class="range" type="range" min="0.1" max="20" step="0.1" value="1.5" />
+            </div>
+            <label class="field-row" for="finishLength"><span data-help="途中の後ろに、この秒数をそのまま足します。動き終わったあとは、そのまま止まります">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0.1" max="90" step="0.1" value="5" />
+            <p id="finishSummary" class="field-hint"></p>
           </div>
-          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
-          <p id="finishSummary" class="field-hint"></p>
         </section>
 
         <section class="control-section export-section">

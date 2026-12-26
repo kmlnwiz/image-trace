@@ -182,7 +182,7 @@
 
         <section class="control-section">
           <div class="section-heading">
-            <h2>途中</h2>
+            <h2>途中の動き</h2>
           </div>
 
           <label class="field-row" for="duration">
@@ -200,14 +200,19 @@
               <option value="easeOut">ゆっくり停止</option>
             </select>
           </div>
+          <label class="field-row" for="finishAt"><span data-help="100%未満にすると途中で切り上げ、残りは「仕上げ」で完成させます">途中で進める割合</span><output id="finishAtValue">100%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="100" />
         </section>
 
         <section class="control-section finish-section">
-          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <label class="field-row" for="finishAt"><span data-help="ここまでが「途中」。残りの動きは「仕上げ」で完成させます">仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
-          <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
-          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
-          <p id="finishSummary" class="field-hint"></p>
+          <div class="section-heading"><h2>仕上げの動き</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <label class="check-row" for="finishOn"><input id="finishOn" type="checkbox" checked /><span data-help="オフにすると途中の動きだけになります。回り続ける動きは、継ぎ目のないループになります">仕上げを付ける</span></label>
+          <div id="finishBody">
+            <div id="finishRest">
+              <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+            </div>
+            <label class="field-row" for="finishLength"><span data-help="途中の後ろに、この秒数をそのまま足します。動き終わったあとは、そのまま止まります">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0.1" max="90" step="0.1" value="5" />
+            <p id="finishSummary" class="field-hint"></p>
+          </div>
         </section>
 
         <section class="control-section export-section">

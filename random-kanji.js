@@ -77,7 +77,7 @@ const state = {
 const finish = MotionFinish.createFinish({
   getPlan() {
     const finishStart = Number(elements.duration.value);
-    return { end: finishStart + (finish.mode() === "none" ? 0 : finish.duration()), finishStart, continues: true };
+    return { end: finishStart + (finish.mode() === "none" ? 0 : finish.duration()), finishStart, continues: true, loops: true };
   },
   onChange() {
     saveSettings();
@@ -156,8 +156,7 @@ function restoreSettings() {
   Object.entries(controls).forEach(([name, control]) => {
     MotionStorage.restoreControl(control, settings[name]);
   });
-  // Clips made before the finish existed ended on whatever group came last.
-  if (!finish.restore(settings, settings.duration)) document.querySelector("#finishMode").value = "none";
+  finish.restore(settings, settings.duration);
   if (typeof settings.autoShuffle === "boolean") {
     elements.autoShuffle.checked = settings.autoShuffle;
   }
@@ -486,7 +485,7 @@ function render(progress = state.playhead) {
 
 function updateSequenceProgress() {
   const active = activeGroupIndex();
-  const finished = state.playhead >= 1;
+  const finished = state.playhead >= 1 && !finish.isLoop();
   [...elements.sequencePreview.children].forEach((item) => {
     const groupIndex = Number(item.dataset.groupIndex);
     item.classList.toggle("is-current", !finished && groupIndex === active);
@@ -525,7 +524,7 @@ function updateUI() {
   } else {
     const active = activeGroupIndex();
     const group = state.groups[active];
-    const finishing = contentSeconds(state.playhead) >= Number(elements.duration.value);
+    const finishing = contentSeconds(state.playhead) > Number(elements.duration.value);
     elements.stageStatus.textContent = finishing ? "仕上げ" : `${group.cycle + 1}巡目`;
   }
   updateSequenceProgress();
@@ -544,10 +543,16 @@ function animate(timestamp) {
   if (!state.isPlaying) return;
   const durationMs = getTotalDuration() * 1000;
   const speed = Number(elements.previewSpeed.value);
-  state.playhead = clamp((timestamp - state.startedAt) * speed / durationMs, 0, 1);
+  const loop = finish.isLoop();
+  const position = (timestamp - state.startedAt) * speed / durationMs;
+  if (loop && position >= 1) {
+    state.startedAt += Math.floor(position) * durationMs / speed;
+    if (elements.autoShuffle.checked) buildGroups();
+  }
+  state.playhead = loop ? position % 1 : clamp(position, 0, 1);
   render();
   updateUI();
-  if (state.playhead >= 1) {
+  if (!loop && state.playhead >= 1) {
     state.isPlaying = false;
     updateUI();
     return;

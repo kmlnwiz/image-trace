@@ -11,7 +11,7 @@ const elements = Object.fromEntries([
   "net", "faceSettings", "faceName", "faceColor", "faceText", "faceTextControl", "frontButton", "repaintButton",
   "colorCount", "palette", "color1", "color2", "color3", "color4", "color5", "color6", "lineWidth", "lineWidthValue", "lineColor", "backgroundColor",
   "size", "sizeValue", "tilt", "tiltValue", "yaw", "yawValue", "perspective", "perspectiveValue", "shade", "shadeValue", "glow", "glowValue",
-  "startFrom", "motion", "duration", "durationValue", "turns", "turnsValue", "turnsControl", "easing", "stagger", "staggerValue", "staggerControl",
+  "startFrom", "buildTime", "buildTimeValue", "buildTimeControl", "motion", "duration", "durationValue", "turns", "turnsValue", "turnsControl", "easing", "easingControl", "stagger", "staggerValue", "staggerControl",
   "ending", "foldTime", "foldTimeValue", "foldTimeControl", "foldOrder", "foldOrderControl", "previewSpeed", "imageTime", "outputSize", "stageStatus", "stageDimensions", "canvasMessage",
 ].map((id) => [id, element(id)]));
 const canvas = element("previewCanvas");
@@ -21,20 +21,30 @@ const renderer = SolidMesh.createRenderer();
 const state = { seed: 20261226, solid: null, front: 0, selected: 0, colors: {}, texts: {}, pictures: [], picturesKey: "", net: null, tree: null };
 
 const SETTING_CONTROLS = ["kind", "count", "textDirection", "fontStyle", "fontSize", "textColor", "colorCount", "color1", "color2", "color3", "color4", "color5", "color6",
-  "lineWidth", "lineColor", "backgroundColor", "size", "tilt", "yaw", "perspective", "shade", "glow", "startFrom", "motion", "duration", "turns", "easing", "stagger",
+  "lineWidth", "lineColor", "backgroundColor", "size", "tilt", "yaw", "perspective", "shade", "glow", "startFrom", "buildTime", "motion", "duration", "turns", "easing", "stagger",
   "ending", "foldTime", "foldOrder", "previewSpeed", "imageTime", "outputSize"];
 const KINDS = { tetra: "4面体", cube: "6面体", octa: "8面体", dodeca: "12面体", icosa: "20面体" };
 
 const number = (name) => Number(elements[name].value);
-const openingTime = () => (elements.startFrom.value === "net" ? number("foldTime") : 0);
+const openingTime = () => (elements.startFrom.value === "net" ? number("buildTime") : 0);
 const closingTime = () => (elements.ending.value === "net" ? number("foldTime") : 0);
 const staggerTime = () => (number("count") > 1 ? number("stagger") : 0);
 
+// How the turning comes to rest. It is upright once a turn, so it brakes over as
+// many turns as that takes; showing the faces one by one already ends at rest.
+function stopping() {
+  if (elements.motion.value === "faces" || !number("turns")) return { time: 0, distance: 0 };
+  const period = number("duration") / number("turns");
+  const time = MotionFinish.brakeTime(period, 3);
+  return { time, distance: MotionFinish.brakeDistance(0, period, time) };
+}
+
 const finish = MotionFinish.createFinish({
-  getPlan: () => ({
-    end: openingTime() + number("duration") + closingTime() + staggerTime() * (number("count") - 1),
-    finishStart: openingTime() + number("duration") * Number(element("finishAt").value) / 100,
-  }),
+  getPlan() {
+    const finishStart = openingTime() + number("duration");
+    // Put together from a net, it starts from something it never comes back to.
+    return { end: finishStart + stopping().time + closingTime() + staggerTime() * (number("count") - 1), finishStart, loops: !openingTime() };
+  },
   onChange: () => refresh(),
   seek: (time, thenPlay) => player.seek(time, thenPlay),
 });
@@ -49,6 +59,8 @@ function restoreSettings() {
   const settings = MotionStorage.read(DICE_TYPE_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
+  // One time used to do for both putting it together and opening it.
+  if (settings.buildTime === undefined) MotionStorage.restoreControl(elements.buildTime, settings.foldTime);
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
   if (typeof settings.autoTextColor === "boolean") elements.autoTextColor.checked = settings.autoTextColor;
   if (typeof settings.faces === "string") elements.faceSettings.value = settings.faces;
@@ -186,23 +198,21 @@ function updatePictures() {
 
 // --- motion ------------------------------------------------------------------------
 
-// How the solid is turned away from its front, `done` being 0 at the start of the
-// middle and 1 at its end, where every motion comes back to exactly nothing.
-function turnAt(done) {
+// How the solid is turned away from its front after `seconds` of steady turning.
+// Every motion is back at the front after each loop of the middle.
+function turnAt(seconds) {
   const front = state.solid.faces[state.front].pose;
-  const eased = MotionToolkit.ease(done, elements.easing.value);
+  const done = seconds / number("duration");
   if (elements.motion.value === "faces") {
-    const route = [...state.tree.order.slice(1), state.front];
-    if (elements.startFrom.value === "net") route.unshift(state.front);
-    const position = Math.min(done, 0.99999) * (route.length - 1);
-    const step = Math.floor(position);
+    const route = [...state.tree.order, state.front];
+    const position = MotionPattern.frac(done) * (route.length - 1);
+    const step = Math.min(route.length - 2, Math.floor(position));
     // Turns for just over half of each step and rests for the remainder.
     const amount = MotionToolkit.ease(Math.min(1, (position - step) / 0.55), elements.easing.value);
-    return slerp(state.solid.faces[route[step]].pose, state.solid.faces[route[Math.min(route.length - 1, step + 1)]].pose, amount);
+    return slerp(state.solid.faces[route[step]].pose, state.solid.faces[route[step + 1]].pose, amount);
   }
-  // A net must close onto its front, so only then are the turns whole.
-  const left = (1 - eased) * (number("turns") + (elements.startFrom.value === "net" ? 0 : 0.4)) * TURN;
-  const spin = elements.motion.value === "spin" ? axisAngle([0, 1, 0], -left) : multiply(axisAngle([1, 0, 0], left), axisAngle([0.35, 1, 0.2], -left));
+  const turned = done * number("turns") * TURN;
+  const spin = elements.motion.value === "spin" ? axisAngle([0, 1, 0], turned) : multiply(axisAngle([1, 0, 0], -turned), axisAngle([0.35, 1, 0.2], turned));
   return multiply(spin, front);
 }
 
@@ -211,16 +221,21 @@ function solidAt(time, copy) {
   const opening = openingTime();
   const closing = closingTime();
   const middle = number("duration");
+  const stop = stopping();
+  const still = opening + middle + stop.time;
   let open = 0;
   if (opening && time < opening) open = 1 - Math.max(0, time) / opening;
-  else if (closing && time > opening + middle) open = Math.min(1, (time - opening - middle) / closing);
+  else if (closing && time > still) open = Math.min(1, (time - still) / closing);
   const overlap = elements.foldOrder.value === "steps" ? 0.7 : 0;
   const span = 1 + (tree.deepest - 1) * overlap;
   const opened = (face) => MotionToolkit.ease(open * span - (tree.depths[face] - 1) * overlap);
   const flatness = MotionToolkit.ease(open);
 
+  // A solid waiting its turn is ahead in the same loop, unless it is still a net.
+  const sinceBuilt = opening ? Math.max(0, time - opening) : time;
+  const turned = sinceBuilt <= middle ? sinceBuilt : middle + MotionFinish.brake(sinceBuilt - middle, stop.distance, stop.time);
   const view = multiply(axisAngle([1, 0, 0], number("tilt") * Math.PI / 180), axisAngle([0, 1, 0], number("yaw") * Math.PI / 180));
-  const turn = multiply(slerp(view, IDENTITY, flatness), turnAt(MotionToolkit.clamp((time - opening) / middle, 0, 1)));
+  const turn = multiply(slerp(view, IDENTITY, flatness), turnAt(turned));
   const places = SolidMesh.unfold(solid, tree, opened);
   const faces = solid.faces.map((face, index) => face.points.map((point) => rotate(turn, SolidMesh.place(places[index], point))));
 
@@ -326,15 +341,16 @@ function updateLabels() {
   elements.countValue.value = `${elements.count.value} 個`;
   ["fontSize", "lineWidth", "size", "shade", "glow"].forEach((name) => { elements[`${name}Value`].value = `${elements[name].value}%`; });
   ["tilt", "yaw", "perspective"].forEach((name) => { elements[`${name}Value`].value = `${elements[name].value}°`; });
-  ["duration", "foldTime", "stagger"].forEach((name) => { elements[`${name}Value`].value = `${number(name).toFixed(1)} 秒`; });
+  ["duration", "buildTime", "foldTime", "stagger"].forEach((name) => { elements[`${name}Value`].value = `${number(name).toFixed(1)} 秒`; });
   elements.turnsValue.value = `${elements.turns.value} 周`;
   elements.turnsControl.hidden = elements.motion.value === "faces";
   elements.shuffleButton.hidden = elements.textDirection.value !== "random";
   elements.textColorControl.hidden = elements.autoTextColor.checked;
   elements.staggerControl.hidden = number("count") < 2;
-  const folds = Boolean(openingTime() || closingTime());
-  elements.foldTimeControl.hidden = !folds;
-  elements.foldOrderControl.hidden = !folds;
+  elements.easingControl.hidden = elements.motion.value !== "faces";
+  elements.buildTimeControl.hidden = !openingTime();
+  elements.foldTimeControl.hidden = !closingTime();
+  elements.foldOrderControl.hidden = !openingTime() && !closingTime();
   MotionPattern.syncPaletteRows([...elements.palette.children], number("colorCount"));
   elements.canvasMessage.textContent = renderer ? "" : "このブラウザではWebGLを使えないため、立体を表示できません";
   elements.canvasMessage.hidden = Boolean(renderer);
@@ -342,7 +358,7 @@ function updateLabels() {
 
 function updateStatus(playhead) {
   const time = playhead * finish.end();
-  elements.stageStatus.textContent = time < openingTime() ? "組み立て中" : closingTime() && time > openingTime() + number("duration") ? "展開中" : `${state.solid?.faces.length ?? 0}面`;
+  elements.stageStatus.textContent = time < openingTime() ? "組み立て中" : closingTime() && time > openingTime() + number("duration") + stopping().time ? "展開中" : `${state.solid?.faces.length ?? 0}面`;
 }
 
 const player = MotionToolkit.createPlayer({

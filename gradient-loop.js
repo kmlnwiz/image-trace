@@ -26,7 +26,7 @@ let player = null;
 const SETTING_CONTROLS = ["blobCount", "blobSize", "softness", "density", "colorCount", "backgroundColor", "blend", "orbit", "spread", "cycles", "jitter", "grain", "duration", "previewSpeed", "imageTime", "outputSize"];
 
 const finish = MotionFinish.createFinish({
-  getLoop: () => ({ length: Number(elements.duration.value) }),
+  getLoop: () => ({ length: Number(elements.duration.value), framed: true }),
   onChange: () => refresh(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
@@ -41,7 +41,7 @@ function saveSettings() {
 function restoreSettings() {
   const settings = MotionStorage.read(GRADIENT_LOOP_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
-  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
+  finish.restore(settings);
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -142,7 +142,6 @@ player = MotionToolkit.createPlayer({
   onControlChange: saveSettings,
   finish,
   getFileBase: () => "gradient-loop",
-  get loop() { return finish.isLoop(); },
 });
 
 function refresh({ rebuild = false } = {}) {

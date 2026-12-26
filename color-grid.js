@@ -28,7 +28,7 @@ let player = null;
 const SETTING_CONTROLS = ["columns", "rows", "shape", "gap", "cornerRadius", "emboss", "embossAngle", "colorCount", "backgroundColor", "orderMode", "blend", "angle", "spread", "cycles", "duration", "previewSpeed", "imageTime", "outputSize"];
 
 const finish = MotionFinish.createFinish({
-  getLoop: () => ({ length: Number(elements.duration.value) }),
+  getLoop: () => ({ length: Number(elements.duration.value), framed: true }),
   onChange: () => refresh(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
@@ -43,7 +43,7 @@ function saveSettings() {
 function restoreSettings() {
   const settings = MotionStorage.read(COLOR_GRID_SETTINGS_KEY);
   if (!settings || typeof settings !== "object") return;
-  if (!finish.restore(settings)) document.querySelector("#finishEnding").value = "loop";
+  finish.restore(settings);
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Array.isArray(settings.colors)) settings.colors.forEach((value, index) => MotionStorage.restoreControl(colorInputs[index], value));
@@ -158,7 +158,6 @@ player = MotionToolkit.createPlayer({
   onControlChange: saveSettings,
   finish,
   getFileBase: () => "color-grid",
-  get loop() { return finish.isLoop(); },
 });
 
 function refresh({ rebuild = false } = {}) {

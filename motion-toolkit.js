@@ -711,6 +711,11 @@
       return finish ? finish.total() : Math.max(0.1, Number(options.getDuration()) || 0.1);
     }
 
+    // Asked on every tick, as switching the finish on or off changes it.
+    function loops() {
+      return Boolean(finish?.isLoop());
+    }
+
     function available() {
       return options.isReady ? Boolean(options.isReady()) : true;
     }
@@ -769,10 +774,11 @@
       if (!state.isPlaying) return;
       const speed = Number(elements.speed?.value || 1);
       const rawPlayhead = (timestamp - state.startedAt) * speed / (duration() * 1000);
-      state.position = options.loop ? rawPlayhead % 1 : clamp(rawPlayhead, 0, 1);
+      const loop = loops();
+      state.position = loop ? rawPlayhead % 1 : clamp(rawPlayhead, 0, 1);
       render();
       update();
-      if (options.loop) {
+      if (loop) {
         if (rawPlayhead >= 1) {
           state.startedAt += Math.floor(rawPlayhead) * duration() * 1000 / speed;
           options.onLoop?.();

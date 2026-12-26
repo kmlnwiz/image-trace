@@ -152,9 +152,12 @@
   function applyControls(values) {
     if (!values || typeof values !== "object") return;
     const changed = [];
+    // Presets from before the finish had a switch hold numbers that meant something
+    // else. The tool has already translated its own copy of them.
+    const outdated = document.querySelector("#finishOn") && !values["id:finishOn"];
     presetControls().forEach((control, index) => {
       const saved = values[controlKey(control, index)];
-      if (!saved) return;
+      if (!saved || (outdated && (control.id.startsWith("finish") || "retimed" in control.dataset))) return;
       if (Object.hasOwn(saved, "checked")) control.checked = Boolean(saved.checked);
       else if (Object.hasOwn(saved, "value")) control.value = saved.value;
       changed.push(control);

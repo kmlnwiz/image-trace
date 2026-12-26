@@ -31,7 +31,7 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 | `motion-order.js` | `MotionOrder.createOrderPicker`。「指定」順モードのピッカーと順位付け。項目に `draw()` を渡すと番号の代わりに図を出す（パーツは図で選ばせる。Slice Motion だけは断片が60個を超えると番号に切り替える） |
 | `motion-pattern.js` | `window.MotionPattern`。背景系5ツールと 立体系3ツールが使う。**ループ安全な位相 `loopPhase`**・波形 `wave01` / `frac`、色ヘルパー `hexToRgb` / `mixHex` / `rgbCss` / `paletteAt` / `paletteTable` / `readPalette` / `syncPaletteRows`、格子の空間座標 `gridField`、図形を立体的に見せる `paintEmboss`、粒状ノイズ `paintGrain`、立体のまわりの黒い光彩 `drawWithGlow` |
 | `solid-mesh.js` | `window.SolidMesh`。Dice Type と Twist Cube が使う平らな面の立体。正多面体の生成、展開図の木と開閉、面のアトラス描画、WebGL2 の描画、面を選ぶ展開図 `renderNet` |
-| `motion-finish.js` | `MotionFinish.createFinish`。「仕上げ」欄の部品（`#finish*`）と、動画の時刻 → 描画内容の時刻の変換 |
+| `motion-finish.js` | `MotionFinish.createFinish`。「仕上げの動き」欄の部品（`#finish*`）と、動画の時刻 → 描画内容の時刻の変換。回転を止める `brakeTime` / `brakeDistance` / `brake` |
 | `motion-controls.js` | スライダーの値表示を数値入力へ置き換え（`upgradeNumericFields`）、`.color-control` の hex 表示を自動同期（`syncColorOutputs`） |
 | `motion-popout.js` | ヘッダーの「別ウィンドウ」ボタン。プレビュー canvas（`#previewCanvas` / `#kanjiCanvas` / `#dialCanvas` / `#reelCanvas`）を別ウィンドウへ contain 描画し、余白は `#backgroundColor`（無ければ canvas 左上の色）で埋める。操作は元ページの `#playButton` / `#restartButton` / `#timeline` をクリック・`input` 発火で動かすだけなので、ツール側の対応は不要。別ウィンドウが表示中は元ページの `requestAnimationFrame` を別ウィンドウ側で回す（全画面で元ページが隠れても再生が止まらないように） |
 | `tool-ui.js` | 名前付きプリセットの保存・読込・削除、セクション単位の初期化、`tool-shell-compact` レイアウトの右パネル組み立て |
@@ -57,15 +57,25 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 
 ### 途中と仕上げ（motion-finish.js）
 
-動画ツールの時間設定は「途中」と「仕上げ」の2セクションに分ける。ツールの `render` は自分の内容の秒数だけで描き、仕上げの加速・減速・静止は `createFinish` が `contentAt(動画の秒数)` で変換する。内容の渡し方は3つ：
+動画ツールの時間設定は「途中の動き」と「仕上げの動き」の2セクションに分け、隣どうしに置く。仕上げは `#finishOn` でオン／オフする。守ることは3つ：
+
+1. **途中は仕上げの設定に左右されない。** `finishOn` や仕上げ側の値で、途中の絵や長さを変えないこと（減速・整列・着地はすべて仕上げに入ってから）。
+2. **全長は 途中 + `#finishLength` ちょうど。** 仕上げの動きが収まらなければ全ツールで自動的に速まる。
+3. **オフなら途中だけ。** 状態が変わらない動き（回転など）は継ぎ目のないループになり、プレビューもくり返す。状態が変わるものは途中の終わりで止まる。
+
+ツールの `render` は自分の内容の秒数だけで描き、`createFinish` が `contentAt(動画の秒数)` で変換する。内容の渡し方は3つ：
 
 - `getPieces()` → `{ ranks, interval, moveTime }`：1つずつそろうもの。描画側の開始時刻は `interval * rank` ではなく **`finish.delay(rank)`** を使う（「残りを一度に」がここで効く）。`updateLabels` の先頭で `finish.update()` を呼んで順位を測り直す
-- `getLoop(抜ける割合)` → `{ length, landing? }`：ループもの。`render` の最後で `finish.paint(context, 内容の秒数)` を呼ぶと「色で消える」が効く。`landing` は止まる位置までの内容の秒数
-- `getPlan()` → `{ end, finishStart?, continues? }`：それ以外。`finishStart` を省くと `#finishAt` の割合で決まり、`fit: true` なら残りを `#finishLength` に収まる速さへ早める
+- `getLoop()` → `{ length, landing?, period?, framed? }`：背景系などのループ。`render` の最後で `finish.paint(context, 内容の秒数)` を呼ぶと「色で消える」が効く。止まってよい場所が決まっているなら、途中の終わりからそこまでの秒数を `landing`、その周期を `period` で渡す。`MotionPattern.loopPhase` を使うツールは `framed: true`（1コマ分の補正を二重にかけないため）
+- `getPlan()` → `{ end, finishStart?, continues?, loops?, idle? }`：それ以外。`finishStart` を省くと `#finishAt` の割合で決まる。`loops: true` は途中がループになるもの、`idle: true` は仕上げでやることが無いもの
 
-動画の全長は `finish.total()`（途中 + 仕上げ）で、`#finishLength`（既定5秒。背景系5本と Word Conveyor は終わり方の既定が「ループ」なので0秒）に収まらない動きは、`#finishSpeed` のあるツールなら自動で速まり、無いツールと0秒のときは延びる。`#finishAt`（中間点、0〜100%）はどこに置いても最後の状態まで着くこと。`createPlayer` には `finish` と `getDuration`（内容の長さ。pieces なら `finish.end()`）を渡す。このとき `state.position` が動画の位置、`state.playhead` は内容の位置（読み取り専用。動かすのは `player.seek(秒)`）。`createPlayer` を使わない5ツールは `state.playhead` が動画の位置のままなので、描画の入口で `finish.contentAt(playhead * finish.total())` を通す。
+`#finishAt`（途中で進める割合、既定100）は途中のセクションに置く。100%なら仕上げは静止だけになり、`#finishRest`（そろい方・速さ）は隠れる。仕上げの中身は `#finishBody` で包む。
 
-設定は `saveSettings` に `finish: finish.values()`、`restoreSettings` に `finish.restore(settings, 旧全体時間)` を足す。`false` が返ったら仕上げ導入前の設定なので、ループものは `loop` に戻すなど元の見た目を保つ。
+一定速度の回転から止める計算は `MotionFinish.brakeTime(周期)` → `brakeDistance(次に止まれる所まで, 周期, 時間)` → `brake(経過, 距離, 時間)` を使う（Dice Type / Text Reel / Flip Panels）。どれも「一定速度で何秒ぶん進むか」が単位で、元の速さのまま減速に入る。途中は必ず整数回まわすこと。
+
+動画の全長は `finish.total()`。`createPlayer` には `finish` と `getDuration`（内容の長さ。ふつうは `finish.end`）を渡し、ループ再生するかは `finish.isLoop()` をプレイヤーが見る。このとき `state.position` が動画の位置、`state.playhead` は内容の位置（読み取り専用。動かすのは `player.seek(秒)`）。`createPlayer` を使わない5ツールは `state.playhead` が動画の位置のままなので、描画の入口で `finish.contentAt(playhead * finish.total())` を通し、ループするもの（Text Reel / Random Kanji）は自分の `animate` で `finish.isLoop()` を見る。
+
+設定は `saveSettings` に `finish: finish.values()`、`restoreSettings` に `finish.restore(settings, 旧全体時間)` を足す。`finishOn` の無い古い設定は `restoreWithoutSwitch` が読み替える。意味を変えたコントロールには `data-retimed` を付けると、古いプリセットの値が読み替え後の値を上書きしない。
 
 ### 動画書き出し（renderWebm）
 
@@ -119,7 +129,7 @@ Twist Cube は完成状態から seed で崩した途中経過を `state.stages`
 
 文字は太字が基本（`.tool-page` の `font-weight: 700` を継承させ、`400` を書かない）。強弱は色と大きさでつける。canvas の文字は `800`。
 
-用語も統一する：時間の欄は「途中」と「仕上げ」に分けて「全体時間」は置かない、イージングは「緩急」、緩急の選択肢は「一定」「なめらか」「ゆっくり開始」「ゆっくり停止」「少し弾む」、動く順は「順番」、開始の時間差は「動き出す間隔」、引き直しは「〜をシャッフル」、色と書体の欄は「見た目」、背景の色は「背景」。出力欄は「サイズ」「形式」「画像の時刻」、PNG、動画の順。
+用語も統一する：時間の欄は「途中の動き」と「仕上げの動き」に分けて「全体時間」は置かない、イージングは「緩急」、緩急の選択肢は「一定」「なめらか」「ゆっくり開始」「ゆっくり停止」「少し弾む」、動く順は「順番」、開始の時間差は「動き出す間隔」、引き直しは「〜をシャッフル」、色と書体の欄は「見た目」、背景の色は「背景」。出力欄は「サイズ」「形式」「画像の時刻」、PNG、動画の順。
 
 画面の文字は最小限にする。値の横は単位だけ（フレーム換算や残り個数を足さない）、セクション見出しの右は上限のある入力の「今 / 上限」やボタンだけ、プレビュー右上は進み具合だけ（設定の繰り返しは書かない）。説明文は、見ただけでは分からない操作・入力の上限・データの出典に限り、欄の下に置かず、ラベルの文字を囲む要素（`<span>` / `<h2>` など）の `data-help="..."` に短く1文で書く。`motion-controls.js` の `mountHelp` が「?」とツールチップを付ける。常に見せるのは `#finishSummary` のような状態表示と出典だけ。
 
@@ -158,7 +168,7 @@ CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Pu
 4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない。文字は環境によらず Noto Sans CJK JP Black で撮る（初回だけ自動取得。`PREVIEW_FONT` で別のフォントファイルも指定できる）。
 5. スクリプトの読み込み順を守る（`motion-controls.js` はツール本体の後、`motion-popout.js` はその後、`tool-ui.js` は最後）。
 6. 値表示の `<output>` は、対応するスライダーと同じ `<label for="...">` の中に置く。`motion-controls.js` は `#<id>Value` か `label[for=<id>] output` を探し、そこへ数値入力を差し込む。
-7. 「途中」と「仕上げ」のセクションを作り、`createFinish` をつなぐ（`finish-section` クラスが無いと右タブの名前が「調整・出力」になる）。尺のスライダーは `max="90"`、`#finishLength` の既定は `5`（ループが既定のツールは `0`、つなぎ素材の Transition は `1`）、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。
+7. 「途中の動き」と「仕上げの動き」のセクションを作り、`createFinish` をつなぐ（`finish-section` クラスが無いと右タブの名前が「調整・出力」になる）。尺のスライダーは `max="90"`、`#finishLength` の既定は `5`（つなぎ素材の Transition は `1`。背景系と Word Conveyor は `#finishOn` をオフにしておく）、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。
 8. `README.md` に節を足す。
 
 ## コードスタイル
