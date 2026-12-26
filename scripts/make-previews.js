@@ -5,15 +5,18 @@
 //   node scripts/make-previews.js                  all tools
 //   node scripts/make-previews.js solid-kanji ...  only these
 //
-// Needs Node and Playwright (with Chromium), and a bold Japanese font such as Noto
-// Sans CJK JP: without one the lettering comes out thin. A maintenance script: the
-// site itself still has no dependencies and only ships the resulting files.
+// Needs Node and Playwright (with Chromium). All lettering is filmed in one heavy
+// font, fetched once into the system's temporary folder (or set PREVIEW_FONT to a
+// font file), so the cards look the same whatever this machine has installed. A
+// maintenance script: the site itself still has no dependencies and only ships
+// the resulting files.
 //
 // Nothing here knows how a tool draws. It opens the page with default settings,
 // drives the shared #timeline, and copies the preview canvas, so a new tool
 // works without an entry below. An entry only tunes what is worth showing.
 const fs = require("fs");
 const http = require("http");
+const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
 
@@ -26,6 +29,9 @@ const FRAME_MS = 70;
 const HOLD_MS = 1300;
 const QUALITY = 0.72;
 const PARALLEL = 3;
+const FONT_URL = "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/Japanese/NotoSansCJKjp-Black.otf";
+const FONT_FILE = process.env.PREVIEW_FONT || path.join(os.tmpdir(), "motion-lab-preview-font.otf");
+const FONT_PATH = "/__preview-font";
 
 // controls: values to set first. range: the part of the timeline to film.
 // loop: the clip joins itself, so the end neither repeats nor pauses.
@@ -43,7 +49,7 @@ const SCENES = {
   "text-dial": { still: 1 },
   "reverse-kanji": { controls: WIDE },
   "random-kanji": { controls: WIDE },
-  "stroke-assemble": { controls: { ...WIDE, regionSize: "96", stagger: "0.25" }, range: [0, 0.6], still: 0.35 },
+  "stroke-assemble": { controls: { regionSize: "84", stagger: "0.25" }, frames: 60, still: 0.25 },
   "solid-kanji": { controls: { size: "112" }, still: 0.6 },
   // Fewer cards and turns, so single flips can be followed on a small card.
   "memory-flip": { controls: { dummyPairCount: "2", matchTurnInterval: "2", revealTurn: "7" }, range: [0.05, 1], frames: 72, still: 0.6 },
@@ -62,7 +68,13 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((request, response) => {
-      const file = path.join(ROOT, decodeURIComponent(new URL(request.url, "http://localhost").pathname));
+      const { pathname } = new URL(request.url, "http://localhost");
+      if (pathname === FONT_PATH) {
+        response.writeHead(200, { "Content-Type": "font/otf" });
+        fs.createReadStream(FONT_FILE).pipe(response);
+        return;
+      }
+      const file = path.join(ROOT, decodeURIComponent(pathname));
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
         response.writeHead(404).end();
         return;
@@ -71,6 +83,13 @@ function serve() {
       fs.createReadStream(file).pipe(response);
     }).listen(0, "127.0.0.1", () => resolve(server));
   });
+}
+
+async function fetchFont() {
+  if (fs.existsSync(FONT_FILE)) return;
+  const response = await fetch(FONT_URL);
+  if (!response.ok) throw new Error(`The preview font could not be fetched (${response.status}). Set PREVIEW_FONT to a font file.`);
+  fs.writeFileSync(FONT_FILE, Buffer.from(await response.arrayBuffer()));
 }
 
 function uint24(value) {
@@ -122,6 +141,24 @@ async function film(context, origin, tool) {
     };
     Date.now = () => 1700000000000;
   });
+  // The font has to be there before the tool draws, as some keep what they drew.
+  // Given as bytes it is ready at once, and only a blocking request comes in time.
+  await page.addInitScript((fontPath) => {
+    const request = new XMLHttpRequest();
+    request.open("GET", fontPath, false);
+    request.overrideMimeType("text/plain; charset=x-user-defined");
+    request.send();
+    document.fonts.add(new FontFace("Preview", Uint8Array.from(request.responseText, (letter) => letter.charCodeAt(0)).buffer, { weight: "100 900" }));
+    const { get, set } = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "font");
+    Object.defineProperty(CanvasRenderingContext2D.prototype, "font", {
+      configurable: true,
+      get,
+      set(value) {
+        // Emoji keep their own font.
+        set.call(this, /emoji/i.test(value) ? value : value.replace(/(\dpx)\s+.*$/, "$1 Preview, sans-serif"));
+      },
+    });
+  }, FONT_PATH);
   await page.goto(`${origin}/${tool}.html`);
   // Kanji tools keep playback disabled until their stroke data has arrived.
   await page.waitForFunction(() => {
@@ -211,6 +248,7 @@ async function film(context, origin, tool) {
   if (unknown.length) throw new Error(`No such tool: ${unknown.join(", ")}`);
   const queue = wanted.length ? wanted : available;
   fs.mkdirSync(OUTPUT, { recursive: true });
+  await fetchFont();
   const server = await serve();
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });

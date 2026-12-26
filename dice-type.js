@@ -7,7 +7,7 @@ const { multiply, axisAngle, slerp, rotate, add, scale, IDENTITY } = SolidMesh;
 const element = (id) => document.querySelector(`#${id}`);
 const elements = Object.fromEntries([
   "kind", "kindPicker", "count", "countValue",
-  "textInput", "fontStyle", "fontSize", "fontSizeValue", "autoTextColor", "textColor", "textColorControl",
+  "textInput", "textDirection", "shuffleButton", "fontStyle", "fontSize", "fontSizeValue", "autoTextColor", "textColor", "textColorControl",
   "net", "faceSettings", "faceName", "faceColor", "faceText", "faceTextControl", "frontButton", "repaintButton",
   "colorCount", "palette", "color1", "color2", "color3", "color4", "color5", "color6", "lineWidth", "lineWidthValue", "lineColor", "backgroundColor",
   "size", "sizeValue", "tilt", "tiltValue", "yaw", "yawValue", "perspective", "perspectiveValue", "shade", "shadeValue", "glow", "glowValue",
@@ -18,9 +18,9 @@ const canvas = element("previewCanvas");
 const context = canvas.getContext("2d");
 const renderer = SolidMesh.createRenderer();
 // Colours and texts chosen for single faces win over the palette and the sentence.
-const state = { solid: null, front: 0, selected: 0, colors: {}, texts: {}, pictures: [], picturesKey: "", net: null, tree: null };
+const state = { seed: 20261226, solid: null, front: 0, selected: 0, colors: {}, texts: {}, pictures: [], picturesKey: "", net: null, tree: null };
 
-const SETTING_CONTROLS = ["kind", "count", "fontStyle", "fontSize", "textColor", "colorCount", "color1", "color2", "color3", "color4", "color5", "color6",
+const SETTING_CONTROLS = ["kind", "count", "textDirection", "fontStyle", "fontSize", "textColor", "colorCount", "color1", "color2", "color3", "color4", "color5", "color6",
   "lineWidth", "lineColor", "backgroundColor", "size", "tilt", "yaw", "perspective", "shade", "glow", "startFrom", "motion", "duration", "turns", "easing", "stagger",
   "ending", "foldTime", "foldOrder", "previewSpeed", "imageTime", "outputSize"];
 const KINDS = { tetra: "4面体", cube: "6面体", octa: "8面体", dodeca: "12面体", icosa: "20面体" };
@@ -40,7 +40,7 @@ const finish = MotionFinish.createFinish({
 });
 
 function saveSettings() {
-  const settings = { text: elements.textInput.value, autoTextColor: elements.autoTextColor.checked, faces: elements.faceSettings.value, finish: finish.values() };
+  const settings = { text: elements.textInput.value, autoTextColor: elements.autoTextColor.checked, faces: elements.faceSettings.value, seed: state.seed, finish: finish.values() };
   SETTING_CONTROLS.forEach((name) => { settings[name] = elements[name].value; });
   MotionStorage.write(DICE_TYPE_SETTINGS_KEY, settings);
 }
@@ -52,6 +52,7 @@ function restoreSettings() {
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
   if (typeof settings.autoTextColor === "boolean") elements.autoTextColor.checked = settings.autoTextColor;
   if (typeof settings.faces === "string") elements.faceSettings.value = settings.faces;
+  if (Number.isFinite(settings.seed)) state.seed = settings.seed;
   finish.restore(settings);
 }
 
@@ -105,6 +106,23 @@ function textOf(face, copy = 0) {
   return list[((face - state.front + total) % total + copy) % Math.max(1, list.length)] || "";
 }
 
+// How far the text on each face is turned, in whole steps from side to side so it
+// stays square to the edges. Every direction is dealt out equally often, as chance
+// alone tends to leave most of a cube the same way up. The front is never turned.
+function textAngles(copy = 0) {
+  const { faces } = state.solid;
+  if (elements.textDirection.value !== "random") return faces.map(() => 0);
+  const random = MotionToolkit.seededRandom(state.seed + copy * 977);
+  const others = faces.map((_, face) => face).filter((face) => face !== state.front);
+  for (let index = others.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1));
+    [others[index], others[swap]] = [others[swap], others[index]];
+  }
+  const angles = faces.map(() => 0);
+  others.forEach((face, index) => { angles[face] = (index + 1) / faces[face].points.length * TURN; });
+  return angles;
+}
+
 // Gives each face the least used colour that none of its neighbours has yet.
 function paletteIndexes() {
   const total = number("colorCount");
@@ -135,7 +153,8 @@ function updatePictures() {
   const { faces } = state.solid;
   const colors = faceColors();
   const copies = Array.from({ length: number("count") }, (_, copy) => faces.map((_, face) => textOf(face, copy)));
-  const key = JSON.stringify([elements.kind.value, colors, copies, colors.map(textColorOn), fontFamily(), number("fontSize"), number("lineWidth"), elements.lineColor.value]);
+  const angles = copies.map((_, copy) => textAngles(copy));
+  const key = JSON.stringify([elements.kind.value, colors, copies, angles, colors.map(textColorOn), fontFamily(), number("fontSize"), number("lineWidth"), elements.lineColor.value]);
   if (key === state.picturesKey) return;
   state.picturesKey = key;
   copies.forEach((texts, copy) => {
@@ -146,9 +165,12 @@ function updatePictures() {
       const unit = cell * 0.46 / outer;
       target.fillStyle = colors[face];
       target.fillRect(-cell / 2, -cell / 2, cell, cell);
+      target.save();
+      target.rotate(angles[copy][face]);
       SolidMesh.drawText(target, texts[face], {
         family: fontFamily(), color: textColorOn(colors[face]), size: inner * unit * 1.35 * number("fontSize") / 100, width: inner * unit * 1.7 * Math.max(1, number("fontSize") / 100),
       });
+      target.restore();
       if (!number("lineWidth")) return;
       target.beginPath();
       flat.forEach(([x, y]) => target.lineTo(x * unit, -y * unit));
@@ -278,9 +300,10 @@ function buildKindPicker() {
 
 function renderNet() {
   const colors = faceColors();
+  const angles = textAngles();
   const name = (index) => (index === state.front ? "正面" : `「${textOf(index) || "空白"}」の面`);
   SolidMesh.renderNet(elements.net, state.net.map((face, index) => ({
-    ...face, color: colors[index], text: textOf(index), textColor: textColorOn(colors[index]), label: name(index),
+    ...face, angle: face.angle + angles[index] * 360 / TURN, color: colors[index], text: textOf(index), textColor: textColorOn(colors[index]), label: name(index),
   })), state.selected, (index) => {
     state.selected = index;
     renderNet();
@@ -306,6 +329,7 @@ function updateLabels() {
   ["duration", "foldTime", "stagger"].forEach((name) => { elements[`${name}Value`].value = `${number(name).toFixed(1)} 秒`; });
   elements.turnsValue.value = `${elements.turns.value} 周`;
   elements.turnsControl.hidden = elements.motion.value === "faces";
+  elements.shuffleButton.hidden = elements.textDirection.value !== "random";
   elements.textColorControl.hidden = elements.autoTextColor.checked;
   elements.staggerControl.hidden = number("count") < 2;
   const folds = Boolean(openingTime() || closingTime());
@@ -369,6 +393,11 @@ elements.repaintButton.addEventListener("click", () => {
   Object.assign(state, { colors: {}, texts: {} });
   writeFaces();
   refresh();
+});
+elements.shuffleButton.addEventListener("click", () => {
+  state.seed = Date.now() % 2147483647;
+  refresh();
+  player.showToast("文字の向きをシャッフルしました");
 });
 elements.outputSize.addEventListener("change", () => {
   MotionToolkit.resizeOutputCanvas(canvas, elements.outputSize.value, elements.stageDimensions);

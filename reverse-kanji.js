@@ -447,33 +447,7 @@ function strokeAmounts(progress) {
   });
 }
 
-function traceReverseMedian(ctx, stroke, amount) {
-  if (amount <= 0) return;
-  const targetDistance = stroke.length * (1 - clamp(amount, 0, 1));
-  const points = stroke.median;
-  const last = points[points.length - 1];
-  ctx.beginPath();
-  ctx.moveTo(last.x, last.y);
-
-  let index = points.length - 2;
-  while (index >= 0 && stroke.cumulative[index] >= targetDistance) {
-    ctx.lineTo(points[index].x, points[index].y);
-    index -= 1;
-  }
-  if (index >= 0 && index + 1 < points.length) {
-    const from = points[index];
-    const to = points[index + 1];
-    const segmentLength = stroke.cumulative[index + 1] - stroke.cumulative[index] || 1;
-    const mix = (targetDistance - stroke.cumulative[index]) / segmentLength;
-    ctx.lineTo(
-      from.x + (to.x - from.x) * mix,
-      from.y + (to.y - from.y) * mix,
-    );
-  }
-  ctx.stroke();
-}
-
-function traceForwardMedian(ctx, stroke, amount) {
+function traceMedian(ctx, stroke, amount) {
   if (amount <= 0) return;
   const targetDistance = stroke.length * clamp(amount, 0, 1);
   const points = stroke.median;
@@ -517,11 +491,7 @@ function drawPartialStroke(stroke, amount) {
   strokeContext.lineWidth = REVEAL_WIDTH;
   strokeContext.lineCap = "round";
   strokeContext.lineJoin = "round";
-  if (elements.strokeOrderMode.value === "reverse") {
-    traceReverseMedian(strokeContext, stroke, amount);
-  } else {
-    traceForwardMedian(strokeContext, stroke, amount);
-  }
+  traceMedian(strokeContext, stroke, amount);
   strokeContext.restore();
   context.drawImage(strokeCanvas, 0, 0);
 }
@@ -588,8 +558,7 @@ function updateUI() {
   elements.imageTime.max = String(duration);
   elements.imageTime.value = String(clamp(state.playhead * duration, 0, duration));
   elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
-  elements.playButton.textContent = state.isPlaying ? "Ⅱ" : "▶";
-  elements.playButton.setAttribute("aria-label", state.isPlaying ? "一時停止" : "再生");
+  MotionToolkit.setPlayButton(elements.playButton, state.isPlaying);
   elements.playButton.disabled = !hasData || state.isLoading || state.isExporting;
   elements.restartButton.disabled = !hasData || state.isLoading || state.isExporting;
   elements.strokeOrderMode.disabled = state.isLoading || state.isExporting;
