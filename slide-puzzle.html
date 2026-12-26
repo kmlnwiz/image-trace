@@ -10,7 +10,7 @@
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="題材と盤面の設定">
         <section class="control-section">
           <div class="section-heading"><h2>題材</h2></div>
-          <div class="field-row select-row"><label for="sourceMode">種類</label><select id="sourceMode"><option value="text" selected>文字1字</option><option value="silhouette">シルエット1つ</option><option value="tiles">マスごとに1つ</option><option value="image">画像</option></select></div>
+          <div class="field-row select-row"><label for="sourceMode" data-help="「マスごとに1つ」は、下の一覧を押すと末尾に追加されます">種類</label><select id="sourceMode"><option value="text" selected>文字1字</option><option value="silhouette">シルエット1つ</option><option value="tiles">マスごとに1つ</option><option value="image">画像</option></select></div>
           <div id="textSource">
             <input id="textInput" class="text-input character-input" type="text" value="謎" maxlength="8" autocomplete="off" spellcheck="false" aria-label="盤面にする文字" />
           </div>
@@ -19,7 +19,6 @@
           </div>
           <div id="tilesSource" hidden>
             <textarea id="tilesInput" class="text-area" rows="2" autocomplete="off" spellcheck="false" aria-label="各マスに描く文字と絵文字">🐈🐕🐇🐘🦒🐢🦋🐟</textarea>
-            <p class="field-hint">下の一覧を押すと末尾に追加</p>
           </div>
           <div id="silhouettePicker" class="silhouette-picker" aria-label="シルエットの一覧" hidden></div>
           <div id="fontSource">
@@ -48,7 +47,7 @@
 
         <section class="control-section">
           <div class="section-heading"><h2>欠けている箇所</h2></div>
-          <div id="holePicker" class="order-picker-grid" aria-label="欠けているマスを選択"></div>
+          <div id="holePicker" class="order-picker-grid hole-picker" aria-label="欠けているマスを選択"></div>
         </section>
       </aside>
 
@@ -70,9 +69,9 @@
 
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
-          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
-          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <label class="field-row" for="finishAt"><span data-help="ここまでが「途中」。残りの動きは「仕上げ」で完成させます">仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>
         </section>
 

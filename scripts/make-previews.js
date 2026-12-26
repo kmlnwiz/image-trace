@@ -5,7 +5,8 @@
 //   node scripts/make-previews.js                  all tools
 //   node scripts/make-previews.js solid-kanji ...  only these
 //
-// Needs Node and Playwright (with Chromium). This is a maintenance script: the
+// Needs Node and Playwright (with Chromium), and a bold Japanese font such as Noto
+// Sans CJK JP: without one the lettering comes out thin. A maintenance script: the
 // site itself still has no dependencies and only ships the resulting files.
 //
 // Nothing here knows how a tool draws. It opens the page with default settings,
@@ -35,7 +36,7 @@ const WIDE = { outputSize: "1920x1080" };
 const SCENES = {
   "outline": { controls: { lineWidth: "14" } },
   "color-focus": { clicks: ["red", "orange", "yellow", "green", "cyan", "blue"].map((name) => `[data-family="${name}"]`), still: 0 },
-  "radical-highlight": { controls: WIDE, clicks: [1, 2, 3, 4, 5, 6, 7].map((number) => `.stroke-picker button:nth-child(${number})`), still: 1 },
+  "radical-highlight": { controls: WIDE, clicks: [1, 2, 3, 4, 5, 6, 7].map((number) => `#strokePicker button:nth-child(${number})`), still: 1 },
   // Thousands of crayon strokes compress badly.
   "pencil-hatch": { frames: 24, quality: 0.45, still: 0.6 },
   "slide-puzzle": { controls: { sourceMode: "tiles", moveCount: "24", moveInterval: "0.3", moveDuration: "0.24" }, still: 0.4 },
@@ -44,15 +45,17 @@ const SCENES = {
   "random-kanji": { controls: WIDE },
   "stroke-assemble": { controls: { ...WIDE, regionSize: "96", stagger: "0.25" }, range: [0, 0.6], still: 0.35 },
   "solid-kanji": { controls: { size: "112" }, still: 0.6 },
+  // Fewer cards and turns, so single flips can be followed on a small card.
+  "memory-flip": { controls: { dummyPairCount: "2", matchTurnInterval: "2", revealTurn: "7" }, range: [0.05, 1], frames: 72, still: 0.6 },
   "word-conveyor": { loop: true },
   "grid-pulse": { loop: true },
   "color-grid": { loop: true },
   "gradient-loop": { loop: true },
   "stripe-drift": { loop: true },
   "noise-plasma": { loop: true },
+  "transition": { controls: { lead: "0.3", outputSize: "1600x1000" }, still: 0.28 },
 };
-// Keeps its hand-made card.
-const SKIP = ["index", "memory-flip"];
+const SKIP = ["index"];
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp" };
 

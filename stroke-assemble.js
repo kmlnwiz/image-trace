@@ -4,10 +4,7 @@ const ASSEMBLE_SETTINGS_KEY = "motion-lab:stroke-assemble-settings:v1";
 const SETTLED_COLOR = "#e0041d";
 const SOURCE_SIZE = 1024;
 const SOURCE_BASELINE = 900;
-// Where applyCharacterTransform puts the middle of the frame, in stroke units.
-const CHARACTER_CENTER = { x: SOURCE_SIZE / 2, y: SOURCE_BASELINE / 2 };
-// Placement works on a grid of this many stroke units per cell.
-const CELL_SIZE = 10;
+const { CELL_SIZE, CHARACTER_CENTER, rasterCells, strokesBounds, partGroups, renderStrokeGrid, strokeColor, strokeDrawing } = KanjiStrokes;
 const ANGLE_ATTEMPTS = 10;
 const POSITION_ATTEMPTS = 40;
 const MIN_SHRINK = 0.3;
@@ -38,11 +35,11 @@ const elements = {
   shuffle: document.querySelector("#shuffleButton"),
   guideOpacity: document.querySelector("#guideOpacity"),
   guideOpacityValue: document.querySelector("#guideOpacityValue"),
+  guideColor: document.querySelector("#guideColor"),
   inkColor: document.querySelector("#inkColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   moveDuration: document.querySelector("#moveDuration"),
   moveDurationValue: document.querySelector("#moveDurationValue"),
-  settleMode: document.querySelector("#settleMode"),
   overlapTimingControls: document.querySelector("#overlapTimingControls"),
   stagger: document.querySelector("#stagger"),
   staggerValue: document.querySelector("#staggerValue"),
@@ -60,8 +57,6 @@ const elements = {
   imageTime: document.querySelector("#imageTime"),
 };
 const context = elements.canvas.getContext("2d");
-const cellCanvas = document.createElement("canvas");
-const cellContext = cellCanvas.getContext("2d", { willReadFrequently: true });
 
 // "指定" mode: the pieces settle in the order they were clicked.
 const orderPicker = MotionOrder.createOrderPicker({
@@ -71,9 +66,17 @@ const orderPicker = MotionOrder.createOrderPicker({
   onChange: () => rebuildPlacement(),
 });
 
-// The picker lists every piece by the number shown in the grouping editor.
+// The picker draws every piece in the colour it has in the grouping editor.
 function syncOrderPicker() {
-  orderPicker.setItems(state.pieces.map((_, index) => ({ id: index, label: index + 1 })));
+  orderPicker.setItems(state.pieces.map((piece, index) => ({
+    id: index,
+    label: `まとまり${index + 1}`,
+    draw() {
+      const drawing = strokeDrawing(state.strokes, piece.strokes);
+      drawing.style.setProperty("--piece-color", strokeColor(index));
+      return drawing;
+    },
+  })));
   orderPicker.setVisible(elements.returnOrder.value === "specified");
 }
 const state = {
@@ -94,6 +97,7 @@ const state = {
   controller: null,
   loadTimer: 0,
   legacyStaggerPercent: null,
+  legacySequential: false,
   legacyDuration: 6,
 };
 
@@ -121,10 +125,10 @@ function saveSettings() {
     strokesPerPiece: elements.strokesPerPiece.value,
     manualGroups: state.manualGroups,
     guideOpacity: elements.guideOpacity.value,
+    guideColor: elements.guideColor.value,
     inkColor: elements.inkColor.value,
     backgroundColor: elements.backgroundColor.value,
     moveDuration: elements.moveDuration.value,
-    settleMode: elements.settleMode.value,
     startInterval: elements.stagger.value,
     returnOrder: elements.returnOrder.value,
     easing: elements.easing.value,
@@ -144,12 +148,13 @@ function restoreSettings() {
     elements.character.value = state.character;
   }
   if (Number.isFinite(Number(settings.seed))) state.seed = Number(settings.seed);
-  const controls = ["regionSize", "rotation", "scaleVariation", "pieceGap", "grouping", "strokesPerPiece", "partCount", "guideOpacity", "inkColor", "backgroundColor", "moveDuration", "settleMode", "returnOrder", "easing", "outputSize", "previewSpeed", "imageTime"];
+  const controls = ["regionSize", "rotation", "scaleVariation", "pieceGap", "grouping", "strokesPerPiece", "partCount", "guideOpacity", "guideColor", "inkColor", "backgroundColor", "moveDuration", "returnOrder", "easing", "outputSize", "previewSpeed", "imageTime"];
   controls.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
   if (Number.isFinite(Number(settings.startInterval))) {
     MotionStorage.restoreControl(elements.stagger, settings.startInterval);
   } else if (Number.isFinite(Number(settings.stagger))) {
     state.legacyStaggerPercent = Number(settings.stagger);
+    state.legacySequential = settings.settleMode === "sequential";
     state.legacyDuration = Number(settings.duration) || 6;
   }
   if (Array.isArray(settings.specifiedOrder)) {
@@ -170,112 +175,6 @@ function setMessage(message = "") {
   elements.canvasMessage.hidden = !message;
 }
 
-// Strokes and pieces are compared on a coarse bitmap rather than by bounding
-// box: an L-shaped stroke may tuck into another's hollow without touching it.
-function rasterCells(strokes, center, angle, scale, margin) {
-  const half = Math.ceil((Math.hypot(...strokesSize(strokes)) * scale / 2 + margin) / CELL_SIZE) + 1;
-  const size = half * 2;
-  if (cellCanvas.width < size) cellCanvas.width = cellCanvas.height = size;
-  cellContext.setTransform(1, 0, 0, 1, 0, 0);
-  cellContext.clearRect(0, 0, size, size);
-  cellContext.translate(half, half);
-  cellContext.scale(scale / CELL_SIZE, scale / CELL_SIZE);
-  cellContext.rotate(angle);
-  cellContext.translate(-center.x, -center.y);
-  cellContext.lineJoin = "round";
-  cellContext.lineWidth = Math.max(0.01, margin * 2 / scale);
-  strokes.forEach((stroke) => {
-    cellContext.fill(stroke.shape);
-    cellContext.stroke(stroke.shape);
-  });
-  const { data } = cellContext.getImageData(0, 0, size, size);
-  const cells = [];
-  for (let index = 0; index < size * size; index += 1) {
-    if (data[index * 4 + 3] > 0) cells.push([index % size - half, Math.floor(index / size) - half]);
-  }
-  return cells;
-}
-
-function strokesBounds(strokes) {
-  const minX = Math.min(...strokes.map((stroke) => stroke.bounds.minX));
-  const maxX = Math.max(...strokes.map((stroke) => stroke.bounds.maxX));
-  const minY = Math.min(...strokes.map((stroke) => stroke.bounds.minY));
-  const maxY = Math.max(...strokes.map((stroke) => stroke.bounds.maxY));
-  return { minX, maxX, minY, maxY, x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
-}
-
-function strokesSize(strokes) {
-  const bounds = strokesBounds(strokes);
-  return [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY];
-}
-
-// The stroke data does not say which strokes form a component, so the character
-// is cut in two again and again wherever it comes apart most naturally, until
-// there are as many parts as requested.
-function partGroups(wanted) {
-  const masks = state.strokes.map((stroke) => new Set(
-    rasterCells([stroke], CHARACTER_CENTER, 0, 1, 4).map(([x, y]) => y * 4096 + x),
-  ));
-  const touching = masks.map((mask) => masks.map((other) => [...mask].some((cell) => other.has(cell))));
-  const boundsOf = (group) => strokesBounds(group.map((index) => state.strokes[index]));
-
-  // Higher is a more believable boundary between two components.
-  const scoreCut = (first, second) => {
-    const a = boundsOf(first);
-    const b = boundsOf(second);
-    const contacts = first.reduce((sum, index) => sum + second.filter((other) => touching[index][other]).length, 0);
-    const sideways = Math.max(b.minX - a.maxX, a.minX - b.maxX) / SOURCE_SIZE + 0.04;
-    const stacked = Math.max(b.minY - a.maxY, a.minY - b.maxY) / SOURCE_SIZE;
-    // An enclosure overlaps its contents on both axes but still never touches.
-    const holds = (outer, inner) => outer.minX < inner.minX && outer.maxX > inner.maxX && outer.minY < inner.minY && outer.maxY > inner.maxY;
-    // Requiring the frame to be the smaller side keeps a stroke or two inside a
-    // large part from looking like the contents of one.
-    const framed = (holds(a, b) && first.length <= second.length) || (holds(b, a) && second.length <= first.length);
-    const apart = framed ? 0.04 : -0.08;
-    const separation = Math.max(sideways, stacked, contacts ? -1 : apart);
-    // Components are written one after the other, so few switches are expected.
-    const inFirst = new Set(first);
-    const written = [...first, ...second].sort((x, y) => x - y);
-    const switches = written.filter((index, position) => position && inFirst.has(index) !== inFirst.has(written[position - 1])).length;
-    const smaller = Math.min(first.length, second.length);
-    return separation - contacts * 0.06 - (switches - 1) * 0.05 - (smaller === 1 ? 0.12 : 0) + smaller / written.length * 0.12;
-  };
-
-  const connectedTo = (start, group) => {
-    const reached = new Set([start]);
-    // A Set visits members added during the loop, which makes this a flood fill.
-    for (const index of reached) group.filter((other) => touching[index][other]).forEach((other) => reached.add(other));
-    return reached;
-  };
-
-  const bestCut = (group) => {
-    let best = null;
-    const consider = (first) => {
-      const members = new Set(first);
-      const second = group.filter((index) => !members.has(index));
-      if (!first.length || !second.length) return;
-      const score = scoreCut(first, second);
-      if (!best || score > best.score) best = { score, group, parts: [first, second] };
-    };
-    const orders = [
-      group,
-      [...group].sort((a, b) => state.strokes[a].bounds.cx - state.strokes[b].bounds.cx),
-      [...group].sort((a, b) => state.strokes[a].bounds.cy - state.strokes[b].bounds.cy),
-    ];
-    orders.forEach((order) => order.forEach((_, count) => consider(order.slice(0, count))));
-    group.forEach((index) => consider([...connectedTo(index, group)]));
-    return best;
-  };
-
-  const groups = [state.strokes.map((_, index) => index)];
-  while (groups.length < Math.min(wanted, state.strokes.length)) {
-    const cut = groups.filter((group) => group.length > 1).map(bestCut)
-      .reduce((best, candidate) => candidate.score > best.score ? candidate : best);
-    groups.splice(groups.indexOf(cut.group), 1, ...cut.parts);
-  }
-  return groups;
-}
-
 function strokeGroups() {
   const all = state.strokes.map((_, index) => index);
   const mode = elements.grouping.value;
@@ -283,7 +182,7 @@ function strokeGroups() {
     const size = Number(elements.strokesPerPiece.value);
     return all.filter((index) => index % size === 0).map((index) => all.slice(index, index + size));
   }
-  if (mode === "part") return partGroups(Number(elements.partCount.value));
+  if (mode === "part") return partGroups(state.strokes, Number(elements.partCount.value));
   if (mode === "manual" && state.manualGroups?.length === all.length) {
     const groups = new Map();
     state.manualGroups.forEach((id, index) => groups.set(id, [...(groups.get(id) || []), index]));
@@ -405,40 +304,17 @@ function buildPlacements() {
   setStatus(`${state.pieces.length}個を重ならないように配置${shrunk}`, "ready");
 }
 
-function pieceColor(index) {
-  return `hsl(${(index * 137.5 + 262) % 360} 62% 42%)`;
-}
-
-// Each button is a tiny drawing of its stroke, because a stroke number alone
-// tells nobody which stroke it is.
 function renderGroupEditor() {
   const pieceOf = new Map(state.pieces.flatMap(({ strokes }, piece) => strokes.map((stroke) => [stroke, piece])));
-  elements.groupGrid.replaceChildren(...state.strokes.map((stroke, index) => {
-    const piece = pieceOf.get(index);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.style.setProperty("--piece-color", pieceColor(piece));
-    button.classList.toggle("is-selected", state.selectedStrokes.has(index));
-    button.setAttribute("aria-pressed", String(state.selectedStrokes.has(index)));
-    button.setAttribute("aria-label", `${index + 1}画目（まとまり${piece + 1}）`);
-    const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    drawing.setAttribute("viewBox", "0 -900 1024 1024");
-    state.strokes.forEach((other, otherIndex) => {
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", other.path);
-      path.setAttribute("transform", "scale(1 -1)");
-      if (otherIndex === index) path.setAttribute("class", "is-own");
-      drawing.append(path);
-    });
-    const badge = document.createElement("small");
-    badge.textContent = String(piece + 1);
-    button.append(drawing, badge);
-    button.addEventListener("click", () => {
+  renderStrokeGrid(elements.groupGrid, state.strokes, {
+    colorIndex: (index) => pieceOf.get(index),
+    label: (index) => `${index + 1}画目（まとまり${pieceOf.get(index) + 1}）`,
+    isSelected: (index) => state.selectedStrokes.has(index),
+    onToggle(index) {
       if (!state.selectedStrokes.delete(index)) state.selectedStrokes.add(index);
       renderGroupEditor();
-    });
-    return button;
-  }));
+    },
+  });
   elements.groupJoin.disabled = state.selectedStrokes.size < 2;
   elements.groupSplit.disabled = state.selectedStrokes.size < 1;
 }
@@ -479,15 +355,8 @@ function strokeRank(index) {
   return 0;
 }
 
-// One at a time means a piece has landed before the next one leaves.
-function strokeMoveLimit() {
-  return elements.settleMode.value === "sequential" && elements.returnOrder.value !== "simultaneous"
-    ? Math.max(0.02, Number(elements.stagger.value))
-    : 6;
-}
-
 function strokeMoveTime() {
-  return MotionToolkit.clamp(Number(elements.moveDuration.value), 0.02, strokeMoveLimit());
+  return Number(elements.moveDuration.value);
 }
 
 function strokeStartInterval() {
@@ -502,7 +371,7 @@ function syncStrokeStartIntervalLimit() {
 
 function migrateLegacyStartInterval() {
   if (state.legacyStaggerPercent === null || state.pieces.length <= 1) return;
-  if (elements.settleMode.value === "sequential" && elements.returnOrder.value !== "simultaneous") {
+  if (state.legacySequential && elements.returnOrder.value !== "simultaneous") {
     elements.stagger.value = String(strokeMoveTime());
     state.legacyStaggerPercent = null;
     return;
@@ -552,7 +421,7 @@ function render(progress = player?.state.playhead || 0) {
   context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
   if (state.placements.length) {
     const guide = Number(elements.guideOpacity.value) / 100;
-    if (guide > 0) state.pieces.forEach((piece) => drawPiece(piece, { dx: 0, dy: 0, angle: 0, scale: 1 }, 1, guide));
+    if (guide > 0) state.pieces.forEach((piece) => drawPiece(piece, { dx: 0, dy: 0, angle: 0, scale: 1 }, 1, guide, elements.guideColor.value));
     state.pieces.forEach((piece, index) => {
       const amount = strokeAmount(index, progress);
       drawPiece(piece, state.placements[index], amount, 1, amount >= 0.999 ? SETTLED_COLOR : elements.inkColor.value);
@@ -572,16 +441,11 @@ function updateLabels(progress = player?.state.playhead || 0) {
   elements.partCountControl.hidden = elements.grouping.value !== "part";
   elements.strokesPerPieceControl.hidden = elements.grouping.value !== "count";
   elements.guideOpacityValue.value = `${elements.guideOpacity.value}%`;
-  elements.moveDuration.max = String(strokeMoveLimit());
-  if (Number(elements.moveDuration.value) > Number(elements.moveDuration.max)) elements.moveDuration.value = elements.moveDuration.max;
   syncStrokeStartIntervalLimit();
   const moveTime = strokeMoveTime();
   elements.moveDurationValue.value = `${moveTime.toFixed(moveTime < 0.1 ? 2 : 1)} 秒`;
-  const interval = strokeStartInterval();
-  if (elements.returnOrder.value === "simultaneous") elements.staggerValue.value = "同時";
-  else elements.staggerValue.value = `${interval.toFixed(2)}秒`;
-  elements.stagger.disabled = elements.returnOrder.value === "simultaneous";
-  elements.overlapTimingControls.hidden = false;
+  elements.staggerValue.value = `${Number(elements.stagger.value).toFixed(2)}秒`;
+  elements.overlapTimingControls.hidden = elements.returnOrder.value === "simultaneous";
   document.querySelectorAll('.color-control input[type="color"]').forEach((input) => { input.nextElementSibling.value = input.value.toUpperCase(); });
   const fixed = state.pieces.filter((_, index) => strokeAmount(index, progress) >= 0.999).length;
   elements.stageStatus.textContent = state.loading ? "画データを読み込み中" : state.strokes.length ? `${fixed} / ${state.pieces.length}個 確定` : "画データなし";
@@ -700,7 +564,7 @@ elements.shuffle.addEventListener("click", () => {
   updateLabels();
   render();
 }));
-[elements.settleMode, elements.returnOrder, elements.easing].forEach((control) => control.addEventListener("change", () => {
+[elements.returnOrder, elements.easing].forEach((control) => control.addEventListener("change", () => {
   syncOrderPicker();
   player.reset();
   saveSettings();

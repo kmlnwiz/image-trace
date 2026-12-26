@@ -16,10 +16,9 @@
     <main class="workspace tool-workspace tool-shell">
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="文章とパネルの設定">
         <section class="control-section">
-          <div class="section-heading"><h2>文章</h2><output id="characterCount" class="meta-value">0 / 24</output></div>
-          <textarea id="textInput" class="text-area typography-input" rows="2" maxlength="128" spellcheck="false">ひらがな カタカナ
+          <div class="section-heading"><h2 data-help="最大2行・各行12文字">文章</h2><output id="characterCount" class="meta-value">0 / 24</output></div>
+          <textarea id="textInput" aria-label="文字列" class="text-area typography-input" rows="2" maxlength="128" spellcheck="false">ひらがな カタカナ
 TYPE PANEL 1</textarea>
-          <p class="field-hint">最大2行・各行12文字</p>
           <div class="script-note" aria-label="対応文字"><span>ひらがな</span><span>カタカナ</span><span>漢字</span><span>英字</span><span>数字</span></div>
         </section>
 
@@ -36,9 +35,9 @@ TYPE PANEL 1</textarea>
           <div class="field-row select-row"><label for="fontStyle">書体</label><select id="fontStyle"><option value="sans" selected>ゴシック</option><option value="serif">明朝</option><option value="mono">等幅</option></select></div>
           <div class="local-font-row"><label class="button button-secondary" for="fontFile">フォントを選択</label><input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden /><span id="fontFileName">端末内のフォント</span><button id="fontClearButton" class="text-button" type="button" hidden>解除</button></div>
           <label class="field-row" for="fontSize"><span>文字サイズ</span><output id="fontSizeValue">96 px</output></label><input id="fontSize" class="range" type="range" min="36" max="170" step="2" value="96" />
-          <div class="field-row color-row"><label for="panelColor">表裏パネル</label><span class="color-control"><input id="panelColor" type="color" value="#f2ede3" /><output>#F2EDE3</output></span></div>
-          <div class="field-row color-row"><label for="textColor">表裏文字</label><span class="color-control"><input id="textColor" type="color" value="#17242b" /><output>#17242B</output></span></div>
-          <div class="field-row color-row"><label for="settledColor">確定表示</label><span class="color-control"><input id="settledColor" type="color" value="#D83131" /><output>#D83131</output></span></div>
+          <div class="field-row color-row"><label for="panelColor">パネル</label><span class="color-control"><input id="panelColor" type="color" value="#f2ede3" /><output>#F2EDE3</output></span></div>
+          <div class="field-row color-row"><label for="textColor">文字</label><span class="color-control"><input id="textColor" type="color" value="#17242b" /><output>#17242B</output></span></div>
+          <div class="field-row color-row"><label for="settledColor">確定</label><span class="color-control"><input id="settledColor" type="color" value="#D83131" /><output>#D83131</output></span></div>
           <div class="field-row color-row"><label for="backgroundColor">背景</label><span class="color-control"><input id="backgroundColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
         </section>
       </aside>
@@ -60,16 +59,16 @@ TYPE PANEL 1</textarea>
           </div>
           <button id="shuffleButton" class="button button-accent" type="button" hidden><span aria-hidden="true">↝</span>順番をシャッフル</button>
           <label class="field-row" for="flipDuration"><span>1枚の反転時間</span><output id="flipDurationValue">0.8 秒</output></label><input id="flipDuration" class="range" type="range" min="0.2" max="3" step="0.1" value="0.8" />
-          <label class="field-row" for="startInterval"><span>めくり始めの間隔</span><output id="startIntervalValue">1.10 秒</output></label><input id="startInterval" class="range" type="range" min="0" max="5" step="0.01" value="1.1" />
-          <div class="field-row select-row"><label for="easing">めくり方</label><select id="easing"><option value="linear">一定</option><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option></select></div>
+          <label class="field-row" for="startInterval"><span>めくり始める間隔</span><output id="startIntervalValue">1.10 秒</output></label><input id="startInterval" class="range" type="range" min="0" max="5" step="0.01" value="1.1" />
+          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="linear">一定</option><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option></select></div>
         </section>
 
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
-          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
-          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <div class="field-row select-row"><label for="finishStyle" data-help="「残りを一度に」は、まだ動いていない分を同時に動かします">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishAt"><span data-help="ここまでが「途中」。残りの動きは「仕上げ」で完成させます">仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>
         </section>
 

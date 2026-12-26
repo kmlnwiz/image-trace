@@ -29,6 +29,9 @@
     "gradient-loop": "motion-lab:gradient-loop-settings:v1",
     "stripe-drift": "motion-lab:stripe-drift-settings:v1",
     "noise-plasma": "motion-lab:noise-plasma-settings:v1",
+    "dice-type": "motion-lab:dice-type-settings:v1",
+    "twist-cube": "motion-lab:twist-cube-settings:v1",
+    transition: "motion-lab:transition-settings:v1",
   };
   const settingsKey = settingsKeys[page];
 
@@ -131,7 +134,9 @@
         && !control.closest(".transport")
         && control.id !== "timeline"
         // The typed mirrors of a slider follow it, so only the slider is stored.
-        && !control.classList.contains("value-input"));
+        && !control.classList.contains("value-input")
+        // Fields that only show whichever part is selected right now.
+        && !control.hasAttribute("data-view-only"));
   }
 
   function captureControls() {

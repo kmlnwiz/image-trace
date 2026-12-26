@@ -11,7 +11,13 @@
   min-height: 100vh;
   min-height: 100dvh;
   color: var(--ink);
+  font-weight: 700;
   background: var(--page);
+}
+
+/* Bold is the default everywhere; colour and size carry the hierarchy. */
+.tool-page :where(button, input, select, textarea) {
+  font-weight: inherit;
 }
 
 /* Rows laid out with flex or grid would otherwise ignore the attribute. */
@@ -122,6 +128,7 @@
 .tool-page .section-heading h2 {
   margin: 0;
   font-size: 13px;
+  font-weight: 800;
   line-height: 1.3;
 }
 
@@ -225,6 +232,8 @@
   min-width: 0;
   min-height: 0;
   display: grid;
+  /* Without a set column, the transport's own width would stretch the stage. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   background: #e9edef;
 }
@@ -310,7 +319,7 @@
 .tool-page .tool-sidebar .section-heading :is(output, .meta-value) {
   color: var(--muted);
   font-size: var(--ui-note);
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .tool-page .tool-sidebar .field-row {
@@ -322,7 +331,7 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--ui-text);
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .tool-page .tool-sidebar .field-row > :is(label, span:first-child) {
@@ -368,24 +377,24 @@
   margin: 0;
 }
 
-.tool-page .tool-sidebar :is(.field-hint, .field-help, .section-help, .data-credit, .pick-hint, .field-block small, .data-status, .status-row, .loop-note, .local-font-row > span) {
+.tool-page .tool-sidebar :is(.field-hint, .field-help, .section-help, .data-credit, .field-block small, .data-status, .status-row, .loop-note, .local-font-row > span) {
   color: var(--muted);
   font-size: var(--ui-note);
   line-height: 1.6;
   text-wrap: pretty;
 }
 
-.tool-page .tool-sidebar :is(.range-pair, .grid-size-controls, .column-setting, .direction-summary span, .sequence-block > span, .loop-note strong, .family-button output, .stop-toggle, .file-copy > span) {
+.tool-page .tool-sidebar :is(.range-pair, .grid-size-controls, .column-setting, .sequence-block > span, .loop-note strong, .family-button output, .stop-toggle, .file-copy > span) {
   font-size: var(--ui-note);
 }
 
 .tool-page .tool-sidebar :is(.range-pair, .grid-size-controls) label {
   font-size: inherit;
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .tool-page .tool-sidebar select {
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .tool-page .tool-sidebar .section-heading .text-button {
@@ -418,7 +427,7 @@
   margin-top: calc(2px - var(--ui-gap));
 }
 
-.tool-page .tool-sidebar :is(.control-section, .panel-section) :is(.field-hint, .field-help, .data-status, .status-row, .pick-hint, .palette-grid, .script-note):not(.section-heading + *) {
+.tool-page .tool-sidebar :is(.control-section, .panel-section) :is(.field-hint, .field-help, .data-status, .status-row, .palette-grid, .script-note):not(.section-heading + *) {
   margin-top: calc(7px - var(--ui-gap));
 }
 
@@ -778,6 +787,33 @@
   color: rgba(255, 255, 255, 0.78);
 }
 
+/* A drawn item stays in its own colours; only the badge carries the order. */
+.tool-page .order-picker-grid:has(.has-drawing) {
+  max-height: 304px;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+}
+
+.tool-page .order-picker-grid button.has-drawing.is-assigned {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--tool-accent-soft, var(--accent-soft));
+}
+
+.tool-page .order-picker-grid button.has-drawing small:empty { display: none; }
+
+.tool-page .order-picker-grid button.has-drawing small {
+  top: -1px;
+  right: -1px;
+  bottom: auto;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 0 4px 0 5px;
+  color: white;
+  font-size: 10px;
+  text-align: center;
+  background: var(--accent);
+}
+
 .tool-page .order-picker-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1061,11 +1097,147 @@
   }
 }
 
+/* --- pickers that draw what they pick -------------------------------------- */
+
+.tool-page .group-grid {
+  max-height: 304px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 5px;
+  overflow-y: auto;
+}
+
+.tool-page .group-grid button {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--piece-color);
+  border-radius: 5px;
+  background: white;
+  cursor: pointer;
+}
+
+.tool-page .group-grid button.is-selected {
+  outline: 2px solid var(--piece-color);
+  outline-offset: -1px;
+  background: var(--tool-accent-soft, var(--accent-soft));
+}
+
+.tool-page .group-grid small {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: var(--piece-color);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tool-page .stroke-drawing {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.tool-page .stroke-drawing path { fill: #dde2e6; }
+.tool-page .stroke-drawing path.is-written { fill: #87939b; }
+.tool-page .stroke-drawing path.is-own { fill: var(--piece-color, var(--accent)); }
+
+/* --- help: the "?" beside a label and its bubble ---------------------------- */
+
+.tool-page .help-button {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  display: inline-grid;
+  place-items: center;
+  margin-left: 5px;
+  padding: 0;
+  border: 1px solid #b4bfc5;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+  vertical-align: middle;
+  background: white;
+  cursor: help;
+}
+
+/* The mark is drawn here so that it never becomes part of the label's text. */
+.tool-page .help-button::before { content: "?"; }
+
+/* A larger area to hit than the circle that is drawn. */
+.tool-page .help-button::after {
+  position: absolute;
+  inset: -7px;
+  content: "";
+}
+
+.tool-page .help-button:is(:hover, :focus-visible, [aria-describedby]) {
+  color: white;
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.help-bubble {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: white;
+  font-size: 12px;
+  line-height: 1.6;
+  text-wrap: pretty;
+  background: #172128;
+  box-shadow: var(--ui-shadow);
+  pointer-events: none;
+}
+
+/* Phones: the name gets its own row, otherwise the buttons are squeezed over it.
+   A second window is of no use there. */
+@media (max-width: 720px) {
+  .tool-page .tool-header {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 14px;
+  }
+
+  .tool-page .tool-brand p,
+  .tool-page .popout-button { display: none; }
+
+  .tool-page .tool-stage > .transport { gap: 8px; padding-inline: 12px; }
+  .tool-page .transport .speed-control select { width: 84px; min-width: 0; padding-inline: 10px 4px; }
+
+  .tool-page .header-actions { justify-content: flex-start; }
+  .tool-page .header-actions > * { flex: 0 0 auto; white-space: nowrap; }
+  .tool-page .header-actions > .tool-switcher { min-width: 0; flex: 1 1 0; }
+  .tool-page .tool-switcher > summary { justify-content: space-between; }
+  .tool-page .tool-switcher > summary > span { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* The narrowest phones: a header with a third button takes a second row. */
+@media (max-width: 340px) {
+  .tool-page .header-actions { flex-wrap: wrap; }
+  .tool-page .transport .time-input { width: 52px; padding-inline: 0; font-size: 16px; }
+  .tool-page .transport .timeline-block { min-width: 0; }
+  .tool-page .header-actions > .tool-switcher { flex-basis: 96px; }
+}
+
 /* --- touch: finger-sized targets ------------------------------------------ */
 /* Text fields are 16px because iPadOS zooms the whole page into anything
    smaller when it takes focus. */
 
 @media (pointer: coarse) {
+  .tool-page .help-button { width: 20px; height: 20px; margin-left: 7px; font-size: 12px; }
+  .tool-page .help-button::after { inset: -10px; }
+  .help-bubble { font-size: 14px; max-width: min(280px, calc(100vw - 16px)); }
   :root { --ui-control-height: 44px; }
   .tool-page { --ui-gap: 16px; --ui-row-height: 36px; --ui-text: 14px; --ui-note: 12px; }
 
@@ -1110,7 +1282,6 @@
   .tool-page .order-picker-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .tool-page .order-picker-grid button { min-height: 46px; }
   .tool-page .order-picker-grid button small { font-size: 9px; }
-  .tool-page .stroke-picker button { width: 44px; height: 44px; font-size: 13px; }
   .tool-page .tool-switcher-item { padding: 10px; }
   .tool-page .tool-switcher-item strong { font-size: 13px; }
   .tool-page .tool-switcher-item small,

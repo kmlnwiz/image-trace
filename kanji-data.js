@@ -71,7 +71,6 @@
   }
 
   function parse(data) {
-    const radicalSet = new Set(Array.isArray(data.radStrokes) ? data.radStrokes.map(Number) : []);
     return {
       strokes: data.strokes.map((pathData, index) => ({
         number: index + 1,
@@ -79,7 +78,6 @@
         shape: new Path2D(pathData),
         bounds: boundsFromMedian(data.medians?.[index], pathData),
       })),
-      radicalIndices: [...radicalSet].filter((index) => index >= 0 && index < data.strokes.length),
     };
   }
 

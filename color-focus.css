@@ -2,7 +2,7 @@
   font-family: Inter, "Segoe UI", "Noto Sans JP", sans-serif;
   color: #172128;
   background: #f4f6f7;
-  font-synthesis: none;
+  font-synthesis: weight;
   --ink: #172128;
   --muted: #6c7880;
   --line: #d9dfe2;
@@ -424,21 +424,6 @@ a {
 
 .family-button-neutral {
   grid-column: 1 / -1;
-}
-
-.pick-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 12px 0 0;
-  color: #78858c;
-  font-size: 8px;
-  line-height: 1.5;
-}
-
-.pick-hint span {
-  color: var(--accent);
-  font-size: 12px;
 }
 
 .stage-panel {

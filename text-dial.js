@@ -418,7 +418,7 @@ function drawDial(x, y, width, height, character, index, playhead) {
 
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.font = `700 ${fontSize}px ${fontFamily()}`;
+  context.font = `800 ${fontSize}px ${fontFamily()}`;
   const centerRgb = hexToRgb(textColor);
   const dialRgb = hexToRgb(dialColor);
 

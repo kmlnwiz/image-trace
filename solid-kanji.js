@@ -10,9 +10,10 @@ const element = (id) => document.querySelector(`#${id}`);
 const elements = Object.fromEntries([
   "textInput", "characterCount", "layout", "letterGap", "letterGapValue", "fontStyle", "fontFile", "fontFileName", "fontClearButton",
   "bold", "boldValue", "pose", "depth", "depthValue", "size", "sizeValue", "perspective", "perspectiveValue", "shade", "shadeValue",
-  "shadow", "shadowValue", "shadowBlur", "shadowBlurValue", "lightAngle", "lightAngleValue",
+  "shadow", "shadowValue", "shadowBlur", "shadowBlurValue", "lightAngle", "lightAngleValue", "glow", "glowValue",
   "faceColor", "sideColor", "backgroundColor", "cameraMode", "startElevation", "startElevationValue", "startElevationControl",
-  "endElevation", "endElevationValue", "endElevationLabel", "turns", "turnsValue", "direction", "heading", "headingValue",
+  "middleElevation", "middleElevationValue", "middleElevationLabel",
+  "endElevation", "endElevationValue", "endElevationControl", "finalMove", "finalMoveValue", "finalMoveControl", "turns", "turnsValue", "direction", "heading", "headingValue",
   "duration", "durationValue", "hold", "holdValue", "holdControl", "pauseSpin", "previewSpeed", "imageTime", "outputSize",
   "stageStatus", "stageDimensions", "canvasMessage",
 ].map((id) => [id, element(id)]));
@@ -22,8 +23,8 @@ const renderer = SolidGlyph.createRenderer();
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
 const state = { mesh: null, localFontFamily: "", localFontName: "", lastFontStyle: "sans" };
 
-const SETTING_CONTROLS = ["layout", "letterGap", "fontStyle", "bold", "pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "faceColor", "sideColor",
-  "backgroundColor", "cameraMode", "startElevation", "endElevation", "turns", "direction", "heading", "duration", "hold", "previewSpeed", "imageTime", "outputSize"];
+const SETTING_CONTROLS = ["layout", "letterGap", "fontStyle", "bold", "pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "glow", "faceColor", "sideColor",
+  "backgroundColor", "cameraMode", "startElevation", "middleElevation", "endElevation", "finalMove", "turns", "direction", "heading", "duration", "hold", "previewSpeed", "imageTime", "outputSize"];
 
 const finish = MotionFinish.createFinish({
   getLoop(startShare) {
@@ -31,14 +32,24 @@ const finish = MotionFinish.createFinish({
     const mode = elements.cameraMode.value;
     return { length, landing: mode === "loop" ? secondsToTop(startShare, length) : undefined };
   },
-  // The one-way camera ends at the top by itself; leaving early only hurries it.
+  // The one-way camera goes on from the middle's last angle to the final one.
   getPlan() {
-    const end = Number(elements.duration.value);
-    return elements.cameraMode.value === "once" ? { end, fit: true } : null;
+    if (elements.cameraMode.value !== "once") return null;
+    return { end: contentSeconds(), finishStart: Number(elements.duration.value) * Number(element("finishAt").value) / 100, fit: true };
   },
   onChange: () => refresh(),
   seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
+
+// Seconds the one-way camera needs after the middle; none when it is already there.
+function finalMoveSeconds() {
+  if (elements.cameraMode.value !== "once" || elements.middleElevation.value === elements.endElevation.value) return 0;
+  return Number(elements.finalMove.value);
+}
+
+function contentSeconds() {
+  return Number(elements.duration.value) + finalMoveSeconds();
+}
 
 // The bouncing camera stops at the next top it comes to.
 function secondsToTop(startShare, length) {
@@ -75,6 +86,8 @@ function restoreSettings() {
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
   if (typeof settings.pauseSpin === "boolean") elements.pauseSpin.checked = settings.pauseSpin;
   SETTING_CONTROLS.forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
+  // There used to be one end angle, reached within the middle.
+  if (settings.middleElevation === undefined) MotionStorage.restoreControl(elements.middleElevation, settings.endElevation);
   if (!finish.restore(settings, elements.cameraMode.value === "once" ? settings.duration : null)) {
     document.querySelector("#finishEnding").value = "loop";
     // The rest at the top used to be part of the overall length.
@@ -113,7 +126,7 @@ function rebuildMesh() {
 function cameraAt(playhead) {
   const mode = elements.cameraMode.value;
   const start = Number(elements.startElevation.value);
-  const end = Number(elements.endElevation.value);
+  const end = Number(elements.middleElevation.value);
   const turns = Number(elements.turns.value);
   const duration = Number(elements.duration.value);
   const position = mode === "once" ? playhead : MotionPattern.loopPhase(playhead, duration);
@@ -127,7 +140,15 @@ function cameraAt(playhead) {
   const climb = climbShare();
   const falling = position > peak;
   const lift = MotionToolkit.clamp((falling ? 1 - position : position) / climb, 0, 1);
-  const elevation = MotionToolkit.lerp(start, end, (1 - Math.cos(lift * Math.PI)) / 2);
+  const between = (from, to, share) => MotionToolkit.lerp(from, to, (1 - Math.cos(MotionToolkit.clamp(share, 0, 1) * Math.PI)) / 2);
+  let elevation = between(start, end, lift);
+  if (mode === "once") {
+    // Only the height changes course where the middle ends. The spin is one
+    // motion across both parts, so it still comes to rest upright at the very end.
+    const seconds = playhead * contentSeconds();
+    elevation = seconds <= duration ? between(start, end, seconds / duration)
+      : between(end, Number(elements.endElevation.value), (seconds - duration) / finalMoveSeconds());
+  }
   if (mode === "loop" && !elements.pauseSpin.checked) return { elevation, spin: (position - peak) * turns };
   // Slows into the hold and speeds back up out of it, at matching speeds on
   // both sides of the loop point.
@@ -149,7 +170,7 @@ function glyphPlacement(spin) {
 
 function render(playhead) {
   draw(playhead);
-  finish.paint(context, playhead * Number(elements.duration.value));
+  finish.paint(context, playhead * contentSeconds());
 }
 
 function draw(playhead) {
@@ -172,7 +193,7 @@ function draw(playhead) {
     blur: Number(elements.shadowBlur.value) / 100,
     lightAngle: Number(elements.lightAngle.value),
   });
-  if (solid) context.drawImage(solid, 0, 0);
+  if (solid) MotionPattern.drawWithGlow(context, solid, Number(elements.glow.value) / 100);
   elements.stageStatus.textContent = state.mesh ? `カメラの角度 ${Math.round(camera.elevation)}°` : "";
 }
 
@@ -188,14 +209,19 @@ function updateLabels() {
   elements.shadowValue.value = `${elements.shadow.value}%`;
   elements.shadowBlurValue.value = `${elements.shadowBlur.value}%`;
   elements.lightAngleValue.value = `${elements.lightAngle.value}°`;
+  elements.glowValue.value = `${elements.glow.value}%`;
   elements.startElevationValue.value = `${elements.startElevation.value}°`;
+  elements.middleElevationValue.value = `${elements.middleElevation.value}°`;
+  elements.finalMoveValue.value = `${Number(elements.finalMove.value).toFixed(1)} 秒`;
   elements.endElevationValue.value = `${elements.endElevation.value}°`;
   elements.turnsValue.value = `${elements.turns.value} 周`;
   elements.headingValue.value = `${elements.heading.value}°`;
   elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
   elements.holdValue.value = `${Number(elements.hold.value).toFixed(1)} 秒`;
-  elements.endElevationLabel.textContent = spinOnly ? "カメラの角度" : "終わりの角度";
+  elements.middleElevationLabel.textContent = spinOnly ? "カメラの角度" : "終わりの角度";
   elements.startElevationControl.hidden = spinOnly;
+  elements.endElevationControl.hidden = elements.cameraMode.value !== "once";
+  elements.finalMoveControl.hidden = finalMoveSeconds() === 0;
   elements.holdControl.hidden = elements.cameraMode.value !== "loop";
   const message = !renderer ? "このブラウザではWebGLを使えないため、立体を表示できません"
     : !characters().length ? "漢字を入力してください"
@@ -206,7 +232,7 @@ function updateLabels() {
 
 const player = MotionToolkit.createPlayer({
   canvas,
-  getDuration: () => Number(elements.duration.value),
+  getDuration: contentSeconds,
   isReady: () => Boolean(renderer && state.mesh),
   render,
   // Read on every tick: the one-way camera should stop at the top, not restart.
@@ -291,7 +317,7 @@ function commitText() {
 elements.textInput.addEventListener("input", (event) => { if (!event.isComposing) commitText(); });
 elements.textInput.addEventListener("compositionend", commitText);
 [elements.layout, elements.letterGap, elements.bold].forEach((control) => control.addEventListener("input", refreshShape));
-["pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "faceColor", "sideColor", "backgroundColor", "cameraMode", "startElevation", "endElevation",
+["pose", "depth", "size", "perspective", "shade", "shadow", "shadowBlur", "lightAngle", "glow", "faceColor", "sideColor", "backgroundColor", "cameraMode", "startElevation", "middleElevation", "endElevation", "finalMove",
   "turns", "direction", "heading", "duration", "hold", "pauseSpin"].forEach((name) => elements[name].addEventListener("input", refresh));
 elements.fontStyle.addEventListener("change", async () => {
   if (elements.fontStyle.value !== state.lastFontStyle && state.localFontName) await clearLocalFont(false);

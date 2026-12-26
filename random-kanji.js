@@ -23,7 +23,6 @@ const elements = {
   strokesPerStepValue: document.querySelector("#strokesPerStepValue"),
   stepInterval: document.querySelector("#stepInterval"),
   stepIntervalValue: document.querySelector("#stepIntervalValue"),
-  durationSummary: document.querySelector("#durationSummary"),
   displayMode: document.querySelector("#displayMode"),
   revealStyle: document.querySelector("#revealStyle"),
   shuffleButton: document.querySelector("#shuffleButton"),
@@ -31,6 +30,7 @@ const elements = {
   sequencePreview: document.querySelector("#sequencePreview"),
   guideOpacity: document.querySelector("#guideOpacity"),
   guideOpacityValue: document.querySelector("#guideOpacityValue"),
+  guideColor: document.querySelector("#guideColor"),
   inkColor: document.querySelector("#inkColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
@@ -122,6 +122,7 @@ function saveSettings() {
     revealStyle: elements.revealStyle.value,
     autoShuffle: elements.autoShuffle.checked,
     guideOpacity: elements.guideOpacity.value,
+    guideColor: elements.guideColor.value,
     inkColor: elements.inkColor.value,
     backgroundColor: elements.backgroundColor.value,
     previewSpeed: elements.previewSpeed.value,
@@ -145,6 +146,7 @@ function restoreSettings() {
     displayMode: elements.displayMode,
     revealStyle: elements.revealStyle,
     guideOpacity: elements.guideOpacity,
+    guideColor: elements.guideColor,
     inkColor: elements.inkColor,
     backgroundColor: elements.backgroundColor,
     previewSpeed: elements.previewSpeed,
@@ -227,6 +229,7 @@ function parseCharacterData(data) {
   }
   return data.strokes.map((pathData, index) => ({
     number: index + 1,
+    path: pathData,
     shape: new Path2D(pathData),
   }));
 }
@@ -294,11 +297,19 @@ function renderSequencePreview() {
   elements.sequencePreview.replaceChildren();
   const visibleGroups = state.groups.slice(0, 24);
   visibleGroups.forEach((group, index) => {
-    const item = document.createElement("span");
+    const item = document.createElement("button");
+    item.type = "button";
     item.dataset.groupIndex = String(index);
     const numbers = group.strokes.map((strokeIndex) => state.strokes[strokeIndex].number).join("・");
-    item.textContent = group.position === 0 ? `${group.cycle + 1}巡 ${numbers}` : numbers;
     item.title = `${group.cycle + 1}巡目 · 第${numbers.replaceAll("・", "・第")}画`;
+    item.setAttribute("aria-label", `${item.title}へ移動`);
+    item.append(KanjiStrokes.strokeDrawing(state.strokes, group.strokes));
+    if (group.position === 0) {
+      const badge = document.createElement("small");
+      badge.textContent = `${group.cycle + 1}巡`;
+      item.append(badge);
+    }
+    item.addEventListener("click", () => showGroup(index));
     elements.sequencePreview.append(item);
   });
   if (state.groups.length > visibleGroups.length) {
@@ -307,6 +318,20 @@ function renderSequencePreview() {
     more.textContent = `+${state.groups.length - visibleGroups.length}`;
     elements.sequencePreview.append(more);
   }
+}
+
+// Seeks to the first moment of a group. The finish can change the pace, so the
+// position is searched for instead of computed.
+function showGroup(index) {
+  if (state.isExporting) return;
+  let [low, high] = [0, 1000];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (activeGroupIndex(middle / 1000) >= index) high = middle;
+    else low = middle + 1;
+  }
+  elements.timeline.value = String(low);
+  elements.timeline.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function getTotalDuration() {
@@ -395,11 +420,11 @@ function resizeOutputCanvas() {
   MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, OUTPUT_WIDTH, OUTPUT_HEIGHT);
 }
 
-function drawStroke(stroke, alpha = 1) {
+function drawStroke(stroke, alpha = 1, color = elements.inkColor.value) {
   context.save();
   applyCharacterTransform(context);
   context.globalAlpha = clamp(alpha, 0, 1);
-  context.fillStyle = elements.inkColor.value;
+  context.fillStyle = color;
   context.fill(stroke.shape);
   context.restore();
 }
@@ -451,7 +476,7 @@ function render(progress = state.playhead) {
   if (state.strokes.length) {
     const guideOpacity = Number(elements.guideOpacity.value) / 100;
     if (guideOpacity > 0) {
-      state.strokes.forEach((stroke) => drawStroke(stroke, guideOpacity));
+      state.strokes.forEach((stroke) => drawStroke(stroke, guideOpacity, elements.guideColor.value));
     }
 
     strokeAmounts(progress).forEach((amount, index) => { if (amount > 0) drawStroke(state.strokes[index], amount); });
@@ -478,8 +503,6 @@ function updateUI() {
   elements.finishDurationControl.hidden = finish.mode() === "none";
   elements.strokesPerStepValue.value = `${elements.strokesPerStep.value} 画`;
   elements.stepIntervalValue.value = `${Number(elements.stepInterval.value).toFixed(1)} 秒`;
-  const cycleCount = hasData ? state.groups[state.groups.length - 1].cycle + 1 : 0;
-  elements.durationSummary.textContent = hasData ? `${cycleCount}巡目まで` : "— 巡";
   elements.guideOpacityValue.value = `${elements.guideOpacity.value}%`;
   elements.timeline.value = String(Math.round(state.playhead * 1000));
   elements.currentTime.value = formatTime(state.playhead * duration);

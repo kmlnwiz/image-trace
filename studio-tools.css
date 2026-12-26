@@ -222,29 +222,6 @@ body {
   background: var(--tool-accent-soft);
 }
 
-.stroke-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.stroke-picker button {
-  width: 30px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 10px;
-  background: white;
-}
-
-.stroke-picker button.is-active {
-  color: white;
-  border-color: var(--tool-accent);
-  background: var(--tool-accent);
-}
-
 .mini-summary {
   margin: 0;
 }
@@ -364,14 +341,6 @@ body {
   color: white;
 }
 
-.precise-time-row {
-  margin-top: -6px;
-}
-
-.precise-time-row .number-field {
-  width: 92px;
-}
-
 .timing-actions {
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr;
@@ -406,6 +375,9 @@ body.slice-motion { --tool-accent: #147a9b; --tool-accent-soft: #e0f1f6; }
 body.flip-panels { --tool-accent: #ca6a21; --tool-accent-soft: #faebdf; }
 body.slide-puzzle { --tool-accent: #a2551f; --tool-accent-soft: #f7ebe0; }
 body.solid-kanji { --tool-accent: #2f5f9e; --tool-accent-soft: #e4edf8; }
+body.transition { --tool-accent: #4b5bb5; --tool-accent-soft: #e8eaf7; }
+body.dice-type { --tool-accent: #b4362f; --tool-accent-soft: #fae6e4; }
+body.twist-cube { --tool-accent: #23746a; --tool-accent-soft: #e0f1ee; }
 body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
 
 .silhouette-picker {
@@ -437,49 +409,35 @@ body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
   border-color: var(--tool-accent);
 }
 
-.group-grid {
-  max-height: 232px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-  gap: 5px;
-  margin-top: 12px;
-  overflow-y: auto;
-}
-
-.group-grid button {
+.slice-drawing {
   position: relative;
-  aspect-ratio: 1;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-bottom: 4px solid var(--piece-color);
-  border-radius: 5px;
-  background: white;
-  cursor: pointer;
-}
-
-.group-grid button.is-selected {
-  outline: 2px solid var(--piece-color);
-  outline-offset: -1px;
-  background: var(--tool-accent-soft);
-}
-
-.group-grid svg {
   width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
+  aspect-ratio: var(--picture-ratio);
+  overflow: hidden;
+  background: var(--picture) center / 100% 100%;
 }
 
-.group-grid path { fill: #dde2e6; }
-.group-grid path.is-own { fill: var(--piece-color); }
-
-.group-grid small {
+.slice-drawing i {
   position: absolute;
-  top: 1px;
-  right: 3px;
-  color: var(--piece-color);
-  font-size: 10px;
-  font-weight: 800;
+  outline: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 200px rgba(255, 255, 255, 0.72);
+}
+
+.tool-page .order-picker-grid.hole-picker {
+  max-height: none;
+}
+
+.tool-page .order-picker-grid.hole-picker button {
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  background: white var(--picture) var(--cell-position) / var(--picture-size);
+}
+
+/* The missing square looks missing. */
+.tool-page .order-picker-grid.hole-picker button.is-assigned {
+  border: 2px dashed var(--accent);
+  background: var(--hole-color);
 }
 
 .group-actions {
@@ -535,4 +493,142 @@ body.pencil-hatch { --tool-accent: #b8437e; --tool-accent-soft: #fae4ef; }
   #previewCanvas {
     width: 100%;
   }
+}
+
+/* Transition: ways to cover the screen are shown as pictures of themselves. */
+.transition-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+}
+
+.transition-picker button {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  background: white;
+  cursor: pointer;
+}
+
+.transition-picker canvas {
+  width: 100%;
+  display: block;
+  border-radius: 3px;
+}
+
+.direction-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  gap: 4px;
+}
+
+.direction-picker button {
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  background: white;
+  cursor: pointer;
+}
+
+.direction-picker svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:is(.transition-picker, .direction-picker, .solid-picker) button:hover { border-color: var(--accent); }
+
+:is(.transition-picker, .direction-picker, .solid-picker) button.is-selected {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Dice Type and Twist Cube */
+.solid-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+}
+
+.solid-picker.grid-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.solid-picker button {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 7px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  background: white;
+  cursor: pointer;
+}
+
+.solid-picker svg { width: 44px; }
+.grid-picker svg { width: 32px; }
+.grid-picker rect { fill: currentColor; }
+
+.net-picker {
+  width: 100%;
+  max-height: 260px;
+  display: block;
+  user-select: none;
+}
+
+.net-picker g {
+  cursor: pointer;
+  outline: none;
+}
+
+.net-picker polygon {
+  stroke: #9aa5ab;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.net-picker text {
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.net-picker g:is(:hover, :focus-visible) polygon { stroke: var(--muted); }
+
+.net-picker .net-outline {
+  fill: none;
+  stroke: #101820;
+  stroke-width: 4px;
+  pointer-events: none;
+}
+
+.tool-page .face-text {
+  width: 110px;
+  text-align: center;
+}
+
+.layer-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+@media (pointer: coarse) {
+  .direction-picker { grid-template-columns: repeat(3, 44px); }
+  .direction-picker button { height: 44px; }
 }

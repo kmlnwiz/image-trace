@@ -17,10 +17,10 @@ const elements = {
   dataStatus: document.querySelector("#dataStatus"),
   strokeCount: document.querySelector("#strokeCount"),
   strokeOrderMode: document.querySelector("#strokeOrderMode"),
-  orderSummary: document.querySelector("#orderSummary"),
-  directionSummary: document.querySelector("#directionSummary"),
   orderShuffleButton: document.querySelector("#orderShuffleButton"),
   strokeLimit: document.querySelector("#strokeLimit"),
+  strokeLimitValue: document.querySelector("#strokeLimitValue"),
+  strokeLimitPicker: document.querySelector("#strokeLimitPicker"),
   strokeDuration: document.querySelector("#strokeDuration"),
   strokeDurationValue: document.querySelector("#strokeDurationValue"),
   strokeInterval: document.querySelector("#strokeInterval"),
@@ -28,6 +28,7 @@ const elements = {
   easing: document.querySelector("#easing"),
   guideOpacity: document.querySelector("#guideOpacity"),
   guideOpacityValue: document.querySelector("#guideOpacityValue"),
+  guideColor: document.querySelector("#guideColor"),
   inkColor: document.querySelector("#inkColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
@@ -129,6 +130,7 @@ function saveSettings() {
     strokeInterval: elements.strokeInterval.value,
     easing: elements.easing.value,
     guideOpacity: elements.guideOpacity.value,
+    guideColor: elements.guideColor.value,
     inkColor: elements.inkColor.value,
     backgroundColor: elements.backgroundColor.value,
     previewSpeed: elements.previewSpeed.value,
@@ -151,6 +153,7 @@ function restoreSettings() {
     strokeInterval: elements.strokeInterval,
     easing: elements.easing,
     guideOpacity: elements.guideOpacity,
+    guideColor: elements.guideColor,
     inkColor: elements.inkColor,
     backgroundColor: elements.backgroundColor,
     previewSpeed: elements.previewSpeed,
@@ -249,6 +252,7 @@ function parseCharacterData(data) {
     }
     return {
       number: index + 1,
+      path: pathData,
       shape: new Path2D(pathData),
       median: extendedMedian,
       cumulative,
@@ -307,6 +311,24 @@ function rebuildStrokeLimitOptions() {
     || (Number(previousValue) >= 1 && Number(previousValue) <= state.strokes.length);
   elements.strokeLimit.value = canRestore ? previousValue : "all";
   state.strokeLimitPreference = elements.strokeLimit.value;
+  renderStrokeLimitPicker();
+}
+
+// Drawn in writing order, each button showing the character as far as it goes.
+// The hidden select keeps the value, so presets and section resets still work.
+function renderStrokeLimitPicker() {
+  const last = state.strokes.length - 1;
+  elements.strokeLimitValue.value = elements.strokeLimit.value === "all" ? "最後まで" : `${strokeLimit()}画目まで`;
+  KanjiStrokes.renderStrokeGrid(elements.strokeLimitPicker, state.strokes, {
+    colorIndex: (index) => index,
+    label: (index) => (index === last ? "最後まで書く" : `${index + 1}画目まで書く`),
+    isSelected: (index) => index === strokeLimit() - 1,
+    writtenBefore: true,
+    onToggle(index) {
+      elements.strokeLimit.value = index === last ? "all" : String(index + 1);
+      elements.strokeLimit.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+  });
 }
 
 function pointOutsideStroke(shape, edge, neighbor) {
@@ -515,7 +537,7 @@ function render(progress = state.playhead) {
     const guideOpacity = Number(elements.guideOpacity.value) / 100;
     if (guideOpacity > 0) {
       state.strokes.forEach((stroke) => {
-        drawCompleteStroke(context, stroke, elements.inkColor.value, guideOpacity);
+        drawCompleteStroke(context, stroke, elements.guideColor.value, guideOpacity);
       });
     }
 
@@ -555,14 +577,6 @@ function updateUI() {
   const hasData = state.strokes.length > 0;
   const animatedCount = strokeLimit();
   const mode = elements.strokeOrderMode.value;
-  const modeSummaries = {
-    normal: ["最初 → 最後", "始点 → 終点"],
-    random: ["ランダム", "始点 → 終点"],
-    reverse: ["最後 → 最初", "終点 → 始点"],
-  };
-  const [orderSummary, directionSummary] = modeSummaries[mode];
-  elements.orderSummary.textContent = orderSummary;
-  elements.directionSummary.textContent = directionSummary;
   elements.orderShuffleButton.hidden = mode !== "random";
   elements.strokeDurationValue.value = `${Number(elements.strokeDuration.value).toFixed(2)} 秒`;
   elements.strokeIntervalValue.value = `${Number(elements.strokeInterval.value).toFixed(2)} 秒`;
@@ -579,6 +593,8 @@ function updateUI() {
   elements.playButton.disabled = !hasData || state.isLoading || state.isExporting;
   elements.restartButton.disabled = !hasData || state.isLoading || state.isExporting;
   elements.strokeOrderMode.disabled = state.isLoading || state.isExporting;
+  elements.strokeLimitPicker.hidden = !hasData;
+  elements.strokeLimitPicker.inert = state.isLoading || state.isExporting;
   elements.strokeLimit.disabled = !hasData || state.isLoading || state.isExporting;
   elements.strokeDuration.disabled = !hasData || state.isLoading || state.isExporting;
   elements.orderShuffleButton.disabled = !hasData || state.isLoading || state.isExporting;
@@ -737,6 +753,7 @@ function resetStrokeOrder(announce = false) {
   state.playhead = 0;
   stopPlayback(false);
   applyStrokeOrder();
+  renderStrokeLimitPicker();
   syncIntervalLimit();
   saveSettings();
   updateUI();
@@ -748,6 +765,7 @@ elements.strokeOrderMode.addEventListener("change", () => resetStrokeOrder(false
 elements.orderShuffleButton.addEventListener("click", () => resetStrokeOrder(true));
 elements.strokeLimit.addEventListener("change", () => {
   state.strokeLimitPreference = elements.strokeLimit.value;
+  renderStrokeLimitPicker();
   syncIntervalLimit();
   saveSettings();
   updateUI();

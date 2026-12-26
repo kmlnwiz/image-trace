@@ -630,41 +630,42 @@ function buildPlacements(random) {
   }));
 }
 
+// The whole board in grey with one mino in its colour: the outline alone cannot
+// tell two minos of the same shape apart.
+function pieceDrawing(piece, board) {
+  const outline = (cells) => cells.map((cell) => `M${cell.vertices.map((point) => `${point.x} ${point.y}`).join("L")}Z`).join("");
+  const points = board.cells.flatMap((cell) => cell.vertices);
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  drawing.setAttribute("class", "piece-drawing");
+  drawing.setAttribute("viewBox", `${left} ${top} ${Math.max(...xs) - left} ${Math.max(...ys) - top}`);
+  drawing.setAttribute("aria-hidden", "true");
+  [[board.cells, "#e9edef"], [piece.cells.map((cell) => board.cells[cell]), cellColor(piece.readingIndex)]].forEach(([cells, color]) => {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", outline(cells));
+    path.setAttribute("fill", color);
+    if (cells !== board.cells) {
+      path.setAttribute("stroke", "rgba(23, 36, 43, 0.5)");
+      path.setAttribute("stroke-width", "0.06");
+    }
+    drawing.append(path);
+  });
+  return drawing;
+}
+
 function renderFixedPiecePicker() {
   elements.fixedPiecePicker.replaceChildren();
   const board = currentBoardModel();
   state.pieces.forEach((piece, index) => {
-    const points = piece.cells.flatMap((cell) => board.cells[cell].vertices);
-    const minX = Math.min(...points.map((point) => point.x));
-    const maxX = Math.max(...points.map((point) => point.x));
-    const minY = Math.min(...points.map((point) => point.y));
-    const maxY = Math.max(...points.map((point) => point.y));
-    const padding = 0.08;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "fixed-piece-button";
     button.classList.toggle("is-active", state.fixedPieceIds.has(piece.id));
     button.setAttribute("aria-pressed", String(state.fixedPieceIds.has(piece.id)));
     button.setAttribute("aria-label", `${index + 1}番のミノを最初から確定`);
-    const number = document.createElement("small");
-    number.textContent = String(index + 1);
-    const shape = document.createElement("span");
-    shape.className = "fixed-piece-shape";
-    shape.style.color = cellColor(piece.readingIndex);
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", `${minX - padding} ${minY - padding} ${Math.max(0.1, maxX - minX + padding * 2)} ${Math.max(0.1, maxY - minY + padding * 2)}`);
-    svg.setAttribute("aria-hidden", "true");
-    piece.cells.forEach((cellIndex) => {
-      const polygon = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-      polygon.setAttribute("points", board.cells[cellIndex].vertices.map((point) => `${point.x},${point.y}`).join(" "));
-      polygon.setAttribute("fill", "currentColor");
-      polygon.setAttribute("stroke", "#f7f3eb");
-      polygon.setAttribute("stroke-width", "0.06");
-      polygon.setAttribute("stroke-linejoin", "round");
-      svg.append(polygon);
-    });
-    shape.append(svg);
-    button.append(number, shape);
+    button.append(pieceDrawing(piece, board));
     button.addEventListener("click", () => {
       if (state.fixedPieceIds.has(piece.id)) state.fixedPieceIds.delete(piece.id);
       else state.fixedPieceIds.add(piece.id);
@@ -752,17 +753,15 @@ function rebuildPieces() {
   syncOrderPicker();
 }
 
-// The picker lists the pieces that actually move, labelled by their first cell
-// so a mino can be told apart on the board.
+// The picker lists the pieces that actually move.
 function syncOrderPicker() {
   const board = currentBoardModel();
   const moving = state.pieces.filter((piece) => !state.fixedPieceIds.has(piece.id));
   const sorted = [...moving].sort((a, b) => a.readingIndex - b.readingIndex);
   orderPicker.setItems(sorted.map((piece) => ({
     id: piece.id,
-    label: board.type === "triangleHex"
-      ? `△${piece.readingIndex + 1}`
-      : `${board.cells[piece.readingIndex].column + 1},${board.cells[piece.readingIndex].row + 1}`,
+    label: `${state.pieces.indexOf(piece) + 1}番のミノ`,
+    draw: () => pieceDrawing(piece, board),
   })));
   orderPicker.setVisible(elements.returnOrder.value === "specified");
 }
@@ -1093,7 +1092,7 @@ elements.shuffle.addEventListener("click", () => {
   }));
 elements.orderAllButton.addEventListener("click", () => orderPicker.selectAll());
 elements.orderClearButton.addEventListener("click", () => orderPicker.clear());
-[elements.palette, elements.colorOrder].filter(Boolean).forEach((control) => control.addEventListener("change", () => { renderFixedPiecePicker(); saveSettings(); updateLabels(); render(); }));
+[elements.palette, elements.colorOrder].filter(Boolean).forEach((control) => control.addEventListener("change", () => { renderFixedPiecePicker(); syncOrderPicker(); saveSettings(); updateLabels(); render(); }));
 elements.fontStyle.addEventListener("change", async () => {
   if (elements.fontStyle.value !== state.lastFontStyle) await clearLocalFont(false);
   state.lastFontStyle = elements.fontStyle.value;

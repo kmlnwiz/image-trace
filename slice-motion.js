@@ -75,9 +75,45 @@ const orderPicker = MotionOrder.createOrderPicker({
   onChange: () => { player.reset(); saveSettings(); render(); },
 });
 
+// Beyond this many slices the drawings are too thin to tell apart and too many
+// to paint, so the picker falls back to numbers.
+const MAX_DRAWN_SLICES = 60;
+
 function syncOrderPicker() {
-  orderPicker.setItems(state.pieces.map((piece) => ({ id: piece.index, label: piece.index + 1 })));
+  const drawn = state.pieces.length <= MAX_DRAWN_SLICES;
+  orderPicker.setItems(state.pieces.map((piece) => ({
+    id: piece.index,
+    label: drawn ? `${piece.row + 1}行${piece.column + 1}列の断片` : piece.index + 1,
+    draw: drawn && (() => {
+      const picture = document.createElement("span");
+      picture.className = "slice-drawing";
+      const slice = document.createElement("i");
+      slice.style.cssText = `left:${piece.column / piece.columns * 100}%;top:${piece.row / piece.rows * 100}%;width:${100 / piece.columns}%;height:${100 / piece.rows}%`;
+      picture.append(slice);
+      return picture;
+    }),
+  })));
   orderPicker.setVisible(elements.order.value === "specified");
+  updateOrderPicture();
+}
+
+// Every button shows this one small copy of the frame and veils all but its slice.
+function updateOrderPicture() {
+  if (elements.order.value !== "specified" || state.pieces.length > MAX_DRAWN_SLICES) return;
+  const copy = document.createElement("canvas");
+  copy.width = 160;
+  copy.height = Math.round(160 * elements.canvas.height / elements.canvas.width);
+  const copyContext = copy.getContext("2d");
+  copyContext.fillStyle = elements.backgroundColor.value;
+  copyContext.fillRect(0, 0, copy.width, copy.height);
+  if (state.image) {
+    const rect = imageRect();
+    const scale = copy.width / elements.canvas.width;
+    copyContext.drawImage(state.image, rect.x * scale, rect.y * scale, rect.width * scale, rect.height * scale);
+  }
+  const grid = document.querySelector("#orderPickerGrid");
+  grid.style.setProperty("--picture", `url(${copy.toDataURL("image/jpeg", 0.8)})`);
+  grid.style.setProperty("--picture-ratio", `${copy.width} / ${copy.height}`);
 }
 
 function rankFor(piece) {
@@ -203,7 +239,7 @@ function updateImageUI() {
 }
 
 async function setImage(image, name, bytes = 0, url = "") {
-  if (state.imageUrl) URL.revokeObjectURL(state.imageUrl); state.image = image; state.imageName = name; state.imageBytes = bytes; state.imageUrl = url; updateImageUI(); player.reset(); player.update(); render();
+  if (state.imageUrl) URL.revokeObjectURL(state.imageUrl); state.image = image; state.imageName = name; state.imageBytes = bytes; state.imageUrl = url; updateImageUI(); updateOrderPicture(); player.reset(); player.update(); render();
 }
 
 async function handleImageFile(file) {
@@ -242,8 +278,8 @@ elements.layoutButtons.forEach((button) => button.addEventListener("click", () =
 [elements.imageFit, elements.direction, elements.order, elements.easing].forEach((control) => control.addEventListener("change", () => { if (control === elements.order) rebuildPieces(); syncOrderPicker(); player.reset(); saveSettings(); render(); }));
 document.querySelector("#orderPickerAllButton").addEventListener("click", () => orderPicker.selectAll());
 document.querySelector("#orderPickerClearButton").addEventListener("click", () => orderPicker.clear());
-[elements.backgroundColor, elements.fade].forEach((control) => control.addEventListener("input", () => { updateLabels(); saveSettings(); render(); }));
-elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPieces(); player.reset(); saveSettings(); render(); player.showToast("確定順と方向をシャッフルしました"); });
-elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); player.reset(); saveSettings(); render(); });
+[elements.backgroundColor, elements.fade].forEach((control) => control.addEventListener("input", () => { updateOrderPicture(); updateLabels(); saveSettings(); render(); }));
+elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPieces(); player.reset(); saveSettings(); render(); player.showToast("順番と方向をシャッフルしました"); });
+elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); updateOrderPicture(); player.reset(); saveSettings(); render(); });
 
 (async function init() { restoreSettings(); MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions); rebuildPieces(); migrateLegacyTiming(); updateLabels(); render(); await setImage(await makeSample(), "sample-slices.png"); })();

@@ -8,7 +8,7 @@ const MAX_PER_LINE = 12;
 const elements = {
   canvas: document.querySelector("#previewCanvas"), frontText: document.querySelector("#frontText"), backText: document.querySelector("#backText"), frontCount: document.querySelector("#frontCount"), backCount: document.querySelector("#backCount"), randomDummy: document.querySelector("#randomDummyButton"),
   panelGap: document.querySelector("#panelGap"), panelGapValue: document.querySelector("#panelGapValue"), cornerRadius: document.querySelector("#cornerRadius"), cornerRadiusValue: document.querySelector("#cornerRadiusValue"), fontFamily: document.querySelector("#fontFamily"), fontFile: document.querySelector("#fontFile"), fontFileName: document.querySelector("#fontFileName"), fontClear: document.querySelector("#fontClearButton"), panelColor: document.querySelector("#panelColor"), textColor: document.querySelector("#textColor"), settledColor: document.querySelector("#settledColor"), backgroundColor: document.querySelector("#backgroundColor"),
-  spinDuration: document.querySelector("#spinDuration"), spinDurationValue: document.querySelector("#spinDurationValue"), settleDuration: document.querySelector("#settleDuration"), settleDurationValue: document.querySelector("#settleDurationValue"), minTurns: document.querySelector("#minTurns"), minTurnsValue: document.querySelector("#minTurnsValue"), maxTurns: document.querySelector("#maxTurns"), maxTurnsValue: document.querySelector("#maxTurnsValue"), timingMode: document.querySelector("#timingMode"), autoTimingControls: document.querySelector("#autoTimingControls"), settleOrder: document.querySelector("#settleOrder"), individualTiming: document.querySelector("#individualTiming"), panelTimingGrid: document.querySelector("#panelTimingGrid"), selectedPanelLabel: document.querySelector("#selectedPanelLabel"), panelSettleTime: document.querySelector("#panelSettleTime"), panelSettleTimeValue: document.querySelector("#panelSettleTimeValue"), panelSettleTimeNumber: document.querySelector("#panelSettleTimeNumber"), copyAutomatic: document.querySelector("#copyAutomaticButton"), evenTiming: document.querySelector("#evenTimingButton"), randomTiming: document.querySelector("#randomTimingButton"), randomDirection: document.querySelector("#randomDirection"), shuffle: document.querySelector("#shuffleButton"), stageStatus: document.querySelector("#stageStatus"), previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"), outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
+  spinDuration: document.querySelector("#spinDuration"), spinDurationValue: document.querySelector("#spinDurationValue"), settleDuration: document.querySelector("#settleDuration"), settleDurationValue: document.querySelector("#settleDurationValue"), minTurns: document.querySelector("#minTurns"), minTurnsValue: document.querySelector("#minTurnsValue"), maxTurns: document.querySelector("#maxTurns"), maxTurnsValue: document.querySelector("#maxTurnsValue"), timingMode: document.querySelector("#timingMode"), autoTimingControls: document.querySelector("#autoTimingControls"), settleOrder: document.querySelector("#settleOrder"), individualTiming: document.querySelector("#individualTiming"), panelTimingGrid: document.querySelector("#panelTimingGrid"), selectedPanelLabel: document.querySelector("#selectedPanelLabel"), panelSettleTime: document.querySelector("#panelSettleTime"), panelSettleTimeValue: document.querySelector("#panelSettleTimeValue"), copyAutomatic: document.querySelector("#copyAutomaticButton"), evenTiming: document.querySelector("#evenTimingButton"), randomTiming: document.querySelector("#randomTimingButton"), randomDirection: document.querySelector("#randomDirection"), shuffle: document.querySelector("#shuffleButton"), stageStatus: document.querySelector("#stageStatus"), previewSpeed: document.querySelector("#previewSpeed"), imageTime: document.querySelector("#imageTime"), outputSize: document.querySelector("#outputSize"), stageDimensions: document.querySelector("#stageDimensions"),
 };
 const context = elements.canvas.getContext("2d");
 const state = { seed: Date.now(), frontLines: [], backLines: [], panels: [], columns: 1, rows: 1, customTimes: [], selectedPanel: 0, localFontFamily: "", localFontName: "" };
@@ -193,15 +193,12 @@ function syncTimingEditor() {
   elements.individualTiming.hidden = !isIndividual;
   const duration = motionSeconds();
   elements.panelSettleTime.max = String(duration);
-  elements.panelSettleTimeNumber.max = String(duration);
   const panel = state.panels[state.selectedPanel];
   const value = panel ? MotionToolkit.clamp(Number(state.customTimes[panel.index]) || 0, 0, duration) : 0;
   elements.selectedPanelLabel.value = selectedPanelDescription(panel);
   elements.panelSettleTime.value = String(value);
-  elements.panelSettleTimeNumber.value = value.toFixed(1);
   elements.panelSettleTimeValue.value = `${value.toFixed(1)} 秒`;
   elements.panelSettleTime.disabled = !panel;
-  elements.panelSettleTimeNumber.disabled = !panel;
   [...elements.panelTimingGrid.children].forEach((button) => {
     const active = Number(button.dataset.panelIndex) === state.selectedPanel;
     button.classList.toggle("is-active", active);
@@ -432,14 +429,13 @@ elements.fontFile.addEventListener("change", async () => {
 elements.fontClear.addEventListener("click", () => clearLocalFont(true, true));
 elements.timingMode.addEventListener("change", () => { syncTimingEditor(); player.reset(); saveSettings(); render(); });
 elements.panelSettleTime.addEventListener("input", () => setSelectedPanelTime(elements.panelSettleTime.value));
-elements.panelSettleTimeNumber.addEventListener("change", () => setSelectedPanelTime(elements.panelSettleTimeNumber.value));
 elements.copyAutomatic.addEventListener("click", () => { applyTimingPreset("automatic"); player.showToast("自動の確定時刻を個別設定へ反映しました"); });
 elements.evenTiming.addEventListener("click", () => { applyTimingPreset("even"); player.showToast("確定時刻を均等に配置しました"); });
 elements.randomTiming.addEventListener("click", () => { applyTimingPreset("random"); player.showToast("確定時刻をランダムに配置しました"); });
 elements.randomDirection.addEventListener("change", () => { state.seed = Date.now(); rebuildPanels(); player.reset(); saveSettings(); render(); });
 elements.outputSize.addEventListener("change", () => { resizeOutputCanvas(); player.reset(); saveSettings(); render(); });
 document.querySelectorAll('.color-control input[type="color"]').forEach((input) => input.addEventListener("input", () => { updateLabels(); saveSettings(); render(); }));
-elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPanels(); player.reset(); saveSettings(); render(); player.showToast("回転数・向き・確定順をシャッフルしました"); });
+elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebuildPanels(); player.reset(); saveSettings(); render(); player.showToast("回転数・向き・順番をシャッフルしました"); });
 
 (async function init() {
   const restoredSettings = restoreSettings();

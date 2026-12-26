@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="theme-color" content="#f4f6f7" /><title>Twist Cube</title><link rel="stylesheet" href="studio-tools.css" /><link rel="stylesheet" href="tool-ui.css" /></head>
+  <body class="tool-page twist-cube" data-tool-key="twist-cube">
+    <header class="app-header tool-header">
+      <a class="brand-block tool-brand" href="./index.html" aria-label="ホームへ戻る"><span class="brand-mark tool-mark" aria-hidden="true">捻</span><div><h1>Twist Cube</h1><p>ひねって文字と色をそろえる</p></div></a>
+    </header>
+    <main class="workspace tool-workspace tool-shell">
+      <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="立体と文字の設定">
+        <section class="control-section">
+          <div class="section-heading"><h2>キューブ</h2></div>
+          <select id="grid" aria-label="1辺の数" hidden><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select>
+          <div id="gridPicker" class="solid-picker grid-picker" role="group" aria-label="1辺の数"></div>
+        </section>
+        <section class="control-section">
+          <div class="section-heading"><h2 data-help="正面・右・上・左・下・うしろの順に、1マス1文字で入ります">文字</h2><output id="textCount" class="meta-value"></output></div>
+          <input id="textInput" class="text-input" type="text" value="バラバラを元に戻す" autocomplete="off" spellcheck="false" aria-label="面の文字" />
+          <div class="field-row select-row"><label for="fontStyle">書体</label><select id="fontStyle"><option value="sans" selected>ゴシック</option><option value="serif">明朝</option></select></div>
+          <label class="field-row" for="fontSize"><span>文字の大きさ</span><output id="fontSizeValue">100%</output></label><input id="fontSize" class="range" type="range" min="20" max="130" step="1" value="100" />
+          <label class="check-row" for="autoTextColor"><input id="autoTextColor" type="checkbox" checked /><span data-help="明るい面には黒、暗い面には白を使います">文字色を面に合わせる</span></label><div id="textColorControl" hidden><div class="field-row color-row"><label for="textColor">文字の色</label><span class="color-control"><input id="textColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div></div>
+        </section>
+        <section class="control-section">
+          <div class="section-heading"><h2 data-help="展開図の面を押して、色を1面ずつ変えられます">面の色</h2></div>
+          <svg id="net" class="net-picker" role="group" aria-label="展開図"></svg>
+          <input id="frontColor" type="color" value="#F4F1EA" aria-label="front" hidden /><input id="rightColor" type="color" value="#E0041D" aria-label="right" hidden /><input id="topColor" type="color" value="#F2B544" aria-label="top" hidden /><input id="leftColor" type="color" value="#E8743B" aria-label="left" hidden /><input id="bottomColor" type="color" value="#2F5F9E" aria-label="bottom" hidden /><input id="backColor" type="color" value="#1F7A5C" aria-label="back" hidden />
+          <div class="field-row color-row"><label id="faceName" for="faceColor">正面の色</label><span class="color-control"><input id="faceColor" type="color" value="#F4F1EA" data-view-only /><output>#F4F1EA</output></span></div>
+        </section>
+        <section class="control-section">
+          <div class="section-heading"><h2>見た目</h2></div>
+          <div class="field-row color-row"><label for="bodyColor">本体の色</label><span class="color-control"><input id="bodyColor" type="color" value="#172128" /><output>#172128</output></span></div>
+          <label class="field-row" for="stickerGap"><span>すき間</span><output id="stickerGapValue">9%</output></label><input id="stickerGap" class="range" type="range" min="0" max="40" step="1" value="9" />
+          <label class="field-row" for="stickerRadius"><span>マスの角丸</span><output id="stickerRadiusValue">0%</output></label><input id="stickerRadius" class="range" type="range" min="0" max="100" step="1" value="0" />
+          <label class="field-row" for="size"><span>大きさ</span><output id="sizeValue">100%</output></label><input id="size" class="range" type="range" min="30" max="150" step="1" value="100" />
+          <label class="field-row" for="tilt"><span>見下ろす角度</span><output id="tiltValue">24°</output></label><input id="tilt" class="range" type="range" min="-60" max="60" step="1" value="24" />
+          <label class="field-row" for="yaw"><span>横の角度</span><output id="yawValue">-28°</output></label><input id="yaw" class="range" type="range" min="-60" max="60" step="1" value="-28" />
+          <label class="field-row" for="perspective"><span>遠近感</span><output id="perspectiveValue">26°</output></label><input id="perspective" class="range" type="range" min="5" max="50" step="1" value="26" />
+          <label class="field-row" for="shade"><span>陰影</span><output id="shadeValue">55%</output></label><input id="shade" class="range" type="range" min="0" max="100" step="1" value="55" />
+          <label class="field-row" for="glow"><span data-help="立体のまわりに、ふんわりした黒をつけます">黒い光彩</span><output id="glowValue">30%</output></label><input id="glow" class="range" type="range" min="0" max="100" step="1" value="30" />
+          <div class="field-row color-row"><label for="backgroundColor">背景</label><span class="color-control"><input id="backgroundColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
+        </section>
+      </aside>
+      <section class="stage-panel tool-stage" aria-label="列をひねる立方体のプレビュー">
+        <div class="stage-toolbar"><div><strong>プレビュー</strong><span id="stageDimensions">16:10 · 1600 × 1000</span></div><span id="stageStatus" class="stage-status"></span></div>
+        <div class="canvas-shell"><canvas id="previewCanvas" width="1600" height="1000" aria-label="列をひねる立方体のアニメーション"></canvas><p id="canvasMessage" class="canvas-message" hidden></p></div>
+        <div class="transport"><button id="restartButton" class="icon-button transport-button" type="button" aria-label="先頭に戻る">↺</button><button id="playButton" class="play-button" type="button" aria-label="再生">▶</button><div class="timeline-block"><input id="timeline" class="range timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" /><div class="time-labels"><input id="currentTime" class="time-input" type="text" inputmode="decimal" aria-label="再生位置（分:秒）" value="0:00.0" /><output id="totalTime">0:08.0</output></div></div><label class="speed-control" for="previewSpeed"><span>速度</span><select id="previewSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div>
+      </section>
+      <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="動きと出力の設定">
+        <section class="control-section">
+          <div class="section-heading"><h2>途中</h2></div>
+          <label class="field-row" for="moveCount"><span>ひねる回数</span><output id="moveCountValue">14 手</output></label><input id="moveCount" class="range" type="range" min="1" max="60" step="1" value="14" />
+          <label class="field-row" for="moveTime"><span>1手の時間</span><output id="moveTimeValue">0.35 秒</output></label><input id="moveTime" class="range" type="range" min="0.05" max="3" step="0.05" value="0.35" />
+          <label class="field-row" for="moveInterval"><span>手の間隔</span><output id="moveIntervalValue">0.05 秒</output></label><input id="moveInterval" class="range" type="range" min="0" max="2" step="0.05" value="0.05" />
+          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="linear">一定</option><option value="easeIn">ゆっくり開始</option><option value="easeOut">ゆっくり停止</option></select></div>
+          <label class="field-row" for="turns"><span>全体の回転数</span><output id="turnsValue">1 周</output></label><input id="turns" class="range" type="range" min="0" max="6" step="1" value="1" />
+          <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>崩し方をシャッフル</button>
+        </section>
+        <section class="control-section finish-section">
+          <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
+          <label class="field-row" for="finishAt"><span data-help="ここまでが「途中」。残りの動きは「仕上げ」で完成させます">仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <p id="finishSummary" class="field-hint"></p>
+        </section>
+
+        <section class="control-section export-section"><div class="section-heading"><h2>出力</h2></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div><label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">2 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="20" step="0.1" value="2" /><button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div></section>
+      </aside>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="motion-storage.js"></script>
+    <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-pattern.js"></script><script src="solid-mesh.js"></script><script src="twist-cube.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+  </body>
+</html>

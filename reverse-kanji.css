@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
   font-family: Inter, "Segoe UI", "Noto Sans JP", sans-serif;
-  font-synthesis: none;
+  font-synthesis: weight;
   --ink: #172128;
   --muted: #68757d;
   --line: #d7dde0;
@@ -245,32 +245,6 @@ a:focus-visible {
 .data-status.is-error .status-dot {
   background: var(--warm);
   box-shadow: 0 0 0 3px #fdebe6;
-}
-
-.direction-summary {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  margin-bottom: 13px;
-}
-
-.direction-summary div {
-  display: grid;
-  gap: 5px;
-  padding: 10px;
-  border: 1px solid #e0c8c2;
-  border-radius: 5px;
-  background: #fbf5f3;
-}
-
-.direction-summary span {
-  color: var(--muted);
-  font-size: 9px;
-}
-
-.direction-summary strong {
-  color: #743127;
-  font-size: 11px;
 }
 
 .field-row {

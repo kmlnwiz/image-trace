@@ -206,6 +206,17 @@
     context.restore();
   }
 
+  // Lays a rendered solid over the picture with a soft dark halo around it.
+  function drawWithGlow(context, image, amount) {
+    context.save();
+    if (amount > 0) {
+      context.shadowColor = `rgba(0, 0, 0, ${Math.min(1, amount)})`;
+      context.shadowBlur = Math.min(image.width, image.height) * (0.02 + 0.06 * amount);
+    }
+    context.drawImage(image, 0, 0);
+    context.restore();
+  }
+
   window.MotionPattern = {
     frac,
     loopPhase,
@@ -224,5 +235,6 @@
     lightDirectionName,
     paintEmboss,
     paintGrain,
+    drawWithGlow,
   };
 })();

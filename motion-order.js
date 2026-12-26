@@ -13,6 +13,8 @@
     let order = [];
 
     function sanitize() {
+      // Settings are restored before the first items exist; keep that order.
+      if (!items.length) return;
       const valid = new Set(items.map((item) => item.id));
       const seen = new Set();
       order = order.filter((id) => {
@@ -39,7 +41,9 @@
 
     function refresh() {
       sanitize();
-      if (grid) {
+      // Drawings are costly, and the tools set items on every rebuild.
+      if (grid && !editor?.hidden) {
+        const focused = [...grid.children].indexOf(document.activeElement);
         grid.replaceChildren();
         items.forEach((item, index) => {
           const button = document.createElement("button");
@@ -47,11 +51,15 @@
           const rank = order.indexOf(item.id);
           button.classList.toggle("is-assigned", rank >= 0);
           button.setAttribute("aria-label", `${item.label ?? index + 1} を順番に指定`);
-          const label = document.createElement("span");
-          label.textContent = String(item.label ?? index + 1);
+          button.setAttribute("aria-pressed", String(rank >= 0));
+          // An item that can draw itself shows its picture instead of a number.
+          const label = item.draw ? item.draw() : document.createElement("span");
+          if (item.draw) button.classList.add("has-drawing");
+          else label.textContent = String(item.label ?? index + 1);
           if (item.color) button.style.setProperty("--order-swatch", item.color);
           const badge = document.createElement("small");
-          badge.textContent = rank >= 0 ? `${rank + 1}番` : String(index + 1);
+          if (item.draw) badge.textContent = rank >= 0 ? String(rank + 1) : "";
+          else badge.textContent = rank >= 0 ? `${rank + 1}番` : String(index + 1);
           button.append(label, badge);
           button.addEventListener("click", () => {
             const current = order.indexOf(item.id);
@@ -62,6 +70,7 @@
           });
           grid.append(button);
         });
+        if (focused >= 0) grid.children[focused]?.focus({ preventScroll: true });
       }
       if (countLabel) countLabel.value = `${order.length} / ${items.length}`;
     }
@@ -92,7 +101,9 @@
         options.onChange?.();
       },
       setVisible(visible) {
-        if (editor) editor.hidden = !visible;
+        if (!editor || editor.hidden === !visible) return;
+        editor.hidden = !visible;
+        refresh();
       },
     };
   }

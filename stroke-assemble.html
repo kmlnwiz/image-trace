@@ -20,18 +20,17 @@
       <aside class="control-panel control-panel-left tool-sidebar tool-sidebar-left" aria-label="漢字と初期配置の設定">
         <section class="control-section">
           <div class="section-heading"><h2>漢字</h2><output id="strokeCount" class="meta-value">— 画</output></div>
-          <input id="characterInput" class="text-input character-input" type="text" value="集" autocomplete="off" spellcheck="false" />
+          <input id="characterInput" aria-label="漢字" class="text-input character-input" type="text" value="集" autocomplete="off" spellcheck="false" />
           <div id="dataStatus" class="data-status" role="status" aria-live="polite"><span class="status-dot"></span><span>画データを読み込み中</span></div>
         </section>
 
         <section class="control-section">
-          <div class="section-heading"><h2>まとまり</h2></div>
+          <div class="section-heading"><h2 data-help="画を選んで「まとめる」で組み直せます。">まとまり</h2></div>
           <div class="field-row select-row"><label for="grouping">分け方</label><select id="grouping"><option value="stroke" selected>1画ずつ</option><option value="count">決まった画数ごと</option><option value="part">パーツ（自動）</option><option value="manual">手動</option></select></div>
           <div id="strokesPerPieceControl" hidden><label class="field-row" for="strokesPerPiece"><span>1つにまとめる画数</span><output id="strokesPerPieceValue">3 画</output></label><input id="strokesPerPiece" class="range" type="range" min="2" max="12" step="1" value="3" /></div>
           <div id="partCountControl" hidden><label class="field-row" for="partCount"><span>パーツの数</span><output id="partCountValue">2 個</output></label><input id="partCount" class="range" type="range" min="2" max="8" step="1" value="2" /></div>
           <div id="groupGrid" class="group-grid" aria-label="画とまとまりの一覧"></div>
           <div class="group-actions"><button id="groupJoinButton" class="button button-secondary" type="button" disabled>まとめる</button><button id="groupSplitButton" class="button button-secondary" type="button" disabled>1画ずつに分ける</button></div>
-          <p class="field-hint">画を選んで「まとめる」で組み直せます。</p>
         </section>
 
         <section class="control-section">
@@ -42,15 +41,16 @@
           <input id="rotation" class="range" type="range" min="0" max="360" step="5" value="150" />
           <label class="field-row" for="scaleVariation"><span>大きさの揺れ</span><output id="scaleVariationValue">18%</output></label>
           <input id="scaleVariation" class="range" type="range" min="0" max="45" step="1" value="18" />
-          <label class="field-row" for="pieceGap"><span>最低限あける間隔</span><output id="pieceGapValue">14</output></label>
+          <label class="field-row" for="pieceGap"><span>最低限の間隔</span><output id="pieceGapValue">14</output></label>
           <input id="pieceGap" class="range" type="range" min="0" max="60" step="1" value="14" />
           <button id="shuffleButton" class="button button-accent" type="button"><span aria-hidden="true">↝</span>配置をシャッフル</button>
         </section>
 
         <section class="control-section">
           <div class="section-heading"><h2>見た目</h2></div>
-          <label class="field-row" for="guideOpacity"><span>完成位置の下書き</span><output id="guideOpacityValue">8%</output></label>
+          <label class="field-row" for="guideOpacity"><span data-help="完成形をうっすら見せます。「透かしの色」が背景と同じなら見えません">完成の透かし</span><output id="guideOpacityValue">8%</output></label>
           <input id="guideOpacity" class="range" type="range" min="0" max="40" step="1" value="8" />
+          <div class="field-row color-row"><label for="guideColor">透かしの色</label><span class="color-control"><input id="guideColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
           <div class="field-row color-row"><label for="inkColor">文字</label><span class="color-control"><input id="inkColor" type="color" value="#422c72" /><output>#422C72</output></span></div>
           <div class="field-row color-row"><span>確定</span><span class="fixed-color-control"><i aria-hidden="true"></i><output>#E0041D</output></span></div>
           <div class="field-row color-row"><label for="backgroundColor">背景</label><span class="color-control"><input id="backgroundColor" type="color" value="#FFFFFF" /><output>#FFFFFF</output></span></div>
@@ -73,24 +73,22 @@
           <div class="section-heading"><h2>途中</h2></div>
           <label class="field-row" for="moveDuration"><span>1個の移動時間</span><output id="moveDurationValue">0.5 秒</output></label>
           <input id="moveDuration" class="range" type="range" min="0.02" max="6" step="0.01" value="0.5" />
-          <div class="field-row select-row"><label for="settleMode">確定方法</label><select id="settleMode"><option value="sequential" selected>1個ずつ</option><option value="overlap">時間差で重ねる</option></select></div>
-          <div id="overlapTimingControls"><label class="field-row" for="stagger"><span>戻り開始の間隔</span><output id="staggerValue">0.50秒</output></label><input id="stagger" class="range" type="range" min="0" max="20" step="0.01" value="0.50" /></div>
-          <div class="field-row select-row"><label for="returnOrder">確定順</label><select id="returnOrder"><option value="random" selected>ランダム</option><option value="stroke">画順</option><option value="reverse">逆画順</option><option value="specified">指定</option><option value="simultaneous">同時</option></select></div>
+          <div id="overlapTimingControls"><label class="field-row" for="stagger"><span data-help="前が動き出してから次が動き出すまで。移動時間より短いと重なって動きます">動き出す間隔</span><output id="staggerValue">0.50秒</output></label><input id="stagger" class="range" type="range" min="0" max="20" step="0.01" value="0.50" /></div>
+          <div class="field-row select-row"><label for="returnOrder">順番</label><select id="returnOrder"><option value="random" selected>ランダム</option><option value="stroke">画順</option><option value="reverse">逆画順</option><option value="specified">指定</option><option value="simultaneous">同時</option></select></div>
           <div id="orderPickerEditor" class="order-picker" hidden>
-            <div class="order-picker-heading"><strong>まとまりを順番に選択</strong><output id="orderPickerCount">0 / 0</output></div>
-            <div id="orderPickerGrid" class="order-picker-grid" aria-label="確定順を指定するまとまり"></div>
+            <div class="order-picker-heading"><strong data-help="押した順に確定します。残りは画順で。">まとまりを順番に選択</strong><output id="orderPickerCount">0 / 0</output></div>
+            <div id="orderPickerGrid" class="order-picker-grid" aria-label="順番を指定するまとまり"></div>
             <div class="order-picker-actions"><button id="orderPickerAllButton" type="button">画順で設定</button><button id="orderPickerClearButton" type="button">すべて解除</button></div>
-            <p class="field-hint">押した順に確定します。残りは画順で。</p>
           </div>
-          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">減速</option><option value="backOut">少し弾む</option><option value="linear">一定</option></select></div>
+          <div class="field-row select-row"><label for="easing">緩急</label><select id="easing"><option value="easeInOut" selected>なめらか</option><option value="easeOut">ゆっくり停止</option><option value="backOut">少し弾む</option><option value="linear">一定</option></select></div>
         </section>
 
         <section class="control-section finish-section">
           <div class="section-heading"><h2>仕上げ</h2><button id="finishPreview" class="text-button" type="button">ここから再生</button></div>
-          <div class="field-row select-row"><label for="finishStyle">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
-          <label class="field-row" for="finishAt"><span>仕上げに入る</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
-          <label class="field-row" for="finishSpeed"><span>仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
-          <label class="field-row" for="finishLength"><span>仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
+          <div class="field-row select-row"><label for="finishStyle" data-help="「残りを一度に」は、まだ動いていない分を同時に動かします">そろい方</label><select id="finishStyle"><option value="order" selected>1つずつのまま</option><option value="together">残りを一度に</option></select></div>
+          <label class="field-row" for="finishAt"><span data-help="ここまでが「途中」。残りの動きは「仕上げ」で完成させます">仕上げに入る位置</span><output id="finishAtValue">70%</output></label><input id="finishAt" class="range" type="range" min="0" max="100" step="1" value="70" />
+          <label class="field-row" for="finishSpeed"><span data-help="「仕上げの長さ」に収まらないときは自動で速まります">仕上げの速さ</span><output id="finishSpeedValue">100%</output></label><input id="finishSpeed" class="range" type="range" min="25" max="400" step="5" value="100" />
+          <label class="field-row" for="finishLength"><span data-help="動き終わったあと、完成した状態で止まる時間も含みます">仕上げの長さ</span><output id="finishLengthValue">5.0 秒</output></label><input id="finishLength" class="range" type="range" min="0" max="90" step="0.1" value="5" />
           <p id="finishSummary" class="field-hint"></p>
         </section>
 
@@ -111,6 +109,7 @@
     <script src="tool-nav.js"></script>
     <script src="motion-toolkit.js"></script><script src="motion-finish.js"></script>
     <script src="kanji-data.js"></script>
+    <script src="kanji-strokes.js"></script>
     <script src="motion-order.js"></script>
     <script src="stroke-assemble.js"></script>
     <script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>

@@ -135,8 +135,11 @@
       return continues ? content : Math.min(content, end);
     }
 
-    function describe({ finishStart, finish, hold }) {
-      return `途中 ${seconds(finishStart)} → 仕上げ ${seconds(finish + hold)}`;
+    function describe({ finishStart, finish, hold, speed }) {
+      const text = `途中 ${seconds(finishStart)} → 仕上げ ${seconds(finish + hold)}`;
+      // Otherwise the speed slider would seem to do nothing while it is overruled.
+      const hurried = controls.finishSpeed && speed > number("finishSpeed", 100) / 100 + 0.01;
+      return hurried ? `${text}（長さに合わせて速さ${Math.round(speed * 100)}%）` : text;
     }
 
     function update() {
@@ -211,8 +214,6 @@
       mode: () => controls.finishMode?.value,
       duration: () => number("finishDuration", 0),
       total: () => plan().total,
-      // Content time at which a slowing loop comes to rest.
-      landing: () => { const { finishStart, distance = 0 } = plan(); return finishStart + distance; },
       // Content time at which a slowing loop comes to rest.
       landing: () => { const { finishStart, distance = 0 } = plan(); return finishStart + distance; },
       end: () => Math.max(0.001, plan().end),

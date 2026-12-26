@@ -153,11 +153,72 @@
     });
   }
 
+  // Any label or heading with data-help gets a "?" beside its text. One bubble
+  // serves the page; it floats on the body because the sidebars clip overflow.
+  function mountHelp() {
+    const bubble = document.createElement("div");
+    bubble.id = "helpBubble";
+    bubble.className = "help-bubble";
+    bubble.setAttribute("role", "tooltip");
+    bubble.hidden = true;
+    let owner = null;
+    let pinned = false;
+
+    function hide() {
+      owner?.removeAttribute("aria-describedby");
+      bubble.hidden = true;
+      owner = null;
+      pinned = false;
+    }
+
+    function show(button, text) {
+      if (owner !== button) hide();
+      owner = button;
+      bubble.textContent = text;
+      bubble.hidden = false;
+      button.setAttribute("aria-describedby", bubble.id);
+      const anchor = button.getBoundingClientRect();
+      const { width, height } = bubble.getBoundingClientRect();
+      const left = Math.max(8, Math.min(anchor.left + anchor.width / 2 - width / 2, innerWidth - width - 8));
+      const above = anchor.top - height - 6;
+      bubble.style.left = `${left}px`;
+      bubble.style.top = `${above >= 8 ? above : anchor.bottom + 6}px`;
+    }
+
+    document.querySelectorAll("[data-help]").forEach((host) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "help-button";
+      button.setAttribute("aria-label", `${host.textContent.trim()}の説明`);
+      const text = host.dataset.help;
+      // Hover belongs to the mouse alone: a tap also reports it, right before its click.
+      button.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse" && !pinned) show(button, text); });
+      button.addEventListener("pointerleave", () => { if (!pinned) hide(); });
+      button.addEventListener("focus", () => { if (button.matches(":focus-visible")) show(button, text); });
+      button.addEventListener("blur", hide);
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (pinned && owner === button) hide();
+        else {
+          show(button, text);
+          pinned = true;
+        }
+      });
+      host.append(button);
+    });
+    document.addEventListener("pointerdown", (event) => { if (owner && !owner.contains(event.target)) hide(); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") hide(); });
+    document.addEventListener("scroll", hide, { capture: true, passive: true });
+    window.addEventListener("resize", hide);
+    document.body.append(bubble);
+  }
+
   window.MotionControls = { upgradeNumericFields, syncColorOutputs };
 
   function upgradeAll() {
     upgradeNumericFields();
     syncColorOutputs();
+    mountHelp();
   }
 
   if (document.readyState === "loading") {

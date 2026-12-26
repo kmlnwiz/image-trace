@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
   font-family: Inter, "Segoe UI", "Noto Sans JP", sans-serif;
-  font-synthesis: none;
+  font-synthesis: weight;
   --ink: #162028;
   --muted: #66727c;
   --line: #d8dee2;

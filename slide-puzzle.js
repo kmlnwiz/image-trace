@@ -310,14 +310,14 @@ function drawGlyph(glyph, left, top, size, silhouette) {
   sourceContext.fillStyle = elements.textColor.value;
   sourceContext.textAlign = "left";
   sourceContext.textBaseline = "alphabetic";
-  sourceContext.font = `${emoji ? 400 : 700} 200px ${family}`;
+  sourceContext.font = `${emoji ? 400 : 800} 200px ${family}`;
   const ink = sourceContext.measureText(glyph);
   const inkWidth = ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight;
   const inkHeight = ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent;
   if (!(inkWidth > 0 && inkHeight > 0)) return;
   // Thin marks such as 一 must not be blown up to fill the square.
   const scale = Math.min(size * 0.8 / Math.max(inkWidth, inkHeight), size / 200);
-  sourceContext.font = `${emoji ? 400 : 700} ${200 * scale}px ${family}`;
+  sourceContext.font = `${emoji ? 400 : 800} ${200 * scale}px ${family}`;
   sourceContext.fillText(
     glyph,
     left + size / 2 - (ink.actualBoundingBoxRight - ink.actualBoundingBoxLeft) / 2 * scale,
@@ -356,8 +356,27 @@ function drawImageSilhouette(width, height) {
   ));
 }
 
-// Redraws the picture the tiles are cut from at the board's current pixel size.
 function refreshSource() {
+  drawSource();
+  updateHolePicture();
+}
+
+// The picker for the missing square is a small copy of the board itself.
+function updateHolePicture() {
+  const copy = document.createElement("canvas");
+  const scale = Math.min(1, 320 / Math.max(sourceCanvas.width, sourceCanvas.height));
+  copy.width = Math.max(1, Math.round(sourceCanvas.width * scale));
+  copy.height = Math.max(1, Math.round(sourceCanvas.height * scale));
+  const copyContext = copy.getContext("2d");
+  copyContext.fillStyle = elements.backgroundColor.value;
+  copyContext.fillRect(0, 0, copy.width, copy.height);
+  copyContext.drawImage(sourceCanvas, 0, 0, copy.width, copy.height);
+  elements.holePicker.style.setProperty("--picture", `url(${copy.toDataURL()})`);
+  elements.holePicker.style.setProperty("--hole-color", elements.holeColor.value);
+}
+
+// Redraws the picture the tiles are cut from at the board's current pixel size.
+function drawSource() {
   const board = boardRect();
   const width = Math.max(1, Math.round(board.width));
   const height = Math.max(1, Math.round(board.height));
@@ -405,12 +424,12 @@ function refreshSource() {
   // Grow the glyph until it fills the shorter side of the board.
   const target = Math.min(width, height) * 0.92;
   let size = target;
-  sourceContext.font = `700 ${size}px ${fontFamily()}`;
+  sourceContext.font = `800 ${size}px ${fontFamily()}`;
   const measured = sourceContext.measureText(text);
   const glyphWidth = measured.width || size;
   if (glyphWidth > width * 0.96) {
     size = size * (width * 0.96) / glyphWidth;
-    sourceContext.font = `700 ${size}px ${fontFamily()}`;
+    sourceContext.font = `800 ${size}px ${fontFamily()}`;
   }
   sourceContext.fillText(text, width / 2, height / 2);
 }
@@ -499,17 +518,20 @@ function renderHolePicker() {
   const total = cellCount();
   elements.holePicker.replaceChildren();
   elements.holePicker.style.gridTemplateColumns = `repeat(${columns()}, minmax(0, 1fr))`;
+  elements.holePicker.style.setProperty("--picture-size", `${columns() * 100}% ${rows() * 100}%`);
   for (let index = 0; index < total; index += 1) {
     const button = document.createElement("button");
     button.type = "button";
     button.classList.toggle("is-assigned", index === holeIndex());
     button.setAttribute("aria-label", `${holeName(index)} を欠けたマスにする`);
-    const label = document.createElement("span");
-    label.textContent = String(index + 1);
-    button.append(label);
+    button.setAttribute("aria-pressed", String(index === holeIndex()));
+    const column = index % columns();
+    const row = Math.floor(index / columns());
+    button.style.setProperty("--cell-position", `${column / (columns() - 1) * 100}% ${row / (rows() - 1) * 100}%`);
     button.addEventListener("click", () => {
       state.holeIndex = index;
       rebuildAndReset();
+      elements.holePicker.children[index]?.focus({ preventScroll: true });
     });
     elements.holePicker.append(button);
   }
