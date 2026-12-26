@@ -81,7 +81,7 @@ function sideOutline(sides, grooved) {
 function grooveShape() {
   const depth = Math.max(0.004, number("grooveDepth") / 100 * 0.4);
   const foot = 1 - number("stickerGap") / 100;
-  return { depth, foot, top: Math.max(foot * 0.5, foot - depth * 0.5) };
+  return { depth, foot, top: Math.max(foot * 0.5, foot - depth * 0.3) };
 }
 
 // The small cubes on the outside. Where a side lies on the outside of the solved
@@ -96,6 +96,7 @@ function buildCubies() {
   const { depth, foot, top } = grooveShape();
   const bare = grid * grid * 6;
   const groove = bare + 1;
+  const dark = 1 - Math.min(1, number("grooveDepth") / 50) * 0.9;
   state.cubies = [];
   for (let x = 0; x < grid; x += 1) {
     for (let y = 0; y < grid; y += 1) {
@@ -133,6 +134,8 @@ function buildCubies() {
             const tipped = add(scale(outwards, depth), scale(face.normal, foot - top));
             return [{
               normal: scale(tipped, 1 / Math.hypot(...tipped)), cell,
+              // Dark at the bottom, so a narrow groove still shows on a bright side.
+              lights: [dark, dark, 1, 1],
               // The colour just inside its edge, clear of the text.
               spots: Array(4).fill([(x + nextX) * 0.49, (y + nextY) * 0.49]),
               points: [spot(footOutline[start].x, footOutline[start].y, 1 - depth), spot(footOutline[end].x, footOutline[end].y, 1 - depth), spot(nextX, nextY, 1), spot(x, y, 1)],
@@ -215,7 +218,7 @@ function render(playhead) {
   const distance = 1 / Math.tan(number("perspective") * Math.PI / 360);
   const polygons = state.cubies.flatMap(({ parts }, cubie) => {
     const turn = multiply(view, partial && move.moving.has(cubie) ? multiply(partial, turns[cubie]) : turns[cubie]);
-    return parts.flatMap(({ points, normal, cell, spots }) => {
+    return parts.flatMap(({ points, normal, cell, spots, lights }) => {
       const facing = rotate(turn, normal);
       const first = scale(rotate(turn, points[0]), size);
       // More than half the parts face away; leaving them out keeps big cubes smooth.
@@ -223,6 +226,7 @@ function render(playhead) {
       return [{
         points: points.map((point, index) => (index ? scale(rotate(turn, point), size) : first)),
         normal: facing,
+        lights,
         uv: spots.map(([x, y]) => picture.uv(cell, x, y)),
       }];
     });
