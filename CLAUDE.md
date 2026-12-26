@@ -49,6 +49,8 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 
 `#playButton` `#restartButton` `#timeline` `#currentTime` `#totalTime` `#previewSpeed` `#imageTime` `#imageTimeValue` `#imageExportButton` `#exportButton` `#exportProgress` `#exportProgressBar` `#toast` `#outputSize`
 
+`#playButton` の中身は空にする。絵は `tool-ui.css` が描き、再生中かどうかは `MotionToolkit.setPlayButton(button, playing)` が付ける `data-playing` 属性で切り替わる（別ウィンドウもこの属性を読む）。
+
 `#currentTime` は `<output>` ではなく `<input class="time-input">` にする（`分:秒` か秒数を打つとその位置へシークする）。`#timeline` はドラッグ中 `state.isScrubbing` が立ち、再生位置による書き換えが止まる。再生中に掴んだ場合は離した時点で再生を再開する。
 
 ツール側が実装するのは `render(playhead)` のみ（`playhead` は 0〜1 の正規化値）。書き出しは後述の `renderWebm` に委譲する。**描画は playhead から完全に決定的でなければならない**（フレーム間で乱数を引かない。ランダム性は `seededRandom(state.seed)` で固定する）。
@@ -96,6 +98,8 @@ Noise Plasma だけは画素単位で計算するため、`canvas.width / 粗さ
 ### Dice Type / Twist Cube の立体
 
 `solid-mesh.js` は頂点の一覧だけから面を見つける（3頂点を通り、残りがすべて片側に来る平面）。展開は `netTree` が決めた蝶番の木を根（正面の面）からたどり、親の位置に「共有する辺のまわりの回転」を重ねる。面の絵は2D canvasのアトラスに描き、内容が変わったときだけ `version` を上げてテクスチャを送り直す。面ごとの色・文字・正面は隠し入力 `#faceSettings` に JSON で持つので、プリセットと初期化がそのまま効く。選択中の面を映すだけの入力には `data-view-only` を付け、プリセットの対象から外す。
+
+Dice Type の文字の向きは `textAngles` が `state.seed` から決める（正面だけは回さない）。Twist Cube のみぞはブロックの間だけに作る（`grooveShape`）。同じブロックの面どうしは立方体の角でつなげ、みぞの壁だけを斜めに立てる。となりのブロックと接する面は沈めない（沈めると向こう側が透ける）。
 
 Twist Cube は完成状態から seed で崩した途中経過を `state.stages` に全部残し、動画はそれを後ろから再生する。解法は計算しない。
 
@@ -151,7 +155,7 @@ CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Pu
 1. `<tool>.html` + `<tool>.js` を既存ツールのマークアップから起こす（`.transport` と `.export-section` はそのまま流用）。
 2. `tool-ui.js` の `settingsKeys` にエントリを足す。**忘れるとそのページでプリセット UI が一切出ない。**
 3. `tool-nav.js` の `TOOLS` に追加する。忘れると全ページの切替メニューに出てこない。
-4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない。撮影には太字の日本語フォントが要る（無いと文字が細く写る）。
+4. `index.html` の該当カテゴリへカードを足し（並びは HTML の順のまま。既存カードの `<picture>` を写してファイル名だけ変える）、`node scripts/make-previews.js <name>` で `previews/<name>.webp` と `-still.webp` を作る。スクリプトは既定設定のページを開いて `#timeline` を動かし canvas を写すだけなので、新規ツールも追加設定なしで撮れる。見せ場を調整したいときだけ `SCENES` に書く。手描きのプレビュー用 CSS は作らない。文字は環境によらず Noto Sans CJK JP Black で撮る（初回だけ自動取得。`PREVIEW_FONT` で別のフォントファイルも指定できる）。
 5. スクリプトの読み込み順を守る（`motion-controls.js` はツール本体の後、`motion-popout.js` はその後、`tool-ui.js` は最後）。
 6. 値表示の `<output>` は、対応するスライダーと同じ `<label for="...">` の中に置く。`motion-controls.js` は `#<id>Value` か `label[for=<id>] output` を探し、そこへ数値入力を差し込む。
 7. 「途中」と「仕上げ」のセクションを作り、`createFinish` をつなぐ（`finish-section` クラスが無いと右タブの名前が「調整・出力」になる）。尺のスライダーは `max="90"`、`#finishLength` の既定は `5`（ループが既定のツールは `0`、つなぎ素材の Transition は `1`）、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。

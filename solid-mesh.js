@@ -251,18 +251,18 @@ window.SolidMesh = (() => {
   // --- renderer -------------------------------------------------------------------
 
   const VERTEX_SHADER = `#version 300 es
-    in vec3 position; in vec3 normal; in vec2 uv;
+    in vec3 position; in vec3 normal; in vec2 uv; in float light;
     uniform vec2 lens; uniform float distance; uniform vec2 range;
-    out vec3 vNormal; out vec2 vUv;
+    out vec3 vNormal; out vec2 vUv; out float vLight;
     void main() {
-      vNormal = normal; vUv = uv;
+      vNormal = normal; vUv = uv; vLight = light;
       float depth = distance - position.z;
       float span = range.y - range.x;
       gl_Position = vec4(position.xy * lens, (depth * (range.x + range.y) - 2.0 * range.x * range.y) / span, depth);
     }`;
   const FRAGMENT_SHADER = `#version 300 es
     precision highp float;
-    in vec3 vNormal; in vec2 vUv;
+    in vec3 vNormal; in vec2 vUv; in float vLight;
     uniform sampler2D picture; uniform float shade;
     out vec4 color;
     void main() {
@@ -271,7 +271,7 @@ window.SolidMesh = (() => {
       vec3 base = gl_FrontFacing ? texture(picture, vUv).rgb : vec3(0.62);
       float lit = max(0.0, dot(facing, light)) / light.z;
       color = vec4(base * mix(1.0, 0.25 + 0.75 * lit, shade), 1.0);
-      color.rgb = min(color.rgb, vec3(1.0));
+      color.rgb = min(color.rgb, vec3(1.0)) * vLight;
     }`;
 
   function createRenderer() {
@@ -294,10 +294,10 @@ window.SolidMesh = (() => {
       if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program));
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      [["position", 3, 0], ["normal", 3, 12], ["uv", 2, 24]].forEach(([name, size, offset]) => {
+      [["position", 3, 0], ["normal", 3, 12], ["uv", 2, 24], ["light", 1, 32]].forEach(([name, size, offset]) => {
         const location = gl.getAttribLocation(program, name);
         gl.enableVertexAttribArray(location);
-        gl.vertexAttribPointer(location, size, gl.FLOAT, false, 32, offset);
+        gl.vertexAttribPointer(location, size, gl.FLOAT, false, 36, offset);
       });
       const uniforms = Object.fromEntries(["lens", "distance", "range", "shade"].map((name) => [name, gl.getUniformLocation(program, name)]));
       const smooth = gl.getExtension("EXT_texture_filter_anisotropic");
@@ -325,7 +325,8 @@ window.SolidMesh = (() => {
 
     // Everything is placed in view space already: x right, y up, z to the viewer,
     // where 1 is half the shorter side of the frame. `solids` are { picture,
-    // polygons: [{ points, normal, uv }] }.
+    // polygons: [{ points, normal, uv, lights }] }. `lights` darkens single corners, for
+    // places little light gets into; left out, every corner is fully lit.
     function render({ width, height, fieldOfView, shade, solids }) {
       if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
       const { program, uniforms } = prepare();
@@ -342,14 +343,14 @@ window.SolidMesh = (() => {
       gl.uniform1f(uniforms.shade, shade);
       solids.forEach(({ picture, polygons }) => {
         const data = [];
-        polygons.forEach(({ points, normal, uv }) => {
+        polygons.forEach(({ points, normal, uv, lights }) => {
           for (let index = 1; index + 1 < points.length; index += 1) {
-            [0, index, index + 1].forEach((corner) => data.push(...points[corner], ...normal, ...uv[corner]));
+            [0, index, index + 1].forEach((corner) => data.push(...points[corner], ...normal, ...uv[corner], lights ? lights[corner] : 1));
           }
         });
         bindPicture(picture);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
-        gl.drawArrays(gl.TRIANGLES, 0, data.length / 8);
+        gl.drawArrays(gl.TRIANGLES, 0, data.length / 9);
       });
       return canvas;
     }

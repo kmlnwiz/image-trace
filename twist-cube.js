@@ -7,7 +7,7 @@ const { multiply, axisAngle, rotate, add, scale, IDENTITY } = SolidMesh;
 const element = (id) => document.querySelector(`#${id}`);
 const elements = Object.fromEntries([
   "grid", "gridPicker", "textInput", "textCount", "fontStyle", "fontSize", "fontSizeValue", "autoTextColor", "textColor", "textColorControl",
-  "net", "faceName", "faceColor", "frontColor", "rightColor", "topColor", "backColor", "leftColor", "bottomColor", "bodyColor", "stickerGap", "stickerGapValue", "stickerRadius", "stickerRadiusValue",
+  "net", "faceName", "faceColor", "frontColor", "rightColor", "topColor", "backColor", "leftColor", "bottomColor", "bodyColor", "stickerGap", "stickerGapValue", "grooveDepth", "grooveDepthValue", "stickerRadius", "stickerRadiusValue",
   "backgroundColor", "size", "sizeValue", "tilt", "tiltValue", "yaw", "yawValue", "perspective", "perspectiveValue", "shade", "shadeValue", "glow", "glowValue",
   "moveCount", "moveCountValue", "moveTime", "moveTimeValue", "moveInterval", "moveIntervalValue", "easing", "turns", "turnsValue", "shuffleButton",
   "previewSpeed", "imageTime", "outputSize", "stageStatus", "stageDimensions", "canvasMessage",
@@ -22,9 +22,12 @@ const SIDES = [["front", "正面", [0, 0, 1]], ["right", "右", [1, 0, 0]], ["to
 const net = SolidMesh.netLayout(cube, SIDES[0].face);
 const state = { seed: 20261225, selected: SIDES[0].face, cubies: [], moves: [], stages: [], picture: { canvas: document.createElement("canvas"), version: 0 }, pictureKey: "" };
 
-const SETTING_CONTROLS = ["grid", "fontStyle", "fontSize", "textColor", "frontColor", "rightColor", "topColor", "backColor", "leftColor", "bottomColor", "bodyColor", "stickerGap", "stickerRadius",
+const SETTING_CONTROLS = ["grid", "fontStyle", "fontSize", "textColor", "frontColor", "rightColor", "topColor", "backColor", "leftColor", "bottomColor", "bodyColor", "stickerGap", "grooveDepth", "stickerRadius",
   "backgroundColor", "size", "tilt", "yaw", "perspective", "shade", "glow", "moveCount", "moveTime", "moveInterval", "easing", "turns", "previewSpeed", "imageTime", "outputSize"];
 
+// These change the shape or the moves; the rest only repaints.
+const REBUILDING_CONTROLS = ["grid", "moveCount", "stickerGap", "grooveDepth", "stickerRadius"];
+const CORNER_STEPS = 6;
 const number = (name) => Number(elements[name].value);
 const stepTime = () => number("moveTime") + number("moveInterval");
 
@@ -57,32 +60,90 @@ const sideOf = (face) => SIDES.findIndex((side) => side.face === face);
 const colorOf = (face) => elements[`${SIDES[sideOf(face)].name}Color`].value;
 const textColorOn = (color) => (elements.autoTextColor.checked ? SolidMesh.readableOn(color) : elements.textColor.value);
 
-// The small cubes on the outside, each with six squares: a sticker where the
-// square lies on the outside of the solved cube, bare plastic elsewhere.
+// The outline of a coloured side, counterclockwise from the bottom left. `sides`
+// are the reaches down, right, up and left. Where two grooves cross, the corner
+// between them is rounded; one on the edge of the whole cube stays sharp.
+function sideOutline(sides, grooved) {
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([x, y], corner) => {
+    const before = (corner + 3) % 4;
+    const [across, along] = corner % 2 ? [sides[before], sides[corner]].reverse() : [sides[before], sides[corner]];
+    const radius = grooved[before] && grooved[corner] ? across * number("stickerRadius") / 100 : 0;
+    if (!radius) return [{ x: x * across, y: y * along, wall: grooved[corner] }];
+    return Array.from({ length: CORNER_STEPS + 1 }, (_, step) => {
+      const angle = (corner + 2 + step / CORNER_STEPS) * TURN / 4;
+      return { x: x * (across - radius) + Math.cos(angle) * radius, y: y * (along - radius) + Math.sin(angle) * radius, wall: true };
+    });
+  });
+}
+
+// The groove between two blocks, where 1 is half a block: it is `depth` deep, and
+// its walls lean from `foot` at the bottom to `top`, so they catch the light.
+function grooveShape() {
+  const depth = Math.max(0.004, number("grooveDepth") / 100 * 0.4);
+  const foot = 1 - number("stickerGap") / 100;
+  return { depth, foot, top: Math.max(foot * 0.5, foot - depth * 0.3) };
+}
+
+// The small cubes on the outside. Where a side lies on the outside of the solved
+// cube its plastic is sunk and carries a raised colour. The colours of one block
+// meet at its edges, so it reads as one piece with grooves only towards the next.
+// The hidden sides stay whole, so no light falls through between two blocks.
 function buildCubies() {
   const grid = number("grid");
   const half = 1 / grid;
   const middle = (index) => (index * 2 + 1) * half - 1;
   const outside = (index) => index === 0 || index === grid - 1;
+  const { depth, foot, top } = grooveShape();
+  const bare = grid * grid * 6;
+  const groove = bare + 1;
+  const dark = 1 - Math.min(1, number("grooveDepth") / 50) * 0.9;
   state.cubies = [];
   for (let x = 0; x < grid; x += 1) {
     for (let y = 0; y < grid; y += 1) {
       for (let z = 0; z < grid; z += 1) {
         if (![x, y, z].some(outside)) continue;
         const center = [middle(x), middle(y), middle(z)];
-        const squares = cube.faces.map((face, index) => {
-          const spot = add(center, scale(face.normal, half));
-          const along = (axis) => spot[0] * axis[0] + spot[1] * axis[1] + spot[2] * axis[2];
-          const corner = (right, up) => add(spot, add(scale(face.right, right * half), scale(face.up, up * half)));
+        // How far the plastic reaches along an axis direction, 1 being the full half.
+        const isOutside = (direction) => center.reduce((sum, value, axis) => sum + value * direction[axis], 0) > 1 - half - 1e-6;
+        const reach = (direction) => (isOutside(direction) ? 1 - depth : 1);
+        const parts = cube.faces.flatMap((face, index) => {
+          const along = (axis) => center[0] * axis[0] + center[1] * axis[1] + center[2] * axis[2];
+          const spot = (right, up, height) => add(center, scale(add(scale(face.normal, height), add(scale(face.right, right), scale(face.up, up))), half));
+          const [left, right, down, up] = [scale(face.right, -1), face.right, scale(face.up, -1), face.up].map(reach);
+          const plastic = {
+            normal: face.normal, cell: isOutside(face.normal) ? groove : bare, spots: [[0, 0], [0, 0], [0, 0], [0, 0]],
+            points: [[-left, -down], [right, -down], [right, up], [-left, up]].map(([x, y]) => spot(x, y, reach(face.normal))),
+          };
+          if (!isOutside(face.normal)) return [plastic];
           const column = Math.round((along(face.right) + 1) / half / 2 - 0.5);
           const row = Math.round((1 - along(face.up)) / half / 2 - 0.5);
-          return {
-            normal: face.normal,
-            points: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
-            cell: along(face.normal) > 1 - 1e-6 ? sideOf(index) * grid * grid + row * grid + column : null,
-          };
+          const cell = sideOf(index) * grid * grid + row * grid + column;
+          const directions = [scale(face.up, -1), face.right, face.up, scale(face.right, -1)];
+          const grooved = directions.map((direction) => !isOutside(direction));
+          const topOutline = sideOutline(grooved.map((inside) => (inside ? top : 1)), grooved);
+          // On the cube's own edges the two walls of a block meet in a mitre.
+          const footOutline = sideOutline(grooved.map((inside) => (inside ? foot : 1 - depth)), grooved);
+          const tile = { normal: face.normal, cell, spots: topOutline.map(({ x, y }) => [x, y]), points: topOutline.map(({ x, y }) => spot(x, y, 1)) };
+          const walls = topOutline.flatMap(({ x, y, wall }, start) => {
+            if (!wall) return [];
+            const end = (start + 1) % topOutline.length;
+            const { x: nextX, y: nextY } = topOutline[end];
+            const length = Math.hypot(nextX - x, nextY - y) || 1;
+            // Outwards across this side of the outline, tipped up by the lean.
+            const outwards = add(scale(face.right, (nextY - y) / length), scale(face.up, (x - nextX) / length));
+            const tipped = add(scale(outwards, depth), scale(face.normal, foot - top));
+            return [{
+              normal: scale(tipped, 1 / Math.hypot(...tipped)), cell,
+              // Dark at the bottom, so a narrow groove still shows on a bright side.
+              lights: [dark, dark, 1, 1],
+              // The colour just inside its edge, clear of the text.
+              spots: Array(4).fill([(x + nextX) * 0.49, (y + nextY) * 0.49]),
+              points: [spot(footOutline[start].x, footOutline[start].y, 1 - depth), spot(footOutline[end].x, footOutline[end].y, 1 - depth), spot(nextX, nextY, 1), spot(x, y, 1)],
+            }];
+          });
+          return [plastic, tile, ...walls];
         });
-        state.cubies.push({ center, squares });
+        state.cubies.push({ center, parts });
       }
     }
   }
@@ -121,21 +182,19 @@ function updatePicture() {
   const cells = number("grid") ** 2;
   const text = characters();
   const colors = SIDES.map((side) => colorOf(side.face));
-  const key = JSON.stringify([cells, text, colors, colors.map(textColorOn), fontFamily(), number("fontSize"), elements.bodyColor.value, number("stickerGap"), number("stickerRadius")]);
+  const key = JSON.stringify([cells, text, colors, colors.map(textColorOn), fontFamily(), number("fontSize"), elements.bodyColor.value, number("stickerGap"), number("grooveDepth")]);
   if (key === state.pictureKey) return;
   state.pictureKey = key;
   state.picture.version += 1;
-  // The last cell is bare plastic.
-  state.picture.uv = SolidMesh.drawAtlas(state.picture.canvas, cells * 6 + 1, cells > 9 ? 4096 : 2048, (target, index, cell) => {
-    target.fillStyle = elements.bodyColor.value;
-    target.fillRect(-cell / 2, -cell / 2, cell, cell);
-    if (index === cells * 6) return;
-    const color = colors[Math.floor(index / cells)];
-    const width = cell * 0.92 * (1 - number("stickerGap") / 100);
-    MotionToolkit.roundedRectPath(target, -width / 2, -width / 2, width, width, width / 2 * number("stickerRadius") / 100);
+  const width = grooveShape().top;
+  // The last two cells are bare plastic and the darker bottom of the grooves.
+  state.picture.uv = SolidMesh.drawAtlas(state.picture.canvas, cells * 6 + 2, cells > 9 ? 4096 : 2048, (target, index, cell) => {
+    const color = index < cells * 6 ? colors[Math.floor(index / cells)]
+      : index === cells * 6 ? elements.bodyColor.value : MotionPattern.mixHex(elements.bodyColor.value, "#000000", number("grooveDepth") / 100 * 0.6);
     target.fillStyle = color;
-    target.fill();
-    SolidMesh.drawText(target, text[index], { family: fontFamily(), color: textColorOn(color), size: width * 0.78 * number("fontSize") / 100, width });
+    target.fillRect(-cell / 2, -cell / 2, cell, cell);
+    const room = cell * 0.92 * width;
+    if (index < cells * 6) SolidMesh.drawText(target, text[index], { family: fontFamily(), color: textColorOn(color), size: room * 0.8 * number("fontSize") / 100, width: room * 0.96 });
   });
 }
 
@@ -155,14 +214,22 @@ function render(playhead) {
   const view = multiply(axisAngle([1, 0, 0], number("tilt") * Math.PI / 180), axisAngle([0, 1, 0], number("yaw") * Math.PI / 180 - left));
   const size = 0.88 / Math.sqrt(3) * number("size") / 100;
   const { picture } = state;
-  const bare = number("grid") ** 2 * 6;
-  const polygons = state.cubies.flatMap(({ squares }, cubie) => {
+  // Where the eye is, as the renderer places it.
+  const distance = 1 / Math.tan(number("perspective") * Math.PI / 360);
+  const polygons = state.cubies.flatMap(({ parts }, cubie) => {
     const turn = multiply(view, partial && move.moving.has(cubie) ? multiply(partial, turns[cubie]) : turns[cubie]);
-    return squares.map(({ points, normal, cell }) => ({
-      points: points.map((point) => scale(rotate(turn, point), size)),
-      normal: rotate(turn, normal),
-      uv: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => picture.uv(cell ?? bare, x, y)),
-    }));
+    return parts.flatMap(({ points, normal, cell, spots, lights }) => {
+      const facing = rotate(turn, normal);
+      const first = scale(rotate(turn, points[0]), size);
+      // More than half the parts face away; leaving them out keeps big cubes smooth.
+      if (facing[0] * -first[0] + facing[1] * -first[1] + facing[2] * (distance - first[2]) <= 0) return [];
+      return [{
+        points: points.map((point, index) => (index ? scale(rotate(turn, point), size) : first)),
+        normal: facing,
+        lights,
+        uv: spots.map(([x, y]) => picture.uv(cell, x, y)),
+      }];
+    });
   });
   context.fillStyle = elements.backgroundColor.value;
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -213,7 +280,7 @@ function updateLabels() {
     button.setAttribute("aria-pressed", String(button.dataset.value === elements.grid.value));
   });
   elements.textCount.value = `${characters().length} / ${number("grid") ** 2 * 6}`;
-  ["fontSize", "stickerGap", "stickerRadius", "size", "shade", "glow"].forEach((name) => { elements[`${name}Value`].value = `${elements[name].value}%`; });
+  ["fontSize", "stickerGap", "grooveDepth", "stickerRadius", "size", "shade", "glow"].forEach((name) => { elements[`${name}Value`].value = `${elements[name].value}%`; });
   ["tilt", "yaw", "perspective"].forEach((name) => { elements[`${name}Value`].value = `${elements[name].value}°`; });
   ["moveTime", "moveInterval"].forEach((name) => { elements[`${name}Value`].value = `${number(name).toFixed(2)} 秒`; });
   elements.moveCountValue.value = `${elements.moveCount.value} 手`;
@@ -254,7 +321,7 @@ function refresh({ rebuild = false } = {}) {
 }
 
 SETTING_CONTROLS.filter((name) => !["previewSpeed", "imageTime", "outputSize"].includes(name)).forEach((name) => {
-  elements[name].addEventListener(elements[name].tagName === "SELECT" ? "change" : "input", () => refresh({ rebuild: name === "grid" || name === "moveCount" }));
+  elements[name].addEventListener(elements[name].tagName === "SELECT" ? "change" : "input", () => refresh({ rebuild: REBUILDING_CONTROLS.includes(name) }));
 });
 elements.textInput.addEventListener("input", () => refresh());
 elements.autoTextColor.addEventListener("change", () => refresh());

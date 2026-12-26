@@ -510,8 +510,7 @@ function updateUI() {
   elements.imageTime.max = String(duration);
   elements.imageTime.value = String(clamp(state.playhead * duration, 0, duration));
   elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
-  elements.playButton.textContent = state.isPlaying ? "Ⅱ" : "▶";
-  elements.playButton.setAttribute("aria-label", state.isPlaying ? "一時停止" : "再生");
+  MotionToolkit.setPlayButton(elements.playButton, state.isPlaying);
   elements.playButton.disabled = !hasData || state.isLoading || state.isExporting;
   elements.restartButton.disabled = !hasData || state.isLoading || state.isExporting;
   elements.shuffleButton.disabled = !hasData || state.isLoading || state.isExporting;

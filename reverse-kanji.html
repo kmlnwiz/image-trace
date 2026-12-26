@@ -43,7 +43,7 @@
             <select id="strokeOrderMode">
               <option value="normal" selected>普通</option>
               <option value="random">ランダム</option>
-              <option value="reverse">逆再生</option>
+              <option value="reverse">最後の画から</option>
             </select>
           </div>
           <button id="orderShuffleButton" class="button button-secondary order-shuffle-button" type="button" hidden><span aria-hidden="true">↝</span>画順をシャッフル</button>
@@ -132,7 +132,7 @@
 
         <div class="transport">
           <button id="restartButton" class="icon-button" type="button" title="先頭に戻る" aria-label="先頭に戻る">↺</button>
-          <button id="playButton" class="play-button" type="button" aria-label="再生">▶</button>
+          <button id="playButton" class="play-button" type="button" aria-label="再生"></button>
           <div class="timeline-block">
             <input id="timeline" class="range timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" />
             <div class="time-labels"><input id="currentTime" class="time-input" type="text" inputmode="decimal" aria-label="再生位置（分:秒）" value="0:00.0" /><output id="totalTime">0:04.0</output></div>

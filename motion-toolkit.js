@@ -737,8 +737,7 @@
       }
       if (elements.total) elements.total.value = formatTime(total);
       if (elements.play) {
-        elements.play.textContent = state.isPlaying ? "Ⅱ" : "▶";
-        elements.play.setAttribute("aria-label", state.isPlaying ? "一時停止" : "再生");
+        setPlayButton(elements.play, state.isPlaying);
         elements.play.disabled = !available() || state.isExporting;
       }
       if (elements.restart) elements.restart.disabled = !available() || state.isExporting;
@@ -959,7 +958,14 @@
     return { state, duration, play, stop, reset, setProgress, seek, render, update, showToast, exportVideo, exportImage };
   }
 
+  // tool-ui.css draws the icon from the attribute, so it looks alike on every device.
+  function setPlayButton(button, playing) {
+    button.toggleAttribute("data-playing", playing);
+    button.setAttribute("aria-label", playing ? "一時停止" : "再生");
+  }
+
   window.MotionToolkit = {
+    setPlayButton,
     clamp,
     lerp,
     ease,

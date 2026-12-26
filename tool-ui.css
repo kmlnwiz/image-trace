@@ -267,10 +267,32 @@
   background: rgba(255, 255, 255, 0.92);
 }
 
+/* Drawn rather than typed: ▶ turns into an emoji on some devices. The popout
+   window reads these two as well. */
+:root {
+  --play-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z' stroke='%23000' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --pause-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 4h4.5v16H5.5zM14 4h4.5v16H14z' stroke='%23000' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 .tool-page .play-button {
   width: 42px;
   height: 42px;
   flex: 0 0 42px;
+  padding: 0;
+}
+
+.tool-page .play-button::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: var(--play-icon) center / contain no-repeat;
+  mask: var(--play-icon) center / contain no-repeat;
+}
+
+.tool-page .play-button[data-playing]::before {
+  -webkit-mask-image: var(--pause-icon);
+  mask-image: var(--pause-icon);
 }
 
 .tool-page .icon-button {

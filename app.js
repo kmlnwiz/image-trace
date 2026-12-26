@@ -430,16 +430,14 @@ function startPlayback() {
   state.isPlaying = true;
   state.pausedAt = state.playhead;
   state.startedAt = performance.now();
-  elements.playButton.textContent = "Ⅱ";
-  elements.playButton.setAttribute("aria-label", "一時停止");
+  MotionToolkit.setPlayButton(elements.playButton, true);
   state.rafId = requestAnimationFrame(animate);
 }
 
 function stopPlayback(renderFrame = true) {
   state.isPlaying = false;
   cancelAnimationFrame(state.rafId);
-  elements.playButton.textContent = "▶";
-  elements.playButton.setAttribute("aria-label", "再生");
+  MotionToolkit.setPlayButton(elements.playButton, false);
   if (renderFrame) {
     render();
     updateTimelineUI();

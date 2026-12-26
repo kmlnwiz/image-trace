@@ -177,6 +177,7 @@
     doc.close();
     doc.title = `${document.title} — プレビュー`;
     const style = doc.createElement("style");
+    const icon = (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}-icon`).trim();
     style.textContent = `
       html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
       body { display: grid; grid-template-rows: minmax(0, 1fr) auto; font: 12px/1.4 system-ui, sans-serif; color: #fff; user-select: none; }
@@ -191,7 +192,9 @@
       select option { color: #000; }
       button:hover, select:hover { background: rgba(255, 255, 255, 0.24); }
       button:disabled { opacity: 0.35; cursor: default; }
-      .play { background: #E0041D; }
+      .play { display: grid; place-items: center; background: #E0041D; }
+      .play::before { content: ""; width: 18px; height: 18px; background: #fff; -webkit-mask: ${icon("play")} center / contain no-repeat; mask: ${icon("play")} center / contain no-repeat; }
+      .play[data-playing]::before { -webkit-mask-image: ${icon("pause")}; mask-image: ${icon("pause")}; }
       .play:hover { background: #f01a33; }
       input[type=range] { flex: 1 1 auto; min-width: 80px; accent-color: #E0041D; }
       .time { flex: 0 0 auto; font-variant-numeric: tabular-nums; opacity: 0.85; }
@@ -214,7 +217,7 @@
     bar.className = "bar";
     const countdownOptions = COUNTDOWN_CHOICES.map((value) => `<option value="${value}">${value ? `${value}秒` : "なし"}</option>`).join("");
     bar.innerHTML = hasTransport
-      ? `<button class="restart" type="button" title="先頭に戻る（Home / R）">↺</button><button class="play" type="button" title="再生 / 一時停止（Space / K）">▶</button><input class="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" /><span class="time">0:00.0 / 0:00.0</span><label title="再生前のカウントダウン">カウントダウン<select class="countdown">${countdownOptions}</select></label><button class="full" type="button" title="全画面（F）">⛶</button>`
+      ? `<button class="restart" type="button" title="先頭に戻る（Home / R）">↺</button><button class="play" type="button" title="再生 / 一時停止（Space / K）"></button><input class="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="再生位置" /><span class="time">0:00.0 / 0:00.0</span><label title="再生前のカウントダウン">カウントダウン<select class="countdown">${countdownOptions}</select></label><button class="full" type="button" title="全画面（F）">⛶</button>`
       : `<span class="spacer"></span><button class="full" type="button" title="全画面（F）">⛶</button>`;
     doc.body.append(stage, bar);
 
@@ -341,7 +344,7 @@
     }
 
     function isPlaying() {
-      return transport.play?.textContent.trim() === "Ⅱ";
+      return Boolean(transport.play?.hasAttribute("data-playing"));
     }
 
     function syncControls() {
@@ -354,7 +357,7 @@
       // The bar is docked below the picture and folds away while playing, so it never covers it.
       doc.body.classList.toggle("bar-collapsed", prefs.barHidden || view.playing || Boolean(view.countdownEnd));
       if (!hasTransport) return;
-      ui.play.textContent = view.playing ? "Ⅱ" : "▶";
+      MotionToolkit.setPlayButton(ui.play, view.playing);
       ui.play.disabled = transport.play.disabled;
       if (ui.restart) ui.restart.disabled = Boolean(transport.restart?.disabled);
       if (transport.timeline) {
