@@ -73,8 +73,7 @@ function render() {
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   const baseOpacity = Number(elements.baseOpacity.value) / 100;
   state.strokes.forEach((stroke, index) => {
     const selected = state.selected.has(index);
@@ -123,8 +122,7 @@ function exportImage() {
     showToast("画データの読み込み後に書き出してください");
     return;
   }
-  render();
-  elements.canvas.toBlob((blob) => {
+  MotionToolkit.takePng(elements.canvas, render).then((blob) => {
     if (!blob) {
       showToast("PNGを作成できませんでした");
       return;
@@ -136,7 +134,7 @@ function exportImage() {
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     showToast("PNGを書き出しました");
-  }, "image/png");
+  });
 }
 
 async function loadCharacter(character, restoredSelection = null) {
@@ -208,3 +206,21 @@ elements.imageExport.addEventListener("click", exportImage);
   render();
   await loadCharacter(state.character, restoredSelection);
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  isBusy: () => state.loading,
+  restore() {
+    const { character } = state;
+    const selected = restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, 800, 800);
+    if (state.character !== character || !state.strokes.length) {
+      loadCharacter(state.character, selected);
+      return;
+    }
+    state.selected = new Set(selected);
+    renderPicker();
+    updateLabels();
+    render();
+  },
+});

@@ -26,22 +26,9 @@ const elements = {
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
   stageStatus: document.querySelector("#stageStatus"),
-  restartButton: document.querySelector("#restartButton"),
-  playButton: document.querySelector("#playButton"),
-  timeline: document.querySelector("#timeline"),
-  currentTime: document.querySelector("#currentTime"),
-  totalTime: document.querySelector("#totalTime"),
   previewSpeed: document.querySelector("#previewSpeed"),
-  imageTime: document.querySelector("#imageTime"),
-  imageTimeValue: document.querySelector("#imageTimeValue"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
-  imageExportButton: document.querySelector("#imageExportButton"),
-  exportButton: document.querySelector("#exportButton"),
-  exportButtonLabel: document.querySelector("#exportButtonLabel"),
-  exportProgress: document.querySelector("#exportProgress"),
-  exportProgressBar: document.querySelector("#exportProgressBar"),
-  toast: document.querySelector("#toast"),
 };
 
 const context = elements.canvas.getContext("2d");
@@ -61,16 +48,11 @@ const state = {
   stopTimes: [],
   stopMotions: [],
   randomDirections: [],
-  playhead: 0,
-  isPlaying: false,
-  isExporting: false,
-  startedAt: 0,
-  pausedAt: 0,
-  rafId: 0,
-  toastTimer: 0,
   localFontFamily: "",
   localFontName: "",
 };
+
+let player = null;
 
 const finish = MotionFinish.createFinish({
   getPlan() {
@@ -80,13 +62,9 @@ const finish = MotionFinish.createFinish({
   },
   onChange() {
     saveSettings();
-    updateUI();
+    player.update();
   },
-  seek(seconds, thenPlay) {
-    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
-    stopPlayback();
-    if (thenPlay) startPlayback();
-  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
 
 function settledStops() {
@@ -108,9 +86,8 @@ function defaultStop(index) {
 }
 
 function restartWithNewStops() {
-  state.playhead = 0;
   rebuildColumnControls();
-  stopPlayback();
+  player.reset();
   saveSettings();
 }
 
@@ -243,8 +220,7 @@ function createSetting(labelText, control) {
 }
 
 function resetColumnPlayback() {
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveSettings();
 }
 
@@ -365,7 +341,7 @@ function rebuildColumnControls() {
       const characters = splitReelCharacters(reelInput.value);
       if (!characters.length) {
         reelInput.value = state.columns[index].join("");
-        showToast("リール文字列を1文字以上入力してください");
+        player.showToast("リール文字列を1文字以上入力してください");
         return;
       }
       state.columns[index] = characters;
@@ -421,12 +397,12 @@ function removeColumn(index) {
   ].forEach((values) => values.splice(index, 1));
   rebuildColumnControls();
   resetColumnPlayback();
-  showToast(`${index + 1}列目を削除しました`);
+  player.showToast(`${index + 1}列目を削除しました`);
 }
 
 function addColumn() {
   if (state.columns.length >= MAX_COLUMNS) {
-    showToast(`列は最大${MAX_COLUMNS}列です`);
+    player.showToast(`列は最大${MAX_COLUMNS}列です`);
     return;
   }
   const index = state.columns.length;
@@ -442,13 +418,7 @@ function addColumn() {
   state.randomDirections.push(randomDirection());
   rebuildColumnControls();
   resetColumnPlayback();
-  showToast(`${index + 1}列目を追加しました`);
-}
-
-function syncTimingLimits() {
-  const duration = finish.total();
-  elements.imageTime.max = String(duration);
-  elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
+  player.showToast(`${index + 1}列目を追加しました`);
 }
 
 // Rows a column passes each second. Nudged so that the middle holds whole rounds
@@ -511,22 +481,22 @@ async function applyLocalFont(buffer, name) {
   state.localFontName = name;
   elements.fontFileName.textContent = name;
   saveSettings();
-  render();
+  player.render();
 }
 
 async function loadLocalFont(file) {
   if (!file) return;
   if (file.size > 30 * 1024 * 1024) {
-    showToast("30MB以下のフォントを選択してください");
+    player.showToast("30MB以下のフォントを選択してください");
     return;
   }
   try {
     const buffer = await file.arrayBuffer();
     await applyLocalFont(buffer, file.name);
     await fontStore.write({ buffer, name: file.name });
-    showToast(`${file.name}を適用しました`);
+    player.showToast(`${file.name}を適用しました`);
   } catch {
-    showToast("フォントを読み込めませんでした");
+    player.showToast("フォントを読み込めませんでした");
   }
 }
 
@@ -629,13 +599,12 @@ function drawReel(x, y, width, height, rowHeight, index, time) {
   context.stroke();
 }
 
-function render(playhead = state.playhead) {
+function render(playhead) {
   const outputWidth = elements.canvas.width;
   const outputHeight = elements.canvas.height;
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, outputWidth, outputHeight);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   const count = state.columns.length;
   if (!count) {
@@ -665,7 +634,7 @@ function render(playhead = state.playhead) {
   const rowHeight = clamp(reelWidth * 0.82, 92, 186);
   const reelHeight = rowHeight * 3;
   const startY = (outputHeight - reelHeight) / 2;
-  const time = finish.contentAt(playhead * finish.total());
+  const time = playhead * finish.end();
 
   state.columns.forEach((_, index) => {
     drawReel(startX + index * (reelWidth + gap), startY, reelWidth, reelHeight, rowHeight, index, time);
@@ -687,18 +656,9 @@ function render(playhead = state.playhead) {
   context.restore();
 }
 
-function formatTime(seconds) {
-  const safe = Math.max(0, Number(seconds) || 0);
-  const minutes = Math.floor(safe / 60);
-  const remainder = safe - minutes * 60;
-  return `${minutes}:${remainder.toFixed(1).padStart(4, "0")}`;
-}
-
-function updateUI() {
+function updateLabels(playhead) {
   finish.update();
-  syncTimingLimits();
-  const duration = finish.total();
-  const seconds = finish.contentAt(state.playhead * duration);
+  const seconds = playhead * finish.end();
   const settledCount = state.columns.filter((_, index) => hasStopped(index, seconds + 0.001)).length;
   elements.columnCount.value = `${state.columns.length} / ${MAX_COLUMNS}列`;
   elements.addColumnButton.disabled = state.columns.length >= MAX_COLUMNS;
@@ -707,21 +667,6 @@ function updateUI() {
   elements.spinDurationValue.value = `${Number(elements.spinDuration.value).toFixed(1)} 秒`;
   elements.stopIntervalValue.value = `${Number(elements.stopInterval.value).toFixed(2)} 秒`;
   elements.stageStatus.textContent = `${settledCount} / ${state.columns.length}列 停止`;
-  elements.timeline.value = String(Math.round(state.playhead * 1000));
-  elements.currentTime.value = formatTime(state.playhead * duration);
-  elements.totalTime.value = formatTime(duration);
-  elements.imageTime.max = String(duration);
-  elements.imageTime.value = String(clamp(state.playhead * duration, 0, duration));
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
-}
-
-function showToast(message) {
-  clearTimeout(state.toastTimer);
-  elements.toast.textContent = message;
-  elements.toast.hidden = false;
-  state.toastTimer = window.setTimeout(() => {
-    elements.toast.hidden = true;
-  }, 3200);
 }
 
 function saveSettings() {
@@ -743,7 +688,6 @@ function saveSettings() {
     reelColor: elements.reelColor.value,
     backgroundColor: elements.backgroundColor.value,
     previewSpeed: elements.previewSpeed.value,
-    imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
     finish: finish.values(),
   });
@@ -780,108 +724,21 @@ function randomizeMotion(showMessage = true) {
   state.startRows = state.columns.map((column) => randomStart(column.length));
   state.randomDirections = state.columns.map(() => randomDirection());
   rebuildColumnControls();
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveSettings();
-  if (showMessage) showToast("開始位置とランダム方向をシャッフルしました");
+  if (showMessage) player.showToast("開始位置とランダム方向をシャッフルしました");
 }
 
-function animate(timestamp) {
-  if (!state.isPlaying) return;
-  const durationMs = finish.total() * 1000;
-  const previewSpeed = Number(elements.previewSpeed.value);
-  const loop = finish.isLoop();
-  const position = state.pausedAt + (timestamp - state.startedAt) * previewSpeed / durationMs;
-  state.playhead = loop ? position % 1 : clamp(position, 0, 1);
-  render();
-  updateUI();
-  if (!loop && state.playhead >= 1) {
-    stopPlayback(false);
-    return;
-  }
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function startPlayback() {
-  if (state.isExporting || !state.columns.length) return;
-  if (state.playhead >= 1) state.playhead = 0;
-  state.isPlaying = true;
-  state.pausedAt = state.playhead;
-  state.startedAt = performance.now();
-  MotionToolkit.setPlayButton(elements.playButton, true);
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function stopPlayback(renderFrame = true) {
-  state.isPlaying = false;
-  cancelAnimationFrame(state.rafId);
-  MotionToolkit.setPlayButton(elements.playButton, false);
-  updateUI();
-  if (renderFrame) render();
-}
-
-async function exportVideo() {
-  if (state.isExporting || !state.columns.length) return;
-  state.isExporting = true;
-  stopPlayback();
-  elements.exportButton.disabled = true;
-  elements.exportButtonLabel.textContent = "書き出し中";
-  elements.exportProgress.hidden = false;
-  elements.exportProgressBar.style.width = "0%";
-  try {
-    const wanted = MotionToolkit.exportFormat();
-    const blob = await MotionToolkit.renderWebm({
-      format: wanted,
-      canvas: elements.canvas,
-      totalFrames: Math.round(finish.total() * 60),
-      render(playhead) {
-        state.playhead = playhead;
-        render(playhead);
-      },
-      onProgress(progress) {
-        elements.exportProgressBar.style.width = `${progress * 100}%`;
-        updateUI();
-      },
-    });
-    // What came back is what gets written: a browser that cannot encode H.264
-    // still produces a file, and the toast says which one it is.
-    const made = blob.type.includes("mp4") ? "mp4" : "webm";
-    MotionToolkit.downloadBlob(blob, `text-reel.${made}`);
-    showToast(made === wanted
-      ? `${made === "mp4" ? "MP4" : "WebM"}を書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`
-      : `MP4に対応していないためWebMで書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`);
-  } catch (error) {
-    showToast(error?.message || "動画を書き出せませんでした");
-  } finally {
-    state.isExporting = false;
-    elements.exportButton.disabled = false;
-    elements.exportButtonLabel.textContent = "動画を書き出す";
-    elements.exportProgress.hidden = true;
-    updateUI();
-  }
-}
-
-function exportImage() {
-  if (!state.columns.length) return;
-  stopPlayback(false);
-  const duration = finish.total();
-  const seconds = state.playhead * duration;
-  render(state.playhead);
-  updateUI();
-  elements.canvas.toBlob((blob) => {
-    if (!blob) {
-      showToast("PNGを作成できませんでした");
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `text-reel-${seconds.toFixed(1)}s.png`;
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast(`${elements.imageTimeValue.value}のPNGを書き出しました`);
-  }, "image/png");
-}
+player = MotionToolkit.createPlayer({
+  canvas: elements.canvas,
+  getDuration: () => finish.end(),
+  finish,
+  isReady: () => state.columns.length > 0,
+  render,
+  onUpdate: updateLabels,
+  onControlChange: saveSettings,
+  getFileBase: () => "text-reel",
+});
 
 elements.addColumnButton.addEventListener("click", addColumn);
 elements.randomizeButton.addEventListener("click", () => randomizeMotion(true));
@@ -907,7 +764,7 @@ elements.fontStyle.addEventListener("change", () => {
   elements.fontFileName.textContent = "端末内のフォント";
   fontStore.remove();
   saveSettings();
-  render();
+  player.render();
 });
 
 elements.fontFile.addEventListener("change", async () => {
@@ -919,49 +776,17 @@ elements.colorControls.forEach((input) => {
   input.addEventListener("input", () => {
     input.nextElementSibling.value = input.value.toUpperCase();
     saveSettings();
-    render();
+    player.render();
   });
 });
 
-elements.playButton.addEventListener("click", () => state.isPlaying ? stopPlayback() : startPlayback());
-elements.restartButton.addEventListener("click", () => {
-  state.playhead = 0;
-  stopPlayback();
-});
-elements.timeline.addEventListener("input", () => {
-  state.playhead = Number(elements.timeline.value) / 1000;
-  stopPlayback();
-});
-elements.previewSpeed.addEventListener("change", () => {
-  saveSettings();
-  if (state.isPlaying) {
-    stopPlayback();
-    startPlayback();
-  }
-});
-elements.imageTime.addEventListener("input", () => {
-  const duration = finish.total();
-  state.playhead = duration ? clamp(Number(elements.imageTime.value) / duration, 0, 1) : 0;
-  stopPlayback();
-  saveSettings();
-});
-elements.exportButton.addEventListener("click", exportVideo);
-elements.imageExportButton.addEventListener("click", exportImage);
 elements.outputSize.addEventListener("change", () => {
   resizeOutputCanvas();
   saveSettings();
-  render();
+  player.render();
 });
 
-window.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && !["INPUT", "SELECT", "BUTTON", "TEXTAREA"].includes(document.activeElement.tagName)) {
-    event.preventDefault();
-    if (state.isPlaying) stopPlayback();
-    else startPlayback();
-  }
-});
-
-(async function init() {
+function restoreEverything() {
   const restoredSettings = restoreSettings();
   resizeOutputCanvas();
   const storedColumns = Array.isArray(restoredSettings?.columns)
@@ -1015,12 +840,15 @@ window.addEventListener("keydown", (event) => {
     ));
   }
 
-  syncTimingLimits();
-  if (restoredSettings) {
-    MotionStorage.restoreControl(elements.imageTime, restoredSettings.imageTime);
-  }
   rebuildColumnControls();
-  updateUI();
-  render();
-  await restoreLocalFont(restoredSettings);
-})();
+  player.update();
+  player.render();
+  return restoredSettings;
+}
+
+restoreLocalFont(restoreEverything());
+
+MotionHistory.register({
+  save: saveSettings,
+  restore: restoreEverything,
+});

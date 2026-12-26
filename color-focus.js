@@ -753,3 +753,14 @@ updateControlLabels();
 updateCompareUI();
 updateOutputModeUI();
 loadSample();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    updateControlLabels();
+    updateSelectedFamilyUI();
+    updateOutputModeUI();
+    scheduleRender();
+  },
+});

@@ -38,21 +38,9 @@ const elements = {
   dialColor: document.querySelector("#dialColor"),
   backgroundColor: document.querySelector("#backgroundColor"),
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
-  restartButton: document.querySelector("#restartButton"),
-  playButton: document.querySelector("#playButton"),
-  timeline: document.querySelector("#timeline"),
-  currentTime: document.querySelector("#currentTime"),
-  totalTime: document.querySelector("#totalTime"),
   previewSpeed: document.querySelector("#previewSpeed"),
-  imageTime: document.querySelector("#imageTime"),
-  imageTimeValue: document.querySelector("#imageTimeValue"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
-  imageExportButton: document.querySelector("#imageExportButton"),
-  exportButton: document.querySelector("#exportButton"),
-  exportProgress: document.querySelector("#exportProgress"),
-  exportProgressBar: document.querySelector("#exportProgressBar"),
-  toast: document.querySelector("#toast"),
 };
 
 const context = elements.canvas.getContext("2d");
@@ -61,13 +49,6 @@ const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("ja"
 const state = {
   characters: [],
   animated: [],
-  playhead: 0,
-  isPlaying: false,
-  isExporting: false,
-  startedAt: 0,
-  pausedAt: 0,
-  rafId: 0,
-  toastTimer: 0,
   alternateDirections: [],
   randomReturnRanks: [],
   localFontFamily: "",
@@ -76,17 +57,15 @@ const state = {
 
 const fontStore = MotionFonts.createFontStore(FONT_ASSET_KEY);
 
+let player = null;
+
 const finish = MotionFinish.createFinish({
   getPieces: () => ({ ranks: animatedIndices().map(returnRank), interval: Number(elements.stagger.value), moveTime: Number(elements.duration.value) }),
   onChange() {
     saveDialSettings();
-    updateUI();
+    player.update();
   },
-  seek(seconds, thenPlay) {
-    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
-    stopPlayback();
-    if (thenPlay) startPlayback();
-  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
 
 function saveDialSettings() {
@@ -102,7 +81,6 @@ function saveDialSettings() {
     dialColor: elements.dialColor.value,
     backgroundColor: elements.backgroundColor.value,
     previewSpeed: elements.previewSpeed.value,
-    imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
     alternateDirections: state.alternateDirections,
     shiftAmount: elements.shiftAmount.value,
@@ -223,10 +201,9 @@ function randomizeAlternateDirections() {
     if (!canAnimateCharacter(character)) return 0;
     return Math.random() < 0.5 ? -1 : 1;
   });
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveDialSettings();
-  showToast("各文字の前後をランダムにしました");
+  player.showToast("各文字の前後をランダムにしました");
 }
 
 function ease(progress) {
@@ -275,31 +252,11 @@ function randomizeReturnOrder() {
   });
 }
 
-function getTotalDuration() {
-  return finish.total();
-}
-
-function syncDialTimeLimits() {
-  const totalDuration = getTotalDuration();
-  elements.stagger.max = "20";
-  elements.stagger.value = String(clamp(Number(elements.stagger.value), 0, 20));
-  elements.imageTime.max = String(totalDuration);
-  elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, totalDuration));
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
-}
-
 function localProgress(index, playhead) {
   if (!state.animated[index]) return 1;
-  const elapsed = finish.contentAt(playhead * getTotalDuration());
+  const elapsed = playhead * finish.end();
   const delay = finish.delay(returnRank(index));
   return clamp((elapsed - delay) / Number(elements.duration.value), 0, 1);
-}
-
-function formatTime(seconds) {
-  const safe = Math.max(0, Number(seconds) || 0);
-  const minutes = Math.floor(safe / 60);
-  const remainder = safe - minutes * 60;
-  return `${minutes}:${remainder.toFixed(1).padStart(4, "0")}`;
 }
 
 function fontFamily() {
@@ -315,22 +272,22 @@ async function applyLocalFont(buffer, name) {
   state.localFontName = name;
   elements.fontFileName.textContent = name;
   saveDialSettings();
-  render();
+  player.render();
 }
 
 async function loadLocalFont(file) {
   if (!file) return;
   if (file.size > 30 * 1024 * 1024) {
-    showToast("30MB以下のフォントを選択してください");
+    player.showToast("30MB以下のフォントを選択してください");
     return;
   }
   try {
     const buffer = await file.arrayBuffer();
     await applyLocalFont(buffer, file.name);
     await fontStore.write({ buffer, name: file.name });
-    showToast(`${file.name}を適用しました`);
+    player.showToast(`${file.name}を適用しました`);
   } catch {
-    showToast("フォントを読み込めませんでした");
+    player.showToast("フォントを読み込めませんでした");
   }
 }
 
@@ -493,13 +450,12 @@ function drawDial(x, y, width, height, character, index, playhead) {
 
 }
 
-function render(playhead = state.playhead) {
+function render(playhead) {
   const outputWidth = elements.canvas.width;
   const outputHeight = elements.canvas.height;
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, outputWidth, outputHeight);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   const count = Math.max(1, state.characters.length);
   const sidePadding = count <= 7 ? 34 : 52;
@@ -579,10 +535,8 @@ function rebuildCharacterOptions(preserve = true) {
     input.addEventListener("change", () => {
       state.animated[index] = input.checked;
       if (elements.returnOrder.value === "random") randomizeReturnOrder();
-      state.playhead = 0;
-      updateUI();
+      player.reset();
       saveDialSettings();
-      render();
     });
     const text = document.createElement("span");
     text.textContent = character.trim() ? character : "·";
@@ -590,18 +544,15 @@ function rebuildCharacterOptions(preserve = true) {
     elements.characterOptions.append(label);
   });
 
-  state.playhead = 0;
-  stopPlayback(false);
-  updateUI();
-  render();
+  player.setProgress(0, false);
+  player.update();
+  player.render();
 }
 
-function updateUI() {
+function updateLabels() {
   finish.update();
-  syncDialTimeLimits();
   const count = state.characters.length;
   const animatedCount = state.animated.filter(Boolean).length;
-  const totalDuration = getTotalDuration();
   elements.characterCount.value = `${count} / ${MAX_CHARACTERS}`;
   elements.toggleAllButton.textContent = animatedCount ? "すべて固定" : "すべて動かす";
   const moveTime = Number(elements.duration.value);
@@ -611,117 +562,18 @@ function updateUI() {
   elements.stagger.disabled = elements.returnOrder.value === "together";
   elements.shiftAmountValue.value = `${elements.shiftAmount.value} 文字`;
   elements.visibleNeighborsValue.value = `${elements.visibleNeighbors.value} 文字`;
-  elements.timeline.value = String(Math.round(state.playhead * 1000));
-  elements.currentTime.value = formatTime(state.playhead * totalDuration);
-  elements.totalTime.value = formatTime(totalDuration);
-  elements.imageTime.max = String(totalDuration);
-  elements.imageTime.value = String(clamp(state.playhead * totalDuration, 0, totalDuration));
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
 }
 
-function showToast(message) {
-  clearTimeout(state.toastTimer);
-  elements.toast.textContent = message;
-  elements.toast.hidden = false;
-  state.toastTimer = window.setTimeout(() => {
-    elements.toast.hidden = true;
-  }, 3200);
-}
-
-function animate(timestamp) {
-  if (!state.isPlaying) return;
-  const durationMs = getTotalDuration() * 1000;
-  const speed = Number(elements.previewSpeed.value);
-  state.playhead = clamp(state.pausedAt + (timestamp - state.startedAt) * speed / durationMs, 0, 1);
-  render();
-  updateUI();
-  if (state.playhead >= 1) {
-    stopPlayback(false);
-    return;
-  }
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function startPlayback() {
-  if (state.isExporting || !state.characters.length) return;
-  if (state.playhead >= 1) state.playhead = 0;
-  state.isPlaying = true;
-  state.pausedAt = state.playhead;
-  state.startedAt = performance.now();
-  MotionToolkit.setPlayButton(elements.playButton, true);
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function stopPlayback(renderFrame = true) {
-  state.isPlaying = false;
-  cancelAnimationFrame(state.rafId);
-  MotionToolkit.setPlayButton(elements.playButton, false);
-  if (renderFrame) render();
-  updateUI();
-}
-
-async function exportVideo() {
-  if (state.isExporting || !state.characters.length) return;
-  state.isExporting = true;
-  stopPlayback();
-  elements.exportButton.disabled = true;
-  elements.exportButton.lastChild.textContent = " 書き出し中";
-  elements.exportProgress.hidden = false;
-  elements.exportProgressBar.style.width = "0%";
-  try {
-    const wanted = MotionToolkit.exportFormat();
-    const blob = await MotionToolkit.renderWebm({
-      format: wanted,
-      canvas: elements.canvas,
-      totalFrames: Math.round(getTotalDuration() * 60),
-      render(playhead) {
-        state.playhead = playhead;
-        render(playhead);
-      },
-      onProgress(progress) {
-        elements.exportProgressBar.style.width = `${progress * 100}%`;
-        updateUI();
-      },
-    });
-    // What came back is what gets written: a browser that cannot encode H.264
-    // still produces a file, and the toast says which one it is.
-    const made = blob.type.includes("mp4") ? "mp4" : "webm";
-    MotionToolkit.downloadBlob(blob, `dial-type.${made}`);
-    showToast(made === wanted
-      ? `${made === "mp4" ? "MP4" : "WebM"}を書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`
-      : `MP4に対応していないためWebMで書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`);
-  } catch (error) {
-    showToast(error?.message || "動画を書き出せませんでした");
-  } finally {
-    state.isExporting = false;
-    elements.exportButton.disabled = false;
-    elements.exportButton.lastChild.textContent = " 動画を書き出す";
-    elements.exportProgress.hidden = true;
-    updateUI();
-  }
-}
-
-function exportImage() {
-  if (!state.characters.length) return;
-  stopPlayback(false);
-  const totalDuration = getTotalDuration();
-  const seconds = state.playhead * totalDuration;
-  render(state.playhead);
-  updateUI();
-  elements.canvas.toBlob((blob) => {
-    if (!blob) {
-      showToast("PNGを作成できませんでした");
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `dial-type-${seconds.toFixed(1)}s.png`;
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast(`${elements.imageTimeValue.value}のPNGを書き出しました`);
-  }, "image/png");
-}
+player = MotionToolkit.createPlayer({
+  canvas: elements.canvas,
+  getDuration: () => finish.end(),
+  finish,
+  isReady: () => state.characters.length > 0,
+  render,
+  onUpdate: updateLabels,
+  onControlChange: saveDialSettings,
+  getFileBase: () => "dial-type",
+});
 
 elements.textInput.addEventListener("input", () => {
   rebuildCharacterOptions(true);
@@ -737,20 +589,17 @@ elements.toggleAllButton.addEventListener("click", () => {
 
 elements.returnOrder.addEventListener("change", () => {
   if (elements.returnOrder.value === "random") randomizeReturnOrder();
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveDialSettings();
 });
 
 elements.shiftAmount.addEventListener("input", () => {
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveDialSettings();
 });
 
 elements.visibleNeighbors.addEventListener("input", () => {
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveDialSettings();
 });
 
@@ -759,8 +608,7 @@ elements.directionInputs.forEach((input) => {
     if (input.value === "alternate") {
       state.alternateDirections = state.characters.map(() => 0);
     }
-    state.playhead = 0;
-    stopPlayback();
+    player.reset();
     saveDialSettings();
   });
 });
@@ -779,15 +627,14 @@ elements.alternateDirectionLabel.addEventListener("click", (event) => {
 
 [elements.duration, elements.stagger].forEach((input) => {
   input.addEventListener("input", () => {
-    state.playhead = 0;
-    stopPlayback();
+    player.reset();
     saveDialSettings();
   });
 });
 
 elements.easing.addEventListener("change", () => {
   saveDialSettings();
-  render();
+  player.render();
 });
 elements.fontStyle.addEventListener("change", () => {
   state.localFontFamily = "";
@@ -795,7 +642,7 @@ elements.fontStyle.addEventListener("change", () => {
   elements.fontFileName.textContent = "端末内のフォント";
   fontStore.remove();
   saveDialSettings();
-  render();
+  player.render();
 });
 elements.fontFile.addEventListener("change", async () => {
   await loadLocalFont(elements.fontFile.files[0]);
@@ -805,49 +652,17 @@ elements.colorControls.forEach((input) => {
   input.addEventListener("input", () => {
     input.nextElementSibling.value = input.value.toUpperCase();
     saveDialSettings();
-    render();
+    player.render();
   });
 });
 
-elements.playButton.addEventListener("click", () => state.isPlaying ? stopPlayback() : startPlayback());
-elements.restartButton.addEventListener("click", () => {
-  state.playhead = 0;
-  stopPlayback();
-});
-elements.timeline.addEventListener("input", () => {
-  state.playhead = Number(elements.timeline.value) / 1000;
-  stopPlayback();
-});
-elements.previewSpeed.addEventListener("change", () => {
-  saveDialSettings();
-  if (state.isPlaying) {
-    stopPlayback();
-    startPlayback();
-  }
-});
-elements.imageTime.addEventListener("input", () => {
-  const totalDuration = getTotalDuration();
-  state.playhead = totalDuration ? clamp(Number(elements.imageTime.value) / totalDuration, 0, 1) : 0;
-  stopPlayback();
-  saveDialSettings();
-});
-elements.exportButton.addEventListener("click", exportVideo);
-elements.imageExportButton.addEventListener("click", exportImage);
 elements.outputSize.addEventListener("change", () => {
   resizeOutputCanvas();
   saveDialSettings();
-  render();
+  player.render();
 });
 
-window.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && !["INPUT", "SELECT", "BUTTON"].includes(document.activeElement.tagName)) {
-    event.preventDefault();
-    if (state.isPlaying) stopPlayback();
-    else startPlayback();
-  }
-});
-
-(async function init() {
+function restoreEverything() {
   const restoredSettings = restoreDialSettings();
   resizeOutputCanvas();
   rebuildCharacterOptions(false);
@@ -868,9 +683,15 @@ window.addEventListener("keydown", (event) => {
       randomizeReturnOrder();
     }
     rebuildCharacterOptions(true);
-    MotionStorage.restoreControl(elements.imageTime, restoredSettings.imageTime);
-    updateUI();
-    render();
-    await restoreLocalFont(restoredSettings);
+    player.update();
+    player.render();
   }
-})();
+  return restoredSettings;
+}
+
+restoreLocalFont(restoreEverything());
+
+MotionHistory.register({
+  save: saveDialSettings,
+  restore: restoreEverything,
+});

@@ -166,8 +166,7 @@ function render(playhead) {
 
 function draw(playhead) {
   const { width, height } = canvas;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, width, height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   const camera = cameraAt(playhead);
   const solid = renderer?.render({
     width,
@@ -332,3 +331,12 @@ rebuildMesh();
 updateLabels();
 player.seek(Number(elements.imageTime.value));
 restoreLocalFont(restoredSettings);
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(canvas, elements.outputSize.value, elements.stageDimensions);
+    refreshShape();
+  },
+});

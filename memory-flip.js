@@ -232,7 +232,11 @@ function restoreSettings() {
   if (!settings || typeof settings !== "object") return null;
   if (typeof settings.text === "string") elements.textInput.value = normalizeKeepText(settings.text);
   if (typeof settings.dummyText === "string") elements.dummyText.value = normalizeDummyText(settings.dummyText);
-  ["dummyPairCount", "panelGap", "cornerRadius", "fontStyle", "panelColor", "textColor",
+  // Each count is limited by what comes before it, so they go in one after another.
+  syncDummyLimit();
+  MotionStorage.restoreControl(elements.dummyPairCount, settings.dummyPairCount);
+  syncMatchPairLimit();
+  ["panelGap", "cornerRadius", "fontStyle", "panelColor", "textColor",
     "backColor", "patternColor", "settledColor", "backgroundColor", "turnInterval", "openLimit",
     "matchTurnInterval", "matchPairCount", "revealTurn", "flipDuration", "holdDuration", "removeDuration", "easing", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
@@ -725,8 +729,7 @@ function render(playhead = 0) {
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   const seconds = playhead * finish.end();
   if (!state.panels.length) {
@@ -925,3 +928,15 @@ buildBoard();
 updateLabels();
 player.seek(Number(elements.imageTime.value));
 restoreLocalFont(restoredSettings);
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+    buildBoard();
+    updateLabels();
+    player.update();
+    player.render();
+  },
+});

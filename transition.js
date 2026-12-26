@@ -213,6 +213,11 @@ function layerColors() {
 
 function drawScene(index) {
   const { width, height } = canvas;
+  // Without a background only the colours in between are left, to lay over a cut.
+  if (MotionToolkit.hidesBackground()) {
+    context.clearRect(0, 0, width, height);
+    return;
+  }
   if (elements.sceneMode.value === "color") {
     context.fillStyle = elements.keyColor.value;
     context.fillRect(0, 0, width, height);
@@ -494,3 +499,12 @@ buildPickers();
 updateLabels();
 player.seek(Number(elements.imageTime.value));
 refresh();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(canvas, elements.outputSize.value, elements.stageDimensions);
+    refresh();
+  },
+});

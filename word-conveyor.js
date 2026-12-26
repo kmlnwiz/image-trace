@@ -88,6 +88,7 @@ function saveSettings() {
     beltColor: elements.beltColor.value,
     backgroundColor: elements.backgroundColor.value,
     duration: elements.duration.value,
+    startOffset: state.startOffset,
     previewSpeed: elements.previewSpeed.value,
     imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
@@ -101,6 +102,7 @@ function restoreSettings() {
   if (typeof settings.text === "string") elements.textInput.value = settings.text;
   ["direction", "sentenceGap", "fontStyle", "fontSize", "textColor", "cardColor", "beltColor", "backgroundColor", "duration", "previewSpeed", "imageTime", "outputSize"]
     .forEach((name) => MotionStorage.restoreControl(elements[name], settings[name]));
+  if (Number.isFinite(settings.startOffset)) state.startOffset = settings.startOffset;
   finish.restore(settings);
   state.lastFontStyle = elements.fontStyle.value;
   return settings;
@@ -171,8 +173,7 @@ function beltDirection() {
 }
 
 function drawBackground() {
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   context.save();
   context.globalAlpha = 0.12;
   context.strokeStyle = elements.beltColor.value;
@@ -359,3 +360,14 @@ elements.outputSize.addEventListener("change", () => {
 updateLabels();
 render();
 restoreLocalFont(restoredSettings);
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    resizeOutputCanvas();
+    updateLabels();
+    player.update();
+    player.render();
+  },
+});

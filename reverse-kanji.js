@@ -34,21 +34,9 @@ const elements = {
   colorControls: [...document.querySelectorAll('.color-control input[type="color"]')],
   stageStatus: document.querySelector("#stageStatus"),
   canvasMessage: document.querySelector("#canvasMessage"),
-  restartButton: document.querySelector("#restartButton"),
-  playButton: document.querySelector("#playButton"),
-  timeline: document.querySelector("#timeline"),
-  currentTime: document.querySelector("#currentTime"),
-  totalTime: document.querySelector("#totalTime"),
   previewSpeed: document.querySelector("#previewSpeed"),
-  imageTime: document.querySelector("#imageTime"),
-  imageTimeValue: document.querySelector("#imageTimeValue"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
-  imageExportButton: document.querySelector("#imageExportButton"),
-  exportButton: document.querySelector("#exportButton"),
-  exportProgress: document.querySelector("#exportProgress"),
-  exportProgressBar: document.querySelector("#exportProgressBar"),
-  toast: document.querySelector("#toast"),
 };
 
 const context = elements.canvas.getContext("2d");
@@ -61,34 +49,31 @@ const segmenter = typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter("ja", { granularity: "grapheme" })
   : null;
 
+function newSeed() {
+  return Math.floor(Math.random() * 2147483647);
+}
+
 const state = {
   character: "逆",
+  seed: newSeed(),
   sourceStrokes: [],
   strokes: [],
-  playhead: 0,
-  isPlaying: false,
-  isExporting: false,
   isLoading: false,
-  startedAt: 0,
-  rafId: 0,
-  toastTimer: 0,
   loadTimer: 0,
   loadRequestId: 0,
   loadController: null,
   strokeLimitPreference: "all",
 };
 
+let player = null;
+
 const finish = MotionFinish.createFinish({
   getPieces: () => ({ ranks: animatedStrokes().map((_, index) => index), interval: Number(elements.strokeInterval.value), moveTime: Math.max(0.01, Number(elements.strokeDuration.value)) }),
   onChange() {
     saveSettings();
-    updateUI();
+    player.update();
   },
-  seek(seconds, thenPlay) {
-    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
-    stopPlayback();
-    if (thenPlay) startPlayback();
-  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
 
 function clamp(value, min, max) {
@@ -100,13 +85,6 @@ function splitCharacters(value) {
   return segmenter
     ? [...segmenter.segment(normalized)].map((part) => part.segment)
     : Array.from(normalized);
-}
-
-function formatTime(seconds) {
-  const safeSeconds = Math.max(0, Number(seconds) || 0);
-  const minutes = Math.floor(safeSeconds / 60);
-  const remainder = safeSeconds - minutes * 60;
-  return `${minutes}:${remainder.toFixed(1).padStart(4, "0")}`;
 }
 
 function ease(progress) {
@@ -125,6 +103,7 @@ function saveSettings() {
   MotionStorage.write(KANJI_SETTINGS_KEY, {
     character: state.character,
     strokeOrderMode: elements.strokeOrderMode.value,
+    seed: state.seed,
     strokeLimit: elements.strokeLimit.value,
     strokeDuration: elements.strokeDuration.value,
     strokeInterval: elements.strokeInterval.value,
@@ -134,7 +113,6 @@ function saveSettings() {
     inkColor: elements.inkColor.value,
     backgroundColor: elements.backgroundColor.value,
     previewSpeed: elements.previewSpeed.value,
-    imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
     finish: finish.values(),
   });
@@ -166,6 +144,7 @@ function restoreSettings() {
     || (Number.isInteger(Number(settings.strokeLimit)) && Number(settings.strokeLimit) >= 1)) {
     state.strokeLimitPreference = String(settings.strokeLimit);
   }
+  if (Number.isFinite(settings.seed)) state.seed = settings.seed;
   finish.restore(settings, settings.duration);
   elements.colorControls.forEach((input) => {
     input.nextElementSibling.value = input.value.toUpperCase();
@@ -264,8 +243,9 @@ function parseCharacterData(data) {
 
 function shuffledStrokes(strokes) {
   const shuffled = [...strokes];
+  const random = MotionToolkit.seededRandom(state.seed);
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
+    const swapIndex = Math.floor(random() * (index + 1));
     [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
   }
   return shuffled;
@@ -384,13 +364,12 @@ async function loadStrokeData(character) {
   state.isLoading = true;
   state.sourceStrokes = [];
   state.strokes = [];
-  state.playhead = 0;
   syncIntervalLimit();
-  stopPlayback(false);
+  player.setProgress(0, false);
   setDataStatus("日本語用の画データを読み込み中");
   setCanvasMessage("正しい書き順データを読み込んでいます…");
-  updateUI();
-  render();
+  player.update();
+  player.render();
 
   try {
     const data = await fetchCharacterData(character, state.loadController.signal);
@@ -404,15 +383,15 @@ async function loadStrokeData(character) {
     saveSettings();
     setDataStatus(`${strokes.length}画の書き順データを読み込み済み`, "ready");
     setCanvasMessage();
-    updateUI();
-    render();
+    player.update();
+    player.render();
   } catch (error) {
     if (error.name === "AbortError" || requestId !== state.loadRequestId) return;
     state.isLoading = false;
     setDataStatus("日本語用の画データが見つかりません", "error");
     setCanvasMessage("この文字の画データを取得できませんでした。漢字1文字とネット接続を確認してください。");
-    updateUI();
-    render();
+    player.update();
+    player.render();
   }
 }
 
@@ -434,11 +413,11 @@ function resizeOutputCanvas() {
   strokeCanvas.height = dimensions.height;
 }
 
-function strokeAmounts(progress) {
+function strokeAmounts(playhead) {
   const strokes = animatedStrokes();
   if (!strokes.length) return state.strokes.map(() => 0);
   const strokeDuration = Math.max(0.01, Number(elements.strokeDuration.value));
-  const cursor = finish.contentAt(clamp(progress, 0, 1) * finish.total());
+  const cursor = playhead * finish.end();
   return state.strokes.map((stroke, index) => {
     if (index >= strokes.length) return 0;
     const startTime = finish.delay(index);
@@ -496,12 +475,11 @@ function drawPartialStroke(stroke, amount) {
   context.drawImage(strokeCanvas, 0, 0);
 }
 
-function render(progress = state.playhead) {
+function render(playhead) {
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   if (state.strokes.length) {
     const guideOpacity = Number(elements.guideOpacity.value) / 100;
@@ -511,7 +489,7 @@ function render(progress = state.playhead) {
       });
     }
 
-    const amounts = strokeAmounts(progress);
+    const amounts = strokeAmounts(playhead);
     state.strokes.forEach((stroke, index) => {
       const amount = amounts[index];
       if (amount <= 0) return;
@@ -520,13 +498,6 @@ function render(progress = state.playhead) {
     });
   }
   context.restore();
-}
-
-function syncTimeLimits() {
-  const duration = finish.total();
-  elements.imageTime.max = String(duration);
-  elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
 }
 
 function syncIntervalLimit() {
@@ -541,9 +512,8 @@ function syncIntervalLimit() {
   elements.strokeInterval.disabled = strokeCount <= 1;
 }
 
-function updateUI() {
+function updateLabels(_, clip) {
   finish.update();
-  const duration = finish.total();
   const hasData = state.strokes.length > 0;
   const animatedCount = strokeLimit();
   const mode = elements.strokeOrderMode.value;
@@ -552,24 +522,12 @@ function updateUI() {
   elements.strokeIntervalValue.value = `${Number(elements.strokeInterval.value).toFixed(2)} 秒`;
   elements.guideOpacityValue.value = `${elements.guideOpacity.value}%`;
   elements.strokeCount.value = hasData ? `${state.strokes.length} 画` : "— 画";
-  elements.timeline.value = String(Math.round(state.playhead * 1000));
-  elements.currentTime.value = formatTime(state.playhead * duration);
-  elements.totalTime.value = formatTime(duration);
-  elements.imageTime.max = String(duration);
-  elements.imageTime.value = String(clamp(state.playhead * duration, 0, duration));
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
-  MotionToolkit.setPlayButton(elements.playButton, state.isPlaying);
-  elements.playButton.disabled = !hasData || state.isLoading || state.isExporting;
-  elements.restartButton.disabled = !hasData || state.isLoading || state.isExporting;
-  elements.strokeOrderMode.disabled = state.isLoading || state.isExporting;
+  elements.strokeOrderMode.disabled = state.isLoading || clip.isExporting;
   elements.strokeLimitPicker.hidden = !hasData;
-  elements.strokeLimitPicker.inert = state.isLoading || state.isExporting;
-  elements.strokeLimit.disabled = !hasData || state.isLoading || state.isExporting;
-  elements.strokeDuration.disabled = !hasData || state.isLoading || state.isExporting;
-  elements.orderShuffleButton.disabled = !hasData || state.isLoading || state.isExporting;
-  elements.outputSize.disabled = state.isExporting;
-  elements.exportButton.disabled = !hasData || state.isLoading || state.isExporting;
-  elements.imageExportButton.disabled = !hasData || state.isLoading || state.isExporting;
+  elements.strokeLimitPicker.inert = state.isLoading || clip.isExporting;
+  elements.strokeLimit.disabled = !hasData || state.isLoading || clip.isExporting;
+  elements.strokeDuration.disabled = !hasData || state.isLoading || clip.isExporting;
+  elements.orderShuffleButton.disabled = !hasData || state.isLoading || clip.isExporting;
 
   if (state.isLoading) {
     elements.stageStatus.textContent = "画データを読み込み中";
@@ -580,116 +538,21 @@ function updateUI() {
   }
 }
 
-function showToast(message) {
-  clearTimeout(state.toastTimer);
-  elements.toast.textContent = message;
-  elements.toast.hidden = false;
-  state.toastTimer = window.setTimeout(() => {
-    elements.toast.hidden = true;
-  }, 3200);
-}
-
-function animate(timestamp) {
-  if (!state.isPlaying) return;
-  const durationMs = finish.total() * 1000;
-  const speed = Number(elements.previewSpeed.value);
-  state.playhead = clamp((timestamp - state.startedAt) * speed / durationMs, 0, 1);
-  render();
-  updateUI();
-  if (state.playhead >= 1) {
-    state.isPlaying = false;
-    updateUI();
-    return;
-  }
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function startPlayback() {
-  if (!state.strokes.length || state.isLoading || state.isExporting) return;
-  if (state.playhead >= 1) {
-    if (elements.strokeOrderMode.value === "random") applyStrokeOrder();
-    state.playhead = 0;
-    render();
-  }
-  state.isPlaying = true;
-  const speed = Number(elements.previewSpeed.value);
-  state.startedAt = performance.now() - state.playhead * finish.total() * 1000 / speed;
-  updateUI();
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function stopPlayback(renderFrame = true) {
-  state.isPlaying = false;
-  cancelAnimationFrame(state.rafId);
-  updateUI();
-  if (renderFrame) render();
-}
-
-function safeFileCharacter() {
-  return state.character.replace(/[\\/:*?"<>|]/g, "") || "kanji";
-}
-
-async function exportVideo() {
-  if (state.isExporting || !state.strokes.length) return;
-  state.isExporting = true;
-  stopPlayback(false);
-  updateUI();
-  elements.exportButton.lastChild.textContent = " 書き出し中";
-  elements.exportProgress.hidden = false;
-  elements.exportProgressBar.style.width = "0%";
-  try {
-    const wanted = MotionToolkit.exportFormat();
-    const blob = await MotionToolkit.renderWebm({
-      format: wanted,
-      canvas: elements.canvas,
-      totalFrames: Math.round(finish.total() * 60),
-      render(playhead) {
-        state.playhead = playhead;
-        render(playhead);
-      },
-      onProgress(progress) {
-        elements.exportProgressBar.style.width = `${progress * 100}%`;
-        updateUI();
-      },
-    });
-    // What came back is what gets written: a browser that cannot encode H.264
-    // still produces a file, and the toast says which one it is.
-    const made = blob.type.includes("mp4") ? "mp4" : "webm";
-    MotionToolkit.downloadBlob(blob, `${safeFileCharacter()}-kanji-writer-${elements.strokeOrderMode.value}.${made}`);
-    showToast(made === wanted
-      ? `${made === "mp4" ? "MP4" : "WebM"}を書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`
-      : `MP4に対応していないためWebMで書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`);
-  } catch (error) {
-    showToast(error?.message || "動画を書き出せませんでした");
-  } finally {
-    state.isExporting = false;
-    elements.exportButton.lastChild.textContent = " 動画を書き出す";
-    elements.exportProgress.hidden = true;
-    updateUI();
-  }
-}
-
-function exportImage() {
-  if (!state.strokes.length) return;
-  stopPlayback(false);
-  const duration = finish.total();
-  const seconds = state.playhead * duration;
-  render();
-  updateUI();
-  elements.canvas.toBlob((blob) => {
-    if (!blob) {
-      showToast("PNGを作成できませんでした");
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${safeFileCharacter()}-kanji-writer-${elements.strokeOrderMode.value}-${seconds.toFixed(1)}s.png`;
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast(`${elements.imageTimeValue.value}のPNGを書き出しました`);
-  }, "image/png");
-}
+player = MotionToolkit.createPlayer({
+  canvas: elements.canvas,
+  getDuration: () => finish.end(),
+  finish,
+  isReady: () => state.strokes.length > 0 && !state.isLoading,
+  render,
+  onUpdate: updateLabels,
+  onControlChange: saveSettings,
+  onReplay() {
+    if (elements.strokeOrderMode.value !== "random") return;
+    state.seed = newSeed();
+    applyStrokeOrder();
+  },
+  getFileBase: () => `${state.character || "kanji"}-kanji-writer-${elements.strokeOrderMode.value}`,
+});
 
 elements.characterInput.addEventListener("input", () => {
   const [character = ""] = splitCharacters(elements.characterInput.value);
@@ -699,15 +562,14 @@ elements.characterInput.addEventListener("input", () => {
   state.loadController?.abort();
   state.sourceStrokes = [];
   state.strokes = [];
-  state.playhead = 0;
   syncIntervalLimit();
-  stopPlayback();
+  player.reset();
   saveSettings();
   if (!character) {
     state.isLoading = false;
     setDataStatus("漢字を1文字入力してください", "error");
     setCanvasMessage("左の欄に漢字を1文字入力してください。");
-    updateUI();
+    player.update();
     return;
   }
   state.loadTimer = window.setTimeout(() => loadStrokeData(character), 220);
@@ -716,103 +578,89 @@ elements.characterInput.addEventListener("input", () => {
 function resetStrokeOrder(announce = false) {
   if (!state.sourceStrokes.length) {
     saveSettings();
-    updateUI();
+    player.update();
     return;
   }
-  state.playhead = 0;
-  stopPlayback(false);
+  player.setProgress(0, false);
   applyStrokeOrder();
   renderStrokeLimitPicker();
   syncIntervalLimit();
   saveSettings();
-  updateUI();
-  render();
-  if (announce) showToast("ランダムな画順を更新しました");
+  player.update();
+  player.render();
+  if (announce) player.showToast("ランダムな画順を更新しました");
 }
 
 elements.strokeOrderMode.addEventListener("change", () => resetStrokeOrder(false));
-elements.orderShuffleButton.addEventListener("click", () => resetStrokeOrder(true));
+elements.orderShuffleButton.addEventListener("click", () => {
+  state.seed = newSeed();
+  resetStrokeOrder(true);
+});
 elements.strokeLimit.addEventListener("change", () => {
   state.strokeLimitPreference = elements.strokeLimit.value;
   renderStrokeLimitPicker();
   syncIntervalLimit();
   saveSettings();
-  updateUI();
-  render();
+  player.update();
+  player.render();
 });
 elements.strokeDuration.addEventListener("input", () => {
   saveSettings();
-  updateUI();
-  render();
+  player.update();
+  player.render();
 });
 elements.strokeInterval.addEventListener("input", () => {
   saveSettings();
-  updateUI();
-  render();
+  player.update();
+  player.render();
 });
 elements.easing.addEventListener("change", () => {
   saveSettings();
-  render();
-  updateUI();
+  player.render();
+  player.update();
 });
 elements.guideOpacity.addEventListener("input", () => {
   saveSettings();
-  updateUI();
-  render();
+  player.update();
+  player.render();
 });
 elements.colorControls.forEach((input) => {
   input.addEventListener("input", () => {
     input.nextElementSibling.value = input.value.toUpperCase();
     saveSettings();
-    render();
+    player.render();
   });
-});
-elements.playButton.addEventListener("click", () => state.isPlaying ? stopPlayback() : startPlayback());
-elements.restartButton.addEventListener("click", () => {
-  state.playhead = 0;
-  stopPlayback();
-});
-elements.timeline.addEventListener("input", () => {
-  state.playhead = Number(elements.timeline.value) / 1000;
-  stopPlayback();
-});
-elements.previewSpeed.addEventListener("change", () => {
-  saveSettings();
-  if (state.isPlaying) {
-    stopPlayback(false);
-    startPlayback();
-  }
-});
-elements.imageTime.addEventListener("input", () => {
-  const duration = finish.total();
-  state.playhead = duration ? clamp(Number(elements.imageTime.value) / duration, 0, 1) : 0;
-  stopPlayback();
-  saveSettings();
 });
 elements.outputSize.addEventListener("change", () => {
   resizeOutputCanvas();
   saveSettings();
-  render();
-});
-elements.exportButton.addEventListener("click", exportVideo);
-elements.imageExportButton.addEventListener("click", exportImage);
-
-window.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && !["INPUT", "SELECT", "BUTTON"].includes(document.activeElement.tagName)) {
-    event.preventDefault();
-    if (state.isPlaying) stopPlayback();
-    else startPlayback();
-  }
+  player.render();
 });
 
 (async function init() {
   const settings = restoreSettings();
   resizeOutputCanvas();
-  syncTimeLimits();
   syncIntervalLimit();
-  MotionStorage.restoreControl(elements.imageTime, settings?.imageTime);
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
-  updateUI();
-  render();
+  player.update();
+  player.render();
   await loadStrokeData(state.character);
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  isBusy: () => state.isLoading,
+  restore() {
+    const { character } = state;
+    restoreSettings();
+    resizeOutputCanvas();
+    if (state.character !== character || !state.strokes.length) {
+      loadStrokeData(state.character);
+      return;
+    }
+    applyStrokeOrder();
+    rebuildStrokeLimitOptions();
+    syncIntervalLimit();
+    player.update();
+    player.render();
+  },
+});

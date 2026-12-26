@@ -22,7 +22,7 @@
     "panel-reveal": "motion-lab:panel-reveal-settings:v2",
     "polyomino-motion": "motion-lab:polyomino-motion-settings:v1",
     "slide-puzzle": "motion-lab:slide-puzzle-settings:v1",
-    "memory-flip": "motion-lab:memory-flip-settings:v1",
+    "memory-flip": "motion-lab:memory-flip-settings:v4",
     "pencil-hatch": "motion-lab:pencil-hatch-settings:v2",
     "grid-pulse": "motion-lab:grid-pulse-settings:v1",
     "color-grid": "motion-lab:color-grid-settings:v1",
@@ -322,11 +322,13 @@
     }
   }
 
+  const history = window.MotionHistory?.mount(settingsKey);
   const rightGroup = header.querySelector(".header-actions, .header-nav, .dial-nav, .kanji-nav");
   const switcher = rightGroup?.querySelector(".tool-switcher");
   if (switcher) rightGroup.insertBefore(menu, switcher);
   else if (rightGroup) rightGroup.prepend(menu);
   else header.append(menu);
+  if (history) menu.before(history);
 
   saveButton.addEventListener("click", () => {
     try {

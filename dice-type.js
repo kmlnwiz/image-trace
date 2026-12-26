@@ -275,8 +275,7 @@ function solidAt(time, copy) {
 
 function render(playhead) {
   const time = playhead * finish.end();
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   const image = renderer?.render({
     width: canvas.width, height: canvas.height, fieldOfView: number("perspective"), shade: number("shade") / 100,
     solids: state.pictures.map((_, copy) => solidAt(time - copy * staggerTime(), copy)),
@@ -429,3 +428,13 @@ updateLabels();
 updatePictures();
 player.seek(Number(elements.imageTime.value));
 refresh();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(canvas, elements.outputSize.value, elements.stageDimensions);
+    buildSolid();
+    refresh();
+  },
+});

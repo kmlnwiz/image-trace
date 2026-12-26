@@ -56,6 +56,7 @@
           <label class="field-row" for="middleElevation"><span id="middleElevationLabel">終わりの角度</span><output id="middleElevationValue">90°</output></label><input id="middleElevation" class="range" type="range" min="0" max="90" step="1" value="90" />
           <div id="holdControl"><label class="field-row" for="hold"><span>終わりの角度で保持</span><output id="holdValue">1.0 秒</output></label><input id="hold" class="range" type="range" min="0" max="10" step="0.1" value="1" /><label class="check-row" for="pauseSpin"><input id="pauseSpin" type="checkbox" checked /><span>保持中は回転も止める</span></label></div>
           <label class="field-row" for="duration"><span>途中の時間</span><output id="durationValue">10.0 秒</output></label><input id="duration" class="range" type="range" min="1" max="90" step="0.5" value="10" />
+          <div id="loopCountControl" hidden><label class="field-row" for="loopCount"><span data-help="途中の動きをこの回数だけくり返してから仕上げに進みます">くり返す回数</span><output id="loopCountValue">1 回</output></label><input id="loopCount" class="range" type="range" min="1" max="10" step="1" value="1" /></div>
           <label class="field-row" for="turns"><span>回転数</span><output id="turnsValue">2 周</output></label><input id="turns" class="range" type="range" min="0" max="12" step="1" value="2" />
           <div class="field-row select-row"><label for="direction">回転の向き</label><select id="direction"><option value="1" selected>反時計回り</option><option value="-1">時計回り</option></select></div>
           <label class="field-row" for="heading"><span data-help="止まったときに文字が向く角度">正面の向き</span><output id="headingValue">0°</output></label><input id="heading" class="range" type="range" min="-180" max="180" step="1" value="0" />
@@ -80,13 +81,13 @@
         <section class="control-section export-section">
           <div class="section-heading"><h2>出力</h2></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800">800 × 800</option><option value="1600x900">1600 × 900</option><option value="1600x1000" selected>1600 × 1000</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
-          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat" data-help="連番PNGは毎秒60枚を1つのZIPにまとめます">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option><option value="png">連番PNG</option></select></div><label class="check-row" for="transparentPng"><input id="transparentPng" type="checkbox" /><span>PNGの背景を透明にする</span></label>
           <label class="field-row" for="imageTime"><span>画像の時刻</span><output id="imageTimeValue">5.0 秒</output></label><input id="imageTime" class="range" type="range" min="0" max="10" step="0.1" value="5" />
           <button id="imageExportButton" class="button button-secondary button-wide export-image-button" type="button"><span aria-hidden="true">▣</span>PNGを書き出す</button><button id="exportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>動画を書き出す</button><div id="exportProgress" class="export-progress" hidden><div id="exportProgressBar"></div></div>
         </section>
       </aside>
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <script src="motion-storage.js"></script><script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-fonts.js"></script><script src="motion-pattern.js"></script><script src="solid-glyph.js"></script><script src="solid-kanji.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
+    <script src="motion-storage.js"></script><script src="motion-history.js"></script><script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="motion-finish.js"></script><script src="motion-fonts.js"></script><script src="motion-pattern.js"></script><script src="solid-glyph.js"></script><script src="solid-kanji.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

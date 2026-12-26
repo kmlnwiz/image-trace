@@ -108,7 +108,7 @@
         <section class="control-section export-section tool-panel-right">
           <div class="section-heading"><h2>出力</h2></div>
           <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800" selected>800 × 800</option><option value="400">400 × 400</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
-          <div class="field-row select-row"><label for="outputFormat">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option></select></div>
+          <div class="field-row select-row"><label for="outputFormat" data-help="連番PNGは毎秒60枚を1つのZIPにまとめます">形式</label><select id="outputFormat"><option value="mp4" selected>MP4</option><option value="webm">WebM</option><option value="png">連番PNG</option></select></div><label class="check-row" for="transparentPng"><input id="transparentPng" type="checkbox" /><span>PNGの背景を透明にする</span></label>
           <label class="field-row" for="imageTime">
             <span>画像の時刻</span>
             <output id="imageTimeValue">2.0 秒</output>
@@ -156,7 +156,7 @@
     </main>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <script src="motion-storage.js"></script>
+    <script src="motion-storage.js"></script><script src="motion-history.js"></script>
     <script src="tool-nav.js"></script>
     <script src="motion-toolkit.js"></script><script src="motion-finish.js"></script>
     <script src="kanji-strokes.js"></script><script src="reverse-kanji.js"></script>

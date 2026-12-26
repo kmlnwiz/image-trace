@@ -1295,13 +1295,13 @@ function resetPaint() {
   paintContext.setTransform(1, 0, 0, 1, 0, 0);
   paintContext.globalCompositeOperation = "source-over";
   paintContext.globalAlpha = 1;
-  paintContext.fillStyle = elements.paperColor.value;
-  paintContext.fillRect(0, 0, paintCanvas.width, paintCanvas.height);
+  MotionToolkit.paintBackground(paintContext, elements.paperColor.value);
   state.bakedCount = 0;
+  state.bakedBare = MotionToolkit.hidesBackground();
 }
 
 function bakeTo(target) {
-  if (paintCanvas.width !== elements.canvas.width || paintCanvas.height !== elements.canvas.height) resetPaint();
+  if (paintCanvas.width !== elements.canvas.width || paintCanvas.height !== elements.canvas.height || state.bakedBare !== MotionToolkit.hidesBackground()) resetPaint();
   if (target < state.bakedCount) resetPaint();
   if (target <= state.bakedCount) return;
   applyPencil(paintContext);
@@ -1317,8 +1317,7 @@ function render(progress = player?.state.playhead || 0) {
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalCompositeOperation = "source-over";
   context.globalAlpha = 1;
-  context.fillStyle = elements.paperColor.value;
-  context.fillRect(0, 0, width, height);
+  MotionToolkit.paintBackground(context, elements.paperColor.value);
   if (!state.image) return;
 
   if (state.strokes.length) {
@@ -1548,3 +1547,16 @@ elements.outputSize.addEventListener("change", () => {
   render();
   setImage(await makeSample(), "sample-pencil.png");
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
+    rebuildStrokes();
+    resetPaint();
+    updateLabels();
+    player.update();
+    player.render();
+  },
+});

@@ -180,3 +180,14 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   updateLabels();
   player.seek(Number(elements.imageTime.value));
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
+    rebuildWaves();
+    player.update();
+    player.render();
+  },
+});

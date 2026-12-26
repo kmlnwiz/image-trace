@@ -48,14 +48,14 @@
       <aside class="control-panel control-panel-right tool-sidebar tool-sidebar-right" aria-label="画像出力の設定">
         <section class="control-section export-section">
           <div class="section-heading"><h2>出力</h2></div>
-          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800" selected>800 × 800</option><option value="400">400 × 400</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+          <div class="field-row select-row"><label for="outputSize">サイズ</label><select id="outputSize"><option value="800" selected>800 × 800</option><option value="400">400 × 400</option><option value="1920x900">1920 × 900</option><option value="1920x1080">1920 × 1080</option></select></div><label class="check-row" for="transparentPng"><input id="transparentPng" type="checkbox" /><span>PNGの背景を透明にする</span></label>
           <button id="imageExportButton" class="button button-export button-wide" type="button"><span aria-hidden="true">↓</span>PNGを書き出す</button>
           <p class="field-hint">画データ: Hanzi Writer Japanese Data</p>
         </section>
       </aside>
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <script src="motion-storage.js"></script>
+    <script src="motion-storage.js"></script><script src="motion-history.js"></script>
     <script src="tool-nav.js"></script><script src="motion-toolkit.js"></script><script src="kanji-data.js"></script><script src="kanji-strokes.js"></script><script src="radical-highlight.js"></script><script src="motion-controls.js"></script><script src="motion-popout.js"></script><script src="tool-ui.js"></script>
   </body>
 </html>

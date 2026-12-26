@@ -5,9 +5,10 @@
   // optional finish of exactly `#finishLength` seconds joined on behind it. Nothing
   // set for the finish may change the middle. With the finish off the clip is the
   // middle alone, and motion that keeps going then joins itself as a loop.
+  // A middle that joins itself can be played several times over (`#loopCount`).
   // Tools keep drawing in their own seconds ("content time"); this module owns
   // the finish controls and turns seconds of the clip into content time.
-  const CONTROL_IDS = ["finishOn", "finishStyle", "finishMode", "finishAt", "finishSpeed", "finishEnding", "finishDuration", "finishColor", "finishLength"];
+  const CONTROL_IDS = ["finishOn", "loopCount", "finishStyle", "finishMode", "finishAt", "finishSpeed", "finishEnding", "finishDuration", "finishColor", "finishLength"];
   const MIN_TOTAL = 0.5;
   const RAMP_SECONDS = 0.4;
   const EXPORT_FPS = 60;
@@ -86,6 +87,9 @@
       details: document.querySelector("#finishLoopDetails"),
       colorControl: document.querySelector("#finishColorControl"),
       preview: document.querySelector("#finishPreview"),
+      loopCount: document.querySelector("#loopCountValue"),
+      loopControl: document.querySelector("#loopCountControl"),
+      timeline: document.querySelector("#timeline"),
     };
     let current = null;
     // Settings saved before the finish existed only knew one overall length.
@@ -135,10 +139,18 @@
       }
       // Clips are filmed with both ends included, so a loop has to end one frame
       // short of its beginning. It is paced the same with a finish behind it.
-      // `framed` loops see to that themselves.
-      const frames = Math.max(2, Math.round(next.finishStart * EXPORT_FPS));
-      next.pace = next.loops && !next.framed ? (frames - 1) / frames : 1;
-      next.leftAt = next.finishStart * next.pace;
+      // `framed` loops take that frame off each round themselves, so theirs is put back.
+      next.count = next.loops ? Math.max(1, number("loopCount", 1)) : 1;
+      // `finishStart` is where one round of the content ends, `middle` where the
+      // finish begins in the clip, after all of its rounds.
+      next.middle = next.finishStart * next.count;
+      const shortened = (length) => {
+        const frames = Math.max(2, Math.round(length * EXPORT_FPS));
+        return (frames - 1) / frames;
+      };
+      next.pace = next.loops ? shortened(next.middle) : 1;
+      next.stretch = next.framed ? 1 / shortened(next.finishStart) : 1;
+      next.leftAt = (next.finishStart - next.middle * (1 - next.pace)) * next.stretch;
       const length = Math.max(0, next.end - next.leftAt);
       next.on = controls.finishOn.checked && !next.idle;
       next.ramp = Math.max(0.001, Math.min(RAMP_SECONDS, length / 2));
@@ -150,24 +162,28 @@
       if (next.on && next.finish === undefined && next.needed > available) {
         next.speed = speedToFit(length, available, next.ramp);
       }
-      next.total = Math.max(MIN_TOTAL, next.finishStart + available);
+      next.total = Math.max(MIN_TOTAL, next.middle + available);
       current = next;
       return next;
     }
 
     // Content time shown at `time` seconds into the clip.
     function contentAt(time) {
-      const { on, pace, leftAt, ending, end, finishStart, finish, speed, ramp, distance, continues } = plan();
-      const local = time - finishStart;
-      if (local <= 0 || !on) return Math.min(time, finishStart) * pace;
+      const { on, pace, stretch, count, middle, leftAt, ending, end, finishStart, finish, speed, ramp, distance, continues } = plan();
+      const local = time - middle;
+      if (local <= 0 || !on) {
+        const played = Math.min(time, middle) * pace;
+        const round = count > 1 ? Math.min(count - 1, Math.floor(played / finishStart + 1e-9)) : 0;
+        return (played - round * finishStart) * stretch;
+      }
       if (ending === "fade") return leftAt + local;
       if (ending === "slow") return leftAt + brake(local, distance + finishStart - leftAt, finish);
       const content = leftAt + warped(local, speed, ramp);
       return continues ? content : Math.min(content, end);
     }
 
-    function describe({ finishStart, total, speed, needed }) {
-      const text = `途中 ${seconds(finishStart)} ＋ 仕上げ ${seconds(total - finishStart)}`;
+    function describe({ middle, total, speed }) {
+      const text = `途中 ${seconds(middle)} ＋ 仕上げ ${seconds(total - middle)}`;
       // Otherwise the speed slider would seem to do nothing while it is overruled.
       const hurried = speed > number("finishSpeed", 100) / 100 + 0.02;
       return hurried ? `${text}（長さに合わせて速さ${Math.round(speed * 100)}%）` : text;
@@ -186,6 +202,12 @@
       if (outputs.ending) outputs.ending.hidden = !next.ending;
       if (outputs.details) outputs.details.hidden = !next.ending;
       if (outputs.colorControl) outputs.colorControl.hidden = next.ending !== "fade";
+      if (outputs.loopCount) outputs.loopCount.value = `${controls.loopCount.value} 回`;
+      if (outputs.loopControl) outputs.loopControl.hidden = !next.loops;
+      // The seek bar shows the finish in the colour of the tool. The knob stops half
+      // its width short of either end.
+      if (next.on) outputs.timeline?.style.setProperty("--finish-from", `calc(var(--knob) / 2 + (100% - var(--knob)) * ${(next.middle / next.total).toFixed(4)})`);
+      else outputs.timeline?.style.removeProperty("--finish-from");
       // Read by scripts/make-previews.js, which films the motion without the rest.
       controls.finishLength.dataset.needed = String(next.needed);
       const text = next.on ? describe(next) : "";
@@ -247,15 +269,19 @@
       }
     }
 
-    function handleChange() {
+    function handleChange(event) {
       options.onChange();
       const next = plan();
-      options.seek(next.on ? next.finishStart : 0, false);
+      if (event.target === controls.loopCount) {
+        options.seek(0, false);
+        return;
+      }
+      options.seek(next.on ? next.middle : 0, false);
     }
     Object.values(controls).forEach((control) => {
       control?.addEventListener(control.tagName === "SELECT" || control.type === "checkbox" ? "change" : "input", handleChange);
     });
-    outputs.preview.addEventListener("click", () => options.seek(plan().finishStart, true));
+    outputs.preview.addEventListener("click", () => options.seek(plan().middle, true));
 
     return {
       update,

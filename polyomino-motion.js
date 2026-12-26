@@ -995,8 +995,7 @@ function render(progress = player?.state.playhead || 0) {
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   const scene = sceneLayout();
   drawGuide(scene.board, progress);
   const characters = boardCharacters().slice(0, boardArea());
@@ -1126,3 +1125,18 @@ elements.selectAllFixedPieces.addEventListener("click", () => {
 updateLabels();
 render();
 restoreLocalFont(restoredSettings);
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    const settings = restoreSettings();
+    syncGridControls();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
+    updateMinoOptions(Number(settings?.minoSize || 5));
+    rebuildPieces();
+    syncStartIntervalLimit();
+    updateFontUI();
+    player.update();
+    player.render();
+  },
+});

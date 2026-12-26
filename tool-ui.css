@@ -606,6 +606,50 @@
   cursor: pointer;
 }
 
+.tool-history {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.tool-history button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: white;
+  cursor: pointer;
+}
+
+.tool-history button:first-child { border-radius: 6px 0 0 6px; }
+.tool-history button:last-child { margin-left: -1px; border-radius: 0 6px 6px 0; }
+.tool-history button:disabled { color: color-mix(in srgb, var(--ink) 30%, white); cursor: default; }
+
+.tool-history svg {
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tool-page .export-status {
+  margin: 0;
+  font-size: var(--ui-note);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-page .button-export[data-stop] {
+  color: var(--tool-accent, var(--ink));
+  background: white;
+}
+
+.tool-page .button-export[data-stop] > span { display: none; }
+
 .tool-page .popout-button {
   min-height: 32px;
   display: flex;
@@ -868,6 +912,7 @@
    the timeline gets an explicit track and a thumb big enough to grab. */
 
 .tool-page .timeline {
+  --knob: 18px;
   width: 100%;
   height: 22px;
   margin: 0;
@@ -886,13 +931,13 @@
 .tool-page .timeline::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 999px;
-  background: #d7dee2;
+  background: linear-gradient(90deg, #d7dee2 var(--finish-from, 100%), color-mix(in srgb, var(--accent, #2f6f8f) 42%, #d7dee2) 0);
 }
 
 .tool-page .timeline::-moz-range-track {
   height: 8px;
   border-radius: 999px;
-  background: #d7dee2;
+  background: linear-gradient(90deg, #d7dee2 var(--finish-from, 100%), color-mix(in srgb, var(--accent, #2f6f8f) 42%, #d7dee2) 0);
 }
 
 .tool-page .timeline::-webkit-slider-thumb {
@@ -1242,6 +1287,9 @@
   .tool-page .header-actions > .tool-switcher { min-width: 0; flex: 1 1 0; }
   .tool-page .tool-switcher > summary { justify-content: space-between; }
   .tool-page .tool-switcher > summary > span { overflow: hidden; text-overflow: ellipsis; }
+  /* Beside the title, as the row of buttons is full. */
+  .tool-page .tool-history { position: absolute; top: 4px; right: 14px; }
+  .tool-page .tool-history button { height: 38px; }
 }
 
 /* The narrowest phones: a header with a third button takes a second row. */
@@ -1286,6 +1334,8 @@
   .tool-page .time-labels output { font-size: 13px; }
   .tool-page .local-font-row { grid-template-columns: 124px minmax(0, 1fr) auto; }
   .tool-page :where(.column-remove, .column-string-input, .compare-button) { min-width: 44px; min-height: 44px; }
+
+  .tool-history button { width: 40px; height: 44px; }
 
   .tool-page .button,
   .tool-page .popout-button,
@@ -1345,7 +1395,7 @@
 
   .tool-page .range:disabled { opacity: 0.45; }
 
-  .tool-page .timeline { height: 36px; touch-action: none; }
+  .tool-page .timeline { --knob: 28px; height: 36px; touch-action: none; }
   .tool-page .timeline::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; }
 
   .tool-page .tool-sidebar .select-row > select { width: 66%; flex-basis: 66%; }

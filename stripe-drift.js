@@ -219,8 +219,7 @@ function draw(playhead) {
   const height = elements.canvas.height;
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, width, height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   const phase = MotionPattern.loopPhase(playhead, elements.duration.value);
   const direction = elements.direction.value === "reverse" ? -1 : 1;
@@ -277,3 +276,13 @@ elements.outputSize.addEventListener("change", () => { MotionToolkit.resizeOutpu
   updateLabels();
   player.seek(Number(elements.imageTime.value));
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    MotionToolkit.resizeOutputCanvas(elements.canvas, elements.outputSize.value, elements.stageDimensions);
+    player.update();
+    player.render();
+  },
+});

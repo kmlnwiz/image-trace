@@ -29,11 +29,6 @@ const elements = {
   originValue: document.querySelector("#originValue"),
   originHint: document.querySelector("#originHint"),
   fitButton: document.querySelector("#fitButton"),
-  playButton: document.querySelector("#playButton"),
-  restartButton: document.querySelector("#restartButton"),
-  timeline: document.querySelector("#timeline"),
-  currentTime: document.querySelector("#currentTime"),
-  totalTime: document.querySelector("#totalTime"),
   previewSpeed: document.querySelector("#previewSpeed"),
   tailFrom: document.querySelector("#tailFrom"),
   tailTo: document.querySelector("#tailTo"),
@@ -44,15 +39,8 @@ const elements = {
   duration: document.querySelector("#duration"),
   durationValue: document.querySelector("#durationValue"),
   easing: document.querySelector("#easing"),
-  imageTime: document.querySelector("#imageTime"),
-  imageTimeValue: document.querySelector("#imageTimeValue"),
   outputSize: document.querySelector("#outputSize"),
   stageDimensions: document.querySelector("#stageDimensions"),
-  imageExportButton: document.querySelector("#imageExportButton"),
-  exportButton: document.querySelector("#exportButton"),
-  exportProgress: document.querySelector("#exportProgress"),
-  exportProgressBar: document.querySelector("#exportProgressBar"),
-  toast: document.querySelector("#toast"),
 };
 
 const context = elements.canvas.getContext("2d");
@@ -68,28 +56,30 @@ const state = {
   totalLength: 0,
   bounds: null,
   transform: null,
-  playhead: 0,
-  isPlaying: false,
   isPickingOrigin: false,
-  startedAt: 0,
-  pausedAt: 0,
-  rafId: 0,
-  toastTimer: 0,
-  isExporting: false,
 };
 
+let player = null;
+
 const finish = MotionFinish.createFinish({
-  getPlan: () => ({ end: Number(elements.duration.value) }),
+  getPlan() {
+    const end = Number(elements.duration.value);
+    return goesRound() ? { end, finishStart: end, loops: true } : { end };
+  },
   onChange() {
     saveOutlineSettings();
-    updateTimelineUI();
+    player.update();
   },
-  seek(seconds, thenPlay) {
-    state.playhead = MotionToolkit.clamp(seconds / finish.total(), 0, 1);
-    stopPlayback();
-    if (thenPlay) startPlayback();
-  },
+  seek: (seconds, thenPlay) => player.seek(seconds, thenPlay),
 });
+
+// Both ends of the line move on by the same whole number of rounds, so it comes
+// back to where it began.
+function goesRound() {
+  const tail = Number(elements.tailTo.value) - Number(elements.tailFrom.value);
+  const head = Number(elements.headTo.value) - Number(elements.headFrom.value);
+  return tail === head && tail !== 0 && tail % 100 === 0;
+}
 
 function saveOutlineSettings() {
   const activePreset = elements.presetButtons.find((button) => button.classList.contains("is-active"));
@@ -105,7 +95,6 @@ function saveOutlineSettings() {
     duration: elements.duration.value,
     easing: elements.easing.value,
     previewSpeed: elements.previewSpeed.value,
-    imageTime: elements.imageTime.value,
     outputSize: elements.outputSize.value,
     finish: finish.values(),
     preset: activePreset?.dataset.preset || null,
@@ -132,8 +121,6 @@ function restoreOutlineSettings() {
   };
   Object.entries(controls).forEach(([name, control]) => MotionStorage.restoreControl(control, settings[name]));
   finish.restore(settings, settings.duration);
-  syncOutlineImageTime();
-  MotionStorage.restoreControl(elements.imageTime, settings.imageTime);
 
   const presetNames = new Set(elements.presetButtons.map((button) => button.dataset.preset));
   elements.presetButtons.forEach((button) => {
@@ -144,15 +131,7 @@ function restoreOutlineSettings() {
   elements.opacityValue.value = `${elements.opacity.value}%`;
   elements.backgroundColorValue.value = elements.backgroundColor.value.toUpperCase();
   elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
-  syncOutlineImageTime();
-  updateTimelineUI();
-}
-
-function syncOutlineImageTime() {
-  const duration = finish.total();
-  elements.imageTime.max = String(duration);
-  elements.imageTime.value = String(clamp(Number(elements.imageTime.value), 0, duration));
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
+  player.update();
 }
 
 function clamp(value, min, max) {
@@ -161,13 +140,6 @@ function clamp(value, min, max) {
 
 function lerp(start, end, amount) {
   return start + (end - start) * amount;
-}
-
-function formatTime(seconds) {
-  const safeSeconds = Math.max(0, Number(seconds) || 0);
-  const minutes = Math.floor(safeSeconds / 60);
-  const remainder = safeSeconds - minutes * 60;
-  return `${minutes}:${remainder.toFixed(1).padStart(4, "0")}`;
 }
 
 function ease(progress) {
@@ -190,26 +162,6 @@ function getRangeValues(progress) {
     tail: lerp(Number(elements.tailFrom.value), Number(elements.tailTo.value), eased),
     head: lerp(Number(elements.headFrom.value), Number(elements.headTo.value), eased),
   };
-}
-
-function updateTimelineUI() {
-  finish.update();
-  const duration = finish.total();
-  elements.timeline.value = String(Math.round(state.playhead * 1000));
-  elements.currentTime.value = formatTime(state.playhead * duration);
-  elements.totalTime.value = formatTime(duration);
-  elements.imageTime.max = String(duration);
-  elements.imageTime.value = String(clamp(state.playhead * duration, 0, duration));
-  elements.imageTimeValue.value = `${Number(elements.imageTime.value).toFixed(1)} 秒`;
-}
-
-function showToast(message) {
-  clearTimeout(state.toastTimer);
-  elements.toast.textContent = message;
-  elements.toast.hidden = false;
-  state.toastTimer = window.setTimeout(() => {
-    elements.toast.hidden = true;
-  }, 3200);
 }
 
 function setStatus(message, isWarning = false) {
@@ -279,11 +231,9 @@ async function processImage(image, fileName, fileBytes = 0) {
   state.processWidth = width;
   state.processHeight = height;
   state.contour = OutlineTrace.smooth(OutlineTrace.simplify(rawContour), 2);
-  state.playhead = 0;
   rebuildContourMetrics();
   updateImageUI(transparentPixels > 0);
-  stopPlayback();
-  render();
+  player.reset();
 }
 
 function updateImageUI(hasTransparency) {
@@ -359,11 +309,10 @@ function resizeOutputCanvas() {
   state.transform = calculateTransform();
 }
 
-function render(progress = state.playhead) {
+function render(playhead) {
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
 
   if (!state.image || !state.transform || !state.contour.length) {
     context.restore();
@@ -381,7 +330,7 @@ function render(progress = state.playhead) {
     context.restore();
   }
 
-  const range = getRangeValues(finish.contentAt(progress * finish.total()) / finish.end());
+  const range = getRangeValues(playhead);
   const from = Math.min(range.tail, range.head) * state.totalLength / 100;
   const to = Math.max(range.tail, range.head) * state.totalLength / 100;
 
@@ -408,42 +357,6 @@ function render(progress = state.playhead) {
   context.restore();
 }
 
-function animate(timestamp) {
-  if (!state.isPlaying) return;
-  const durationMs = finish.total() * 1000;
-  const speed = Number(elements.previewSpeed.value);
-  const elapsed = (timestamp - state.startedAt) * speed;
-  state.playhead = clamp(state.pausedAt + elapsed / durationMs, 0, 1);
-  render();
-  updateTimelineUI();
-
-  if (state.playhead >= 1) {
-    stopPlayback(false);
-    return;
-  }
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function startPlayback() {
-  if (state.isExporting || !state.contour.length) return;
-  if (state.playhead >= 1) state.playhead = 0;
-  state.isPlaying = true;
-  state.pausedAt = state.playhead;
-  state.startedAt = performance.now();
-  MotionToolkit.setPlayButton(elements.playButton, true);
-  state.rafId = requestAnimationFrame(animate);
-}
-
-function stopPlayback(renderFrame = true) {
-  state.isPlaying = false;
-  cancelAnimationFrame(state.rafId);
-  MotionToolkit.setPlayButton(elements.playButton, false);
-  if (renderFrame) {
-    render();
-    updateTimelineUI();
-  }
-}
-
 function toggleOriginPicker(force) {
   state.isPickingOrigin = typeof force === "boolean" ? force : !state.isPickingOrigin;
   document.querySelector(".origin-section").classList.toggle("is-selecting", state.isPickingOrigin);
@@ -451,7 +364,7 @@ function toggleOriginPicker(force) {
   elements.originHint.hidden = !state.isPickingOrigin;
   elements.originButton.setAttribute("aria-pressed", String(state.isPickingOrigin));
   elements.originButton.lastChild.textContent = state.isPickingOrigin ? " 選択を終了" : " 始点を選択";
-  render();
+  player.render();
 }
 
 function selectOriginFromCanvas(event) {
@@ -477,8 +390,8 @@ function selectOriginFromCanvas(event) {
   rebuildContourMetrics();
   elements.originValue.value = `${(previousOriginDistance / state.totalLength * 100).toFixed(1)}%`;
   toggleOriginPicker(false);
-  render();
-  showToast("輪郭の始点を更新しました");
+  player.render();
+  player.showToast("輪郭の始点を更新しました");
 }
 
 function applyPreset(name) {
@@ -489,9 +402,10 @@ function applyPreset(name) {
   }[name];
   if (!values) return;
   [elements.tailFrom.value, elements.tailTo.value, elements.headFrom.value, elements.headTo.value] = values;
+  // Round and round it should run evenly, without slowing down once a lap.
+  if (name === "loop") elements.easing.value = "linear";
   elements.presetButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.preset === name));
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
   saveOutlineSettings();
 }
 
@@ -533,7 +447,7 @@ function makeSampleImage() {
 
 async function loadFile(file) {
   if (!file || !file.type.startsWith("image/")) {
-    showToast("画像ファイルを選択してください");
+    player.showToast("画像ファイルを選択してください");
     return;
   }
 
@@ -542,83 +456,30 @@ async function loadFile(file) {
   image.onload = async () => {
     try {
       await processImage(image, file.name, file.size);
-      showToast("最大の要素から輪郭を作成しました");
+      player.showToast("最大の要素から輪郭を作成しました");
     } catch (error) {
-      showToast(error.message || "画像を処理できませんでした");
+      player.showToast(error.message || "画像を処理できませんでした");
     } finally {
       URL.revokeObjectURL(url);
     }
   };
   image.onerror = () => {
     URL.revokeObjectURL(url);
-    showToast("画像を読み込めませんでした");
+    player.showToast("画像を読み込めませんでした");
   };
   image.src = url;
 }
 
-async function exportVideo() {
-  if (state.isExporting || !state.contour.length) return;
-  state.isExporting = true;
-  stopPlayback();
-  elements.exportButton.disabled = true;
-  elements.exportButton.lastChild.textContent = " 書き出し中";
-  elements.exportProgress.hidden = false;
-  elements.exportProgressBar.style.width = "0%";
-  try {
-    const wanted = MotionToolkit.exportFormat();
-    const blob = await MotionToolkit.renderWebm({
-      format: wanted,
-      canvas: elements.canvas,
-      totalFrames: Math.round(finish.total() * 60),
-      render(playhead) {
-        state.playhead = playhead;
-        render(playhead);
-      },
-      onProgress(progress) {
-        elements.exportProgressBar.style.width = `${progress * 100}%`;
-        updateTimelineUI();
-      },
-    });
-    // What came back is what gets written: a browser that cannot encode H.264
-    // still produces a file, and the toast says which one it is.
-    const made = blob.type.includes("mp4") ? "mp4" : "webm";
-    MotionToolkit.downloadBlob(blob, `${state.imageName.replace(/\.[^.]+$/, "") || "outline"}-outline.${made}`);
-    showToast(made === wanted
-      ? `${made === "mp4" ? "MP4" : "WebM"}を書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`
-      : `MP4に対応していないためWebMで書き出しました (${(blob.size / 1024 / 1024).toFixed(1)} MB)`);
-  } catch (error) {
-    showToast(error?.message || "動画を書き出せませんでした");
-  } finally {
-    state.isExporting = false;
-    elements.exportButton.disabled = false;
-    elements.exportButton.lastChild.textContent = " 動画を書き出す";
-    elements.exportProgress.hidden = true;
-    updateTimelineUI();
-  }
-}
-
-function exportImage() {
-  if (!state.contour.length) return;
-  stopPlayback(false);
-  const duration = finish.total();
-  const seconds = state.playhead * duration;
-  render(state.playhead);
-  updateTimelineUI();
-  elements.canvas.toBlob((blob) => {
-    if (!blob) {
-      showToast("PNGを作成できませんでした");
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    const baseName = state.imageName.replace(/\.[^.]+$/, "") || "outline";
-    anchor.href = url;
-    anchor.download = `${baseName}-outline-${seconds.toFixed(1)}s.png`;
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast(`${elements.imageTimeValue.value}のPNGを書き出しました`);
-  }, "image/png");
-}
+player = MotionToolkit.createPlayer({
+  canvas: elements.canvas,
+  getDuration: () => finish.end(),
+  finish,
+  isReady: () => state.contour.length > 0,
+  render,
+  onUpdate: () => { document.querySelector("#finishAtControl").hidden = goesRound(); },
+  onControlChange: saveOutlineSettings,
+  getFileBase: () => `${state.imageName.replace(/\.[^.]+$/, "") || "outline"}-outline`,
+});
 
 elements.fileInput.addEventListener("change", () => {
   const [file] = elements.fileInput.files;
@@ -648,29 +509,13 @@ elements.fileSummary.addEventListener("drop", (event) => loadFile(event.dataTran
 elements.sampleButton.addEventListener("click", async () => {
   const image = await makeSampleImage();
   await processImage(image, "sample-shape.png");
-  showToast("サンプル画像を読み込みました");
-});
-
-elements.playButton.addEventListener("click", () => {
-  if (state.isPlaying) stopPlayback();
-  else startPlayback();
-});
-
-elements.restartButton.addEventListener("click", () => {
-  state.playhead = 0;
-  stopPlayback();
-});
-
-elements.timeline.addEventListener("input", () => {
-  state.playhead = Number(elements.timeline.value) / 1000;
-  stopPlayback();
+  player.showToast("サンプル画像を読み込みました");
 });
 
 elements.originButton.addEventListener("click", () => toggleOriginPicker());
 elements.canvas.addEventListener("click", selectOriginFromCanvas);
 elements.fitButton.addEventListener("click", () => {
-  state.playhead = 0;
-  stopPlayback();
+  player.reset();
 });
 
 elements.presetButtons.forEach((button) => {
@@ -681,7 +526,7 @@ elements.presetButtons.forEach((button) => {
   input.addEventListener("input", () => {
     clearPresetSelection();
     saveOutlineSettings();
-    render();
+    player.render();
   });
 });
 
@@ -690,72 +535,50 @@ elements.swapRangeButton.addEventListener("click", () => {
   [elements.tailTo.value, elements.headTo.value] = [elements.headTo.value, elements.tailTo.value];
   clearPresetSelection();
   saveOutlineSettings();
-  render();
+  player.render();
 });
 
 elements.lineWidth.addEventListener("input", () => {
   elements.lineWidthValue.value = `${elements.lineWidth.value} px`;
   saveOutlineSettings();
-  render();
+  player.render();
 });
 
 elements.lineColor.addEventListener("input", () => {
   elements.lineColorValue.value = elements.lineColor.value.toUpperCase();
   saveOutlineSettings();
-  render();
+  player.render();
 });
 
 elements.opacity.addEventListener("input", () => {
   elements.opacityValue.value = `${elements.opacity.value}%`;
   saveOutlineSettings();
-  render();
+  player.render();
 });
 
 elements.backgroundColor.addEventListener("input", () => {
   elements.backgroundColorValue.value = elements.backgroundColor.value.toUpperCase();
   saveOutlineSettings();
-  render();
+  player.render();
 });
 
 elements.duration.addEventListener("input", () => {
   elements.durationValue.value = `${Number(elements.duration.value).toFixed(1)} 秒`;
-  syncOutlineImageTime();
   saveOutlineSettings();
-  updateTimelineUI();
-});
-
-elements.imageTime.addEventListener("input", () => {
-  const duration = finish.total();
-  state.playhead = duration ? clamp(Number(elements.imageTime.value) / duration, 0, 1) : 0;
-  stopPlayback();
-  saveOutlineSettings();
+  player.update();
 });
 
 elements.easing.addEventListener("change", () => {
   saveOutlineSettings();
-  render();
+  player.render();
 });
-elements.previewSpeed.addEventListener("change", () => {
-  saveOutlineSettings();
-  if (state.isPlaying) {
-    stopPlayback();
-    startPlayback();
-  }
-});
-elements.exportButton.addEventListener("click", exportVideo);
-elements.imageExportButton.addEventListener("click", exportImage);
 elements.outputSize.addEventListener("change", () => {
   resizeOutputCanvas();
   saveOutlineSettings();
-  render();
+  player.render();
 });
 
 window.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && !["INPUT", "SELECT", "BUTTON"].includes(document.activeElement.tagName)) {
-    event.preventDefault();
-    if (state.isPlaying) stopPlayback();
-    else startPlayback();
-  }
   if (event.key === "Escape" && state.isPickingOrigin) toggleOriginPicker(false);
 });
 
@@ -766,7 +589,16 @@ window.addEventListener("keydown", (event) => {
     const image = await makeSampleImage();
     await processImage(image, "sample-shape.png");
   } catch (error) {
-    showToast("初期プレビューを作成できませんでした");
+    player.showToast("初期プレビューを作成できませんでした");
     console.error(error);
   }
 })();
+
+MotionHistory.register({
+  save: saveOutlineSettings,
+  restore() {
+    restoreOutlineSettings();
+    resizeOutputCanvas();
+    player.render();
+  },
+});

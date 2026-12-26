@@ -24,8 +24,9 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 
 | ファイル | 役割 |
 | --- | --- |
-| `motion-toolkit.js` | `window.MotionToolkit`。`clamp` / `lerp` / `ease` / `graphemes` / `seededRandom` / `containRect` / `outputDimensions` / `resizeOutputCanvas` / `roundedRectPath` / `formatTime` / `parseTime`、および**再生・書き出しエンジン `createPlayer`** |
-| `motion-storage.js` | `MotionStorage.read/write/restoreControl`。localStorage の安全な読み書きと、min/max・option 検証つきのコントロール復元 |
+| `motion-toolkit.js` | `window.MotionToolkit`。`clamp` / `lerp` / `ease` / `graphemes` / `seededRandom` / `containRect` / `outputDimensions` / `resizeOutputCanvas` / `paintBackground` / `takePng` / `roundedRectPath` / `formatTime` / `parseTime`、および**再生・書き出しエンジン `createPlayer`** |
+| `motion-storage.js` | `MotionStorage.read/write/restoreControl`。localStorage の安全な読み書きと、min/max・option 検証つきのコントロール復元。`capture(save)` は書き込まずに保存内容だけを取り出す |
+| `motion-history.js` | `MotionHistory.register({ save, restore, isBusy })`。元に戻す・やり直す。`tool-ui.js` がヘッダーへボタンを置く |
 | `tool-nav.js` | `window.MotionTools`。全ツールのカタログと、ヘッダー右側の共通ツールスイッチャー（`mountToolNav`） |
 | `motion-fonts.js` | `MotionFonts.createFontStore(assetKey)` / `registerFontFile`。ローカルフォントの IndexedDB 保存と `FontFace` 登録 |
 | `motion-order.js` | `MotionOrder.createOrderPicker`。「指定」順モードのピッカーと順位付け。項目に `draw()` を渡すと番号の代わりに図を出す（パーツは図で選ばせる。Slice Motion だけは断片が60個を超えると番号に切り替える） |
@@ -41,11 +42,11 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 
 `kanji-data.js` は漢字系ツール用の Hanzi Writer Japanese Data 取得・localStorage キャッシュ（最大24文字）。
 
-読み込み順は固定：`motion-storage.js` → `tool-nav.js` → `motion-toolkit.js` → `motion-finish.js`（動画ツールのみ）→（必要なら `motion-fonts.js` / `motion-order.js` / `motion-pattern.js` / `kanji-data.js` → `kanji-strokes.js`）→ `<tool>.js` → `motion-controls.js` → `motion-popout.js` → `tool-ui.js`。**`motion-controls.js` はツール本体の後、`tool-ui.js` は必ず最後。**
+読み込み順は固定：`motion-storage.js` → `motion-history.js` → `tool-nav.js` → `motion-toolkit.js` → `motion-finish.js`（動画ツールのみ）→（必要なら `motion-fonts.js` / `motion-order.js` / `motion-pattern.js` / `kanji-data.js` → `kanji-strokes.js`）→ `<tool>.js` → `motion-controls.js` → `motion-popout.js` → `tool-ui.js`。**`motion-controls.js` はツール本体の後、`tool-ui.js` は必ず最後。**
 
 ### createPlayer の契約
 
-`MotionToolkit.createPlayer({ canvas, getDuration, isReady, render, onUpdate, onControlChange, getFileBase, loop })` は、**HTML 内の固定 ID を `document.querySelector` で直接拾う**。新規ツールの HTML は既存ツールの `.transport` / `.export-section` マークアップをそのまま流用すること。要求される ID：
+`MotionToolkit.createPlayer({ canvas, getDuration, isReady, render, onUpdate, onControlChange, getFileBase, finish, onLoop, onReplay })` は、**HTML 内の固定 ID を `document.querySelector` で直接拾う**。新規ツールの HTML は既存ツールの `.transport` / `.export-section` マークアップをそのまま流用すること。要求される ID：
 
 `#playButton` `#restartButton` `#timeline` `#currentTime` `#totalTime` `#previewSpeed` `#imageTime` `#imageTimeValue` `#imageExportButton` `#exportButton` `#exportProgress` `#exportProgressBar` `#toast` `#outputSize`
 
@@ -67,25 +68,34 @@ python -m http.server 8000   # → http://localhost:8000/index.html
 
 - `getPieces()` → `{ ranks, interval, moveTime }`：1つずつそろうもの。描画側の開始時刻は `interval * rank` ではなく **`finish.delay(rank)`** を使う（「残りを一度に」がここで効く）。`updateLabels` の先頭で `finish.update()` を呼んで順位を測り直す
 - `getLoop()` → `{ length, landing?, period?, framed? }`：背景系などのループ。`render` の最後で `finish.paint(context, 内容の秒数)` を呼ぶと「色で消える」が効く。止まってよい場所が決まっているなら、途中の終わりからそこまでの秒数を `landing`、その周期を `period` で渡す。`MotionPattern.loopPhase` を使うツールは `framed: true`（1コマ分の補正を二重にかけないため）
+- ループの回数は `#loopCount`（`#loopCountControl` の中、長さのスライダーの次）。`getLoop()` か `loops: true` のツールに置くと、`createFinish` が1周ぶんの内容を回数だけくり返す。ツール側の計算は要らない。ループでない設定のときは自動で隠れる
 - `getPlan()` → `{ end, finishStart?, continues?, loops?, idle? }`：それ以外。`finishStart` を省くと `#finishAt` の割合で決まる。`loops: true` は途中がループになるもの、`idle: true` は仕上げでやることが無いもの
 
 `#finishAt`（途中で進める割合、既定100）は途中のセクションに置く。100%なら仕上げは静止だけになり、`#finishRest`（そろい方・速さ）は隠れる。仕上げの中身は `#finishBody` で包む。
 
 一定速度の回転から止める計算は `MotionFinish.brakeTime(周期)` → `brakeDistance(次に止まれる所まで, 周期, 時間)` → `brake(経過, 距離, 時間)` を使う（Dice Type / Text Reel / Flip Panels）。どれも「一定速度で何秒ぶん進むか」が単位で、元の速さのまま減速に入る。途中は必ず整数回まわすこと。
 
-動画の全長は `finish.total()`。`createPlayer` には `finish` と `getDuration`（内容の長さ。ふつうは `finish.end`）を渡し、ループ再生するかは `finish.isLoop()` をプレイヤーが見る。このとき `state.position` が動画の位置、`state.playhead` は内容の位置（読み取り専用。動かすのは `player.seek(秒)`）。`createPlayer` を使わない5ツールは `state.playhead` が動画の位置のままなので、描画の入口で `finish.contentAt(playhead * finish.total())` を通し、ループするもの（Text Reel / Random Kanji）は自分の `animate` で `finish.isLoop()` を見る。
+動画の全長は `finish.total()`。`createPlayer` には `finish` と `getDuration`（内容の長さ。ふつうは `finish.end`）を渡し、ループ再生するかは `finish.isLoop()` をプレイヤーが見る。このとき `state.position` が動画の位置、`state.playhead` は内容の位置（読み取り専用。動かすのは `player.seek(秒)`）。動画ツールはすべて `createPlayer` を使う（独自の再生・書き出しは作らない）。`onLoop` はループの継ぎ目、`onReplay` は最後まで再生した後の再生し直しで呼ばれる（Random Kanji の「くり返すたびにシャッフル」が使う）。
 
 設定は `saveSettings` に `finish: finish.values()`、`restoreSettings` に `finish.restore(settings, 旧全体時間)` を足す。`finishOn` の無い古い設定は `restoreWithoutSwitch` が読み替える。意味を変えたコントロールには `data-retimed` を付けると、古いプリセットの値が読み替え後の値を上書きしない。
 
 ### 動画書き出し（renderWebm）
 
-`MotionToolkit.renderWebm({ canvas, totalFrames, render, onProgress, videoBitsPerSecond, format })` が全ツール共通の書き出しエンジンで、`Promise<Blob>` を返す。`format` は `"webm"` か `"mp4"`（`MotionToolkit.exportFormat()` の既定は `"mp4"`）。`createPlayer` を使うツールはプレイヤー経由で、使わないツール（Outline / Kanji Writer / Random Kanji / Dial Type / Text Reel）は自分の `exportVideo` から直接呼ぶ。ダウンロードは `MotionToolkit.downloadBlob(blob, fileName)`。
+`MotionToolkit.renderWebm({ canvas, totalFrames, render, onProgress, videoBitsPerSecond, format })` が全ツール共通の書き出しエンジンで、`Promise<Blob>` を返す。`format` は `"webm"` / `"mp4"` / `"png"`（`MotionToolkit.exportFormat()` の既定は `"mp4"`）。ツールからは直接呼ばず、`createPlayer` が呼ぶ。`signal`（`AbortSignal`）で中止できる。ダウンロードは `MotionToolkit.downloadBlob(blob, fileName)`。
 
 第一経路は **WebCodecs の `VideoEncoder` + 自前のマルチプレクサ**。WebM は VP9 → VP8 で `buildWebmBlob`（EBML を手書き）、MP4 は H.264（high → main → baseline、`avc: { format: "avc" }`）で `buildMp4Blob`（ISO BMFF を手書き、`moov` を `mdat` の前に置く）。エンコーダが返す `metadata.decoderConfig.description` がそのまま `avcC` になる。**MP4 を選んでも H.264 が使えない環境では WebM へ自動フォールバックし、返る Blob の `type` で実際の形式が分かる。**
 
-出力形式は `#outputFormat`（`<select>`、値は `webm` / `mp4`、既定は `mp4`）で選ぶ。ツール固有の設定ではなく `motion-lab:export-format:v1` に全ツール共通で保存するので、各ツールの `saveSettings` へ足す必要はない。`MotionToolkit.exportFormat()` が選択値または保存値を返す。`createPlayer` を使わないツールはこれを呼んで `format` に渡し、返った Blob の `type` から拡張子を決める。各フレームのタイムスタンプは経過時間ではなく**フレーム番号**（`round(duration × 60)` 枚）から決まるので、1 枚の描画が 1/60 秒を超えても尺が伸びず、コマ落ちもしない — 遅い分だけ書き出し時間が延びるだけになる。キーフレームは 1 秒ごとで、クラスタもそこで切って Cues を張る。フレーム間の待ちは `setTimeout` ではなく `MessageChannel`（非表示タブでも 1 秒クランプを受けない）。
+出力形式は `#outputFormat`（`<select>`、値は `webm` / `mp4` / `png`、既定は `mp4`）で選ぶ。ツール固有の設定ではなく `motion-lab:export-format:v1` に全ツール共通で保存するので、各ツールの `saveSettings` へ足す必要はない。`MotionToolkit.exportFormat()` が選択値または保存値を返す。`png` は `renderPngSequence` が1コマずつPNGにし、無圧縮のZIP（`createZip`、手書き）へまとめる。各フレームのタイムスタンプは経過時間ではなく**フレーム番号**（`round(duration × 60)` 枚）から決まるので、1 枚の描画が 1/60 秒を超えても尺が伸びず、コマ落ちもしない — 遅い分だけ書き出し時間が延びるだけになる。キーフレームは 1 秒ごとで、クラスタもそこで切って Cues を張る。フレーム間の待ちは `setTimeout` ではなく `MessageChannel`（非表示タブでも 1 秒クランプを受けない）。
 
 `VideoEncoder` が無い環境では `canvas.captureStream(0)` + `requestFrame()` + `MediaRecorder` の旧経路に自動フォールバックする（さらに `requestFrame` 非対応なら `captureStream(60)` の自動サンプリング）。旧経路は `MediaRecorder` が実時間でタイムスタンプを打つため、描画が重いとカクつく点に注意。
+
+### 背景の塗りと透過PNG
+
+キャンバスの背景は必ず `MotionToolkit.paintBackground(context, 色)` で塗る（自分で `fillRect` しない）。「PNGの背景を透明にする」（`#transparentPng`、全ツール共通で保存）がオンのPNG書き出し中だけ、塗らずに消す。書き出し中かどうかは `MotionToolkit.hidesBackground()` で分かる。背景を別のキャンバスへ焼き込むツール（Pencil Hatch）は、これが変わったら焼き直すこと。輪郭や画素の解析に使う内部のキャンバスは対象外。
+
+### 元に戻す・やり直す（motion-history.js）
+
+履歴の1件は `saveSettings` が書く内容そのもの（`MotionStorage.capture` で取り出す）。戻すときはその文字列を localStorage へ書いて `restore()` を呼ぶ。新規ツールは末尾で `MotionHistory.register({ save: saveSettings, restore })` を呼び、`restore` には「設定を読み、派生データを作り直し、描き直す」までを入れる。**絵を決める値（seed や並び）は必ず `saveSettings` に含めること。**含まれないものは戻らない。別のコントロールの値で上限が変わる入力は、上限を先に直してから復元する（Memory Flip の `syncDummyLimit`）。`restore` 後に `motion-lab:restored` が飛び、`motion-controls.js` が数値欄と hex 表示を直す。
 
 ### 背景系ツールとシームレスループ
 
@@ -169,7 +179,8 @@ CSS は `studio-tools.css`（Slice / Flip / Stroke Assemble / Radical / Slide Pu
 5. スクリプトの読み込み順を守る（`motion-controls.js` はツール本体の後、`motion-popout.js` はその後、`tool-ui.js` は最後）。
 6. 値表示の `<output>` は、対応するスライダーと同じ `<label for="...">` の中に置く。`motion-controls.js` は `#<id>Value` か `label[for=<id>] output` を探し、そこへ数値入力を差し込む。
 7. 「途中の動き」と「仕上げの動き」のセクションを作り、`createFinish` をつなぐ（`finish-section` クラスが無いと右タブの名前が「調整・出力」になる）。尺のスライダーは `max="90"`、`#finishLength` の既定は `5`（つなぎ素材の Transition は `1`。背景系と Word Conveyor は `#finishOn` をオフにしておく）、背景色の既定は `#FFFFFF`（Memory Flip だけは意図して緑 `#005C4B`）、角丸の既定は `0`。
-8. `README.md` に節を足す。
+8. 背景は `MotionToolkit.paintBackground` で塗り、末尾で `MotionHistory.register` を呼ぶ。
+9. `README.md` に節を足す。
 
 ## コードスタイル
 

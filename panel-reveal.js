@@ -359,8 +359,7 @@ function render(progress = player?.state.playhead || 0) {
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   if (!state.panels.length && !state.blankPanels.length) {
     context.fillStyle = "rgba(255,255,255,.7)";
     context.font = `700 54px ${fontFamily()}`;
@@ -500,3 +499,15 @@ migrateLegacyTiming();
 updateLabels();
 render();
 restoreLocalFont(restoredSettings);
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    resizeOutputCanvas();
+    rebuildPanels();
+    updateFontUI();
+    player.update();
+    player.render();
+  },
+});

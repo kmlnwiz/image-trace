@@ -330,7 +330,7 @@ async function restoreLocalFont(settings) {
 
 function render(progress = player?.state.playhead || 0) {
   context.save(); context.setTransform(1, 0, 0, 1, 0, 0); context.globalAlpha = 1;
-  context.fillStyle = elements.backgroundColor.value; context.fillRect(0, 0, elements.canvas.width, elements.canvas.height);
+  MotionToolkit.paintBackground(context, elements.backgroundColor.value);
   const seconds = progress * finish.end();
   const outerX = 86; const outerY = 112;
   const availableWidth = elements.canvas.width - outerX * 2;
@@ -468,3 +468,14 @@ elements.shuffle.addEventListener("click", () => { state.seed = Date.now(); rebu
   rebuildPanels(); updateLabels(); render();
   await restoreLocalFont(restoredSettings);
 })();
+
+MotionHistory.register({
+  save: saveSettings,
+  restore() {
+    restoreSettings();
+    resizeOutputCanvas();
+    rebuildPanels();
+    player.update();
+    player.render();
+  },
+});
